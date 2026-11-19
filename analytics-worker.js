@@ -19,12 +19,12 @@ const BUNDLE_CACHE_LIMIT = 8;
 const bundleCacheDir = path.join(root, '.cache', 'analytics-bundles');
 
 // Derive SQL's lookup groups from the shared classifier, not a second cause list.
+const SQL_WHITESPACE = 'char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)';
 function classificationSql() {
   const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
   const causes = new Set(['CALL_REJECTED', ...core.Fail_Hangup_cause, ...core.NonSystemFailure_Hangup_cause,
     ...core.NoAnswer_Hangup_cause, ...core.Cancelled_Hangup_cause]);
   // Evaluate normalization once per row, even when the cause is unknown.
-  const whitespace = 'char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)';
   const branches = Array.from(causes, cause => {
     const zero = core.classifyCall({hangup_cause:cause,duration:0,billsec:0});
     const answered = core.classifyCall({hangup_cause:cause,duration:0,billsec:1});
@@ -32,7 +32,7 @@ function classificationSql() {
       : `CASE WHEN COALESCE(billsec,0)>0 THEN ${quote(answered)} ELSE ${quote(zero)} END`;
     return `WHEN ${quote(cause)} THEN ${result}`;
   });
-  return `CASE UPPER(TRIM(COALESCE(hangup_cause,''),${whitespace})) ${branches.join(' ')} ELSE CASE ` +
+  return `CASE UPPER(TRIM(COALESCE(hangup_cause,''),${SQL_WHITESPACE})) ${branches.join(' ')} ELSE CASE ` +
     `WHEN COALESCE(billsec,0)>0 THEN ${quote(core.classifyCall({billsec:1}))} ` +
     `WHEN COALESCE(duration,0)>0 THEN ${quote(core.classifyCall({duration:1}))} ` +
     `WHEN COALESCE(duration,0)=0 THEN ${quote(core.classifyCall({duration:0}))} ELSE ${quote(core.classifyCall({duration:-1}))} END END`;
@@ -214,7 +214,8 @@ function queryDetails(message) {
       where.sql += ` AND (${CLASSIFICATION_SQL}) IN (${statuses.map(() => '?').join(',')})`;
       where.values.push(...statuses);
     }
-    const total = db.prepare(`SELECT COUNT(*) AS n FROM call_records WHERE ${where.sql}`).get(...where.values).n;
+    const hangupCauses = db.prepare(`SELECT COALESCE(NULLIF(UPPER(TRIM(hangup_cause,${SQL_WHITESPACE})),''),'UNKNOWN') AS cause,COUNT(*) AS count FROM call_records WHERE ${where.sql} GROUP BY cause ORDER BY count DESC,cause`).all(...where.values);
+    const total = hangupCauses.reduce((sum, item) => sum + item.count, 0);
     const offset = Math.max(0, Number(message.offset) || 0);
     const limit = Math.max(1, Number(message.limit) || 50);
     const raw = db.prepare(`SELECT ${COLUMNS.join(',')} FROM call_records WHERE ${where.sql} ORDER BY start_stamp LIMIT ? OFFSET ?`).all(...where.values, limit, offset);
@@ -224,7 +225,7 @@ function queryDetails(message) {
       out.telco = core.normalizeTelcoName(out.telco);
       return out;
     });
-    return { rows:core.enrichData(normalized, {}, gatewayIndex(db, message.params.profile_id)), total, offset, limit };
+    return { rows:core.enrichData(normalized, {}, gatewayIndex(db, message.params.profile_id)), total, offset, limit, hangupCauses };
   } finally { db.close(); }
 }
 

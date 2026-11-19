@@ -124,7 +124,7 @@ const PREFIX_VIETTEL3 = new Set(['032', '033', '034', '035', '036', '037', '038'
 const PREFIX_VINA3 = new Set(['081', '082', '083', '084', '085', '088', '091', '094']);
 const PREFIX_MOBI3 = new Set(['070', '076', '077', '078', '079', '089', '090', '093']);
 function mapPrefix(caller) {
-  const s = String(caller || '').trim();
+  const s = normalizeCidNational(caller);
   if (s.length < 2) return 'Other';
   const p2 = s.slice(0, 2);
   const p3 = s.length >= 3 ? s.slice(0, 3) : '';
@@ -744,7 +744,14 @@ function queryCallDetails(rows, params, offset, limit) {
   const filtered = filterCallDetails(rows, params);
   const off = Math.max(0, Number(offset) || 0);
   const lim = Math.max(1, Number(limit) || 50);
-  return { rows: filtered.slice(off, off + lim), total: filtered.length, offset: off, limit: lim };
+  const counts = new Map();
+  for (const row of filtered) {
+    const cause = String(row.hangup_cause || '').trim().toUpperCase() || 'UNKNOWN';
+    counts.set(cause, (counts.get(cause) || 0) + 1);
+  }
+  const hangupCauses = Array.from(counts, ([cause, count]) => ({ cause, count }))
+    .sort((a, b) => b.count - a.count || (a.cause < b.cause ? -1 : a.cause > b.cause ? 1 : 0));
+  return { rows: filtered.slice(off, off + lim), total: filtered.length, offset: off, limit: lim, hangupCauses };
 }
 
 // ---------- Utils: Deduplicate by UUID ----------

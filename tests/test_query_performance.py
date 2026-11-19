@@ -126,7 +126,8 @@ class WorkerQueryTests(unittest.TestCase):
             store = call_store.CallStore(root)
             day = date.today().isoformat()
             causes = ['NORMAL_CLEARING','NO_ROUTE_DESTINATION','CALL_REJECTED','USER_BUSY',
-                      'ORIGINATOR_CANCEL','UNALLOCATED_NUMBER','UNKNOWN','\tUSER_BUSY\t','\u00a0CALL_REJECTED\u00a0']
+                      'ORIGINATOR_CANCEL','UNALLOCATED_NUMBER','UNKNOWN','\tUSER_BUSY\t','\u00a0CALL_REJECTED\u00a0',
+                      '', ' \t', ' normal_clearing ']
             rows = []
             for cause in causes:
                 for bs in (-1, 0, 1):
@@ -138,9 +139,19 @@ class WorkerQueryTests(unittest.TestCase):
             try:
                 for status in ['Connected','No Answer','Cancelled','Fail','CID_Blocked','Non-System Failure','Unknown']:
                     detail = {'startDate':day,'endDate':day,'statuses':[status]}
-                    actual = worker.request('detail', **source, detailParams=detail, limit=200)
-                    expected = worker.request('detail', **source, detailParams=dict(detail, gatewayKey='(chưa map)'), limit=200)
+                    actual = worker.request('detail', **source, detailParams=detail, limit=2)
+                    expected = worker.request('detail', **source, detailParams=dict(detail, gatewayKey='(chưa map)'), limit=2)
                     self.assertEqual(actual, expected, status)
+                    self.assertEqual(sum(item['count'] for item in actual['hangupCauses']), actual['total'])
+                detail = {'startDate':day,'endDate':day}
+                actual = worker.request('detail', **source, detailParams=detail, offset=3, limit=1)
+                counts = {item['cause']: item['count'] for item in actual['hangupCauses']}
+                self.assertEqual(counts['UNKNOWN'], 27)
+                self.assertEqual(counts['NORMAL_CLEARING'], 18)
+                self.assertEqual(counts['USER_BUSY'], 18)
+                self.assertEqual(actual['total'], len(rows))
+                empty = worker.request('detail', **source, detailParams=dict(detail, accountIds=['missing']))
+                self.assertEqual(empty['hangupCauses'], [])
             finally:
                 worker.stop()
 

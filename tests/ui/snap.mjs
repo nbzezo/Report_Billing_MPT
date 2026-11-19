@@ -309,8 +309,8 @@ try {
     if (!(await page.locator('#askDashboardPanel').isHidden())) throw new Error('Side sheet không đóng bằng Escape.');
     if (!(await page.locator('#askDashboardToggle').evaluate(element => element === document.activeElement))) throw new Error('Side sheet không trả focus về nút mở.');
     await page.locator('#tabsBar .tab-btn[data-tab="billing"]').click();
-    await page.locator('#billRateEmptyInput').fill('250');
-    await page.locator('#billingRateEmpty .primary-btn').click();
+    await page.locator('#billRate').fill('250');
+    await page.locator('#billCalc').click();
     await page.waitForFunction(() => document.getElementById('billingRateEmpty')?.hidden && !resolveReportCard('chart_billing_by_period')?.hidden);
     if ((await page.locator('#billKpiCostText').textContent()).trim() === '—') throw new Error('Thành tiền chưa cập nhật sau khi nhập đơn giá trong trạng thái rỗng.');
     if (!auditOnly) await page.screenshot({ path: path.join(out, `${theme}-billing-with-rate.png`), fullPage: true });

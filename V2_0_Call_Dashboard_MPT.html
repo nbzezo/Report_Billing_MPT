@@ -1157,17 +1157,19 @@ function updateRN_CF_KPIs(rows){
          ========================================== -->
     <div id="panel_billing_config" class="card full" data-tab="billing" draggable="true">
       <h3 class="u-inline-ba5eae31">Cấu hình tính cước</h3>
-      <div class="muted billing-intro u-inline-6cb285c6">
-        Nguyên tắc <b>6s + 1</b>: <code>billsec</code> ≤ 6s tính tròn 6s, trên 6s tính đúng từng giây.
-        Tổng giây sau làm tròn ÷ 60 → phút → × đơn giá. Mặc định tab dùng khoảng thời gian của bộ lọc chính.
-      </div>
       <div id="billingScopeNotice" class="filter-scope u-inline-8a77e5a3" role="status" aria-live="polite"></div>
-
+      <div class="billing-toolbar">
+        <label for="billRate">Đơn giá/phút (VNĐ)<input id="billRate" type="number" min="0" step="1" placeholder="Ví dụ: 250" aria-describedby="billingRateEmpty"/></label>
+        <label for="billGroupBy">Nhóm theo<select id="billGroupBy"><option value="day">Ngày</option><option value="hour">Giờ</option><option value="month">Tháng</option></select></label>
+        <label for="billMetric">Chỉ tiêu biểu đồ<select id="billMetric"><option value="cost">Thành tiền (VNĐ)</option><option value="minutes">Phút tính cước</option><option value="billedSec">Giây tính cước</option><option value="billedCalls">Số cuộc tính cước</option></select></label>
+        <button id="billCalc" class="primary-btn">Tính cước</button>
+      </div>
+      <p id="billingRateEmpty" class="muted" hidden>Chưa có đơn giá: vẫn xem được thời lượng và số cuộc; thành tiền sẽ để trống, kể cả trong CSV.</p>
+      <p id="billingPendingNotice" class="muted" role="status" aria-live="polite"></p>
+      <details id="billingAdvanced" class="billing-calculation-details">
+      <summary>Cấu hình nâng cao: block, phạm vi và thời gian</summary>
       <div class="bill-config-grid">
-        <div class="control-group"><div class="control-title">Đơn giá &amp; block</div>
-          <div class="control-row billing-rate-row">
-            <label>Đơn giá/phút (VNĐ) <input class="u-inline-db4cf10b" id="billRate" type="number" min="0" step="1" placeholder="VD: 250"/></label>
-          </div>
+        <div class="control-group"><div class="control-title">Block &amp; làm tròn</div>
           <div class="control-row billing-block-row">
             <label>Block đầu (s) <input class="u-inline-7f4e4f9b" id="billFirstBlock" type="number" min="1" step="1" value="6"/></label>
             <label>Block tiếp (s) <input class="u-inline-7f4e4f9b" id="billNextBlock" type="number" min="1" step="1" value="1"/></label>
@@ -1211,49 +1213,23 @@ function updateRN_CF_KPIs(rows){
           </div>
         </div>
 
-        <div class="control-group"><div class="control-title">Phạm vi &amp; nhóm</div>
+        <div class="control-group"><div class="control-title">Lọc thêm trong phạm vi đang xem</div>
           <div class="control-row">
-            <label>Tài khoản <select class="u-inline-c6cca584" id="billAccount"><option value="">Tất cả</option></select></label>
+            <label>Tài khoản <select class="u-inline-c6cca584" id="billAccount"><option value="">Tất cả trong phạm vi đang xem</option></select></label>
           </div>
           <div class="control-row">
-            <label>Telco <select class="u-inline-651945a0" id="billTelco"><option value="">Tất cả</option></select></label>
+            <label>Nhà mạng <select class="u-inline-651945a0" id="billTelco"><option value="">Tất cả trong phạm vi đang xem</option></select></label>
           </div>
-          <div class="control-row">
-            <label>Nhóm theo
-              <select id="billGroupBy">
-                <option value="day" selected>Ngày</option>
-                <option value="hour">Giờ</option>
-                <option value="month">Tháng</option>
-              </select>
-            </label>
-          </div>
-          <div class="control-row">
-            <label title="Biểu đồ chỉ dùng một trục — chọn chỉ tiêu muốn xem.">Chỉ tiêu biểu đồ
-              <select id="billMetric">
-                <option value="cost" selected>Thành tiền (VNĐ)</option>
-                <option value="minutes">Phút tính cước</option>
-                <option value="billedSec">Giây tính cước</option>
-                <option value="billedCalls">Số cuộc tính cước</option>
-              </select>
-            </label>
-          </div>
+          <p class="muted">Các bộ lọc này chỉ thu hẹp dữ liệu đang xem. Để đổi phạm vi nguồn, dùng thanh lọc chính.</p>
         </div>
       </div>
 
-      <div class="billing-action-bar">
-        <div class="billing-action-main">
-          <button id="billCalc" class="primary-btn">Tính cước</button>
-          <span id="billingRangeLabel" class="muted"></span>
-        </div>
-        <div class="billing-export-actions">
-          <button id="billExport">Xuất CSV tổng hợp</button>
-          <button id="billExportDetail">Xuất chi tiết từng cuộc</button>
-        </div>
-      </div>
+      </details>
     </div>
 
     <div id="panel_billing_kpi" class="card full" data-tab="billing" draggable="true">
       <h3 class="u-inline-d60e50b0">Kết quả tính cước</h3>
+      <p id="billingResultScope" class="muted"></p>
       <div class="kpi-row">
         <div class="kpi-group" id="billingMoneyGroup">
           <div class="kpi-group-title">Thành tiền</div>
@@ -1286,9 +1262,14 @@ function updateRN_CF_KPIs(rows){
         <div id="billingFormula" class="billing-calculation-copy"></div>
         <div id="billingForecast" class="billing-calculation-copy"></div>
       </details>
+      <div class="billing-action-bar">
+        <span id="billingRangeLabel" class="muted"></span>
+        <div class="billing-export-actions">
+          <button id="billExport">Xuất CSV tổng hợp</button>
+          <button id="billExportDetail">Xuất chi tiết từng cuộc</button>
+        </div>
+      </div>
     </div>
-
-    <div id="billingRateEmpty" class="card full empty-state--group" data-tab="billing" data-group-empty hidden></div>
 
     <div id="chart_billing_by_period" class="card large" data-tab="billing" draggable="true"></div>
     <div id="chart_billing_by_telco" class="card large" data-tab="billing" draggable="true"></div>
@@ -4391,9 +4372,8 @@ const REPORT_CARD_TITLES={
   chart_cid_pressure:'Gateway nào chịu áp lực CID lớn?',
   panel_cid_waste:'CID đang bị lãng phí ở đâu?',
   table_cid_action_queue:'Việc CID nào cần làm trước?',
-  panel_billing_config:'Phạm vi tính cước là gì?',
-  panel_billing_kpi:'Chi phí cuộc gọi hiện ra sao?',
-  billingRateEmpty:'Cần bổ sung gì để tính cước?',
+  panel_billing_config:'Tính cước cuộc gọi',
+  panel_billing_kpi:'Kết quả tính cước',
   chart_billing_by_period:'Chi phí biến động theo kỳ thế nào?',
   chart_billing_by_telco:'Nhà mạng nào phát sinh nhiều chi phí?',
   chart_billing_by_prefix:'Đầu số nào phát sinh nhiều chi phí?'
@@ -4419,7 +4399,7 @@ const REPORT_FINDER_TITLES={
   chart_account_radar:'So sánh chỉ số tài khoản',table_gateway_by_account:'Gateway theo tài khoản',
   table_gateway_block_reconcile:'Đối soát Gateway bị chặn',chart_rn_histogram:'Phân bố số ngẫu nhiên RN',
   report_rn_cf_by_account:'RN và cuộc gọi theo tài khoản',report_rn_detail:'Chi tiết số ngẫu nhiên RN',
-  table_card:'Chi tiết từng cuộc gọi',billingRateEmpty:'Trạng thái bảng giá',
+  table_card:'Chi tiết từng cuộc gọi',
   table_billing_by_period:'Bảng cước phí theo kỳ',table_billing_by_account:'Bảng cước phí theo tài khoản',
   cidGroupEmpty:'Trạng thái dữ liệu CID',table_cid_mttr_telco:'Thời gian phục hồi CID theo nhà mạng',
   chart_cid_mttr:'Thời gian phục hồi CID',table_cid_reblock:'CID bị khóa lại',table_cid_duty:'Thời gian hoạt động của CID',
@@ -4501,10 +4481,9 @@ const REPORT_LAYOUT={
     // hàng đợi hành động và so sánh
     'table_cid_action_queue','table_cid_comparison'
   ]},
-  billing:{ primary:6, order:[
-    'panel_billing_config','panel_billing_kpi','billingRateEmpty',
-    'chart_billing_by_period','chart_billing_by_telco','chart_billing_by_prefix',
-    'table_billing_by_period','table_billing_by_account'
+  billing:{ primary:4, order:[
+    'panel_billing_config','panel_billing_kpi','table_billing_by_account','table_billing_by_period',
+    'chart_billing_by_period','chart_billing_by_telco','chart_billing_by_prefix'
   ]}
 };
 const REPORT_FINDER_GROUPS={overview:'Tổng quan',quality:'Chất lượng',time:'Vận hành',advanced:'Dữ liệu & Tài khoản',billing:'Cước phí',cid:'Vòng đời CID'};
@@ -4601,6 +4580,7 @@ function syncReportCardScopes(rows){
   const dates=start&&end ? `${UIFormat.dateShort(start)} – ${UIFormat.dateShort(end)}` : 'Phạm vi hiện tại';
   const scope=`${dates} · ${UIFormat.int((rows||[]).length)} cuộc gọi`;
   document.querySelectorAll('#reportGrid > .card[data-tab]').forEach(card=>{
+    if(card.dataset.tab==='billing') return;
     card.dataset.reportScope=scope;
     const chart=card.querySelector(':scope > [id^="chart_"]');
     const title=REPORT_CARD_TITLES[card.id] || (chart && REPORT_CARD_TITLES[chart.id]);
@@ -5598,6 +5578,40 @@ function loadBillingConfig(){
 function getBillingRows(cfg){ return billingRows(enriched || [], cfg); }
 
 let lastBilling = null;
+let billingDirty = false;
+let billingBusy = false;
+let billingRenderId = 0;
+function updateBillingActions(){
+  const notice=document.getElementById('billingPendingNotice');
+  if(notice) notice.textContent=billingBusy ? 'Đang tính cước…' : billingDirty ? 'Có thay đổi chưa áp dụng. Bấm Tính cước để cập nhật kết quả.' : '';
+  document.getElementById('billCalc').disabled=billingBusy;
+  ['billExport','billExportDetail'].forEach(id=>{ document.getElementById(id).disabled=billingBusy||billingDirty||!lastBilling; });
+  document.getElementById('panel_billing_kpi').setAttribute('aria-busy',String(billingBusy));
+}
+function markBillingDirty(){
+  billingDirty=JSON.stringify(getBillingConfig())!==JSON.stringify(lastBilling?.cfg)||!!document.querySelector('#panel_billing_config input:invalid');
+  syncBillingRangeMode();
+  updateBillingActions();
+}
+function applyBillingConfig(){
+  if(billingBusy) return;
+  const cfg=getBillingConfig();
+  const inputs=document.querySelectorAll('#panel_billing_config input');
+  for(const input of inputs){
+    if(!cfg.ownRange && input.closest('#billingOwnRangeFields')) continue;
+    if(!input.checkValidity()){
+      if(input.closest('#billingAdvanced')) document.getElementById('billingAdvanced').open=true;
+      input.reportValidity(); return;
+    }
+  }
+  if(cfg.ownRange && (!cfg.startDate||!cfg.endDate||cfg.startDate>cfg.endDate || (cfg.startDate===cfg.endDate && cfg.startTime>cfg.endTime))){
+    toast('Khoảng thời gian không hợp lệ. Ngày giờ kết thúc phải từ ngày giờ bắt đầu trở đi.',true);
+    document.getElementById('billingAdvanced').open=true;
+    document.getElementById('billStartDate').focus(); return;
+  }
+  saveBillingConfig();
+  renderBillingTab();
+}
 
 function syncBillingRangeMode(){
   const own=!!document.getElementById('billUseOwnRange')?.checked;
@@ -5619,37 +5633,12 @@ function updateBillingRateState(cfg){
   const hasRate=cfg.rate>0;
   const money=document.getElementById('billingMoneyGroup');
   if(money) money.hidden=!hasRate;
-  BILLING_CHART_IDS.forEach(id=>{ const card=resolveReportCard(id); if(card) card.hidden=!hasRate; });
-  if(!empty) return;
-  empty.hidden=hasRate;
-  if(hasRate||empty.dataset.ready==='1') return;
-  empty.dataset.ready='1';
-  const state=renderEmptyState(empty,{
-    icon:'₫',
-    title:'Nhập đơn giá/phút để tính thành tiền',
-    description:'Phút tính cước, giây làm tròn và chênh lệch do block vẫn được tính ở phía trên.',
-  });
-  const controls=document.createElement('div');
-  controls.className='billing-empty-rate-field';
-  const label=document.createElement('label');
-  label.htmlFor='billRateEmptyInput';
-  label.textContent='Đơn giá/phút (VNĐ)';
-  const input=document.createElement('input');
-  input.id='billRateEmptyInput'; input.type='number'; input.min='0'; input.step='1'; input.placeholder='Ví dụ: 250';
-  const button=document.createElement('button');
-  button.type='button'; button.className='primary-btn'; button.textContent='Áp dụng đơn giá';
-  const apply=()=>{
-    const rate=Math.max(0,Number(input.value)||0);
-    if(!rate){ input.focus(); return; }
-    const source=document.getElementById('billRate');
-    if(source) source.value=String(rate);
-    saveBillingConfig();
-    renderBillingTab();
-  };
-  button.addEventListener('click',apply);
-  input.addEventListener('keydown',event=>{ if(event.key==='Enter') apply(); });
-  controls.append(label,input,button);
-  state.appendChild(controls);
+  document.getElementById('panel_billing_kpi').classList.toggle('billing-no-rate',!hasRate);
+  const showCharts=hasRate||cfg.metric!=='cost';
+  BILLING_CHART_IDS.forEach(id=>{ const card=resolveReportCard(id); if(card) card.hidden=!showCharts; });
+  const toggle=document.getElementById('reportMore_billing');
+  if(toggle) toggle.hidden=!showCharts;
+  if(empty) empty.hidden=hasRate;
 }
 
 /** Nạp danh sách account / telco và khoảng ngày mặc định cho tab cước. */
@@ -5661,7 +5650,7 @@ function initBillingFilters(resetRange){
     const prev = accSel.value;
     const ids = (Array.isArray(loadedAccountIds) && loadedAccountIds.length)
       ? loadedAccountIds.slice() : Array.from(new Set(src.map(r=>String(r.account_id)))).sort();
-    accSel.innerHTML = '<option value="">Tất cả</option>' +
+    accSel.innerHTML = '<option value="">Tất cả trong phạm vi đang xem</option>' +
       ids.map(id=>`<option value="${reportTableEscape(id)}">${reportTableEscape(getAccountNameForId(id))} (${reportTableEscape(id)})</option>`).join('');
     if(ids.includes(prev)) accSel.value = prev;
   }
@@ -5669,7 +5658,7 @@ function initBillingFilters(resetRange){
     const prev = telSel.value;
     const ts = (Array.isArray(loadedTelcos) && loadedTelcos.length)
       ? loadedTelcos.slice() : Array.from(new Set(src.map(r=>String(r.telco||'Unknown')))).sort();
-    telSel.innerHTML = '<option value="">Tất cả</option>' + ts.map(t=>`<option value="${reportTableEscape(t)}">${reportTableEscape(t)}</option>`).join('');
+    telSel.innerHTML = '<option value="">Tất cả trong phạm vi đang xem</option>' + ts.map(t=>`<option value="${reportTableEscape(t)}">${reportTableEscape(t)}</option>`).join('');
     if(ts.includes(prev)) telSel.value = prev;
   }
   const sd = document.getElementById('billStartDate');
@@ -5703,23 +5692,19 @@ async function renderBillingTab(){
   initBillingFilters(false);
   syncBillingRangeMode();
   const cfg = getBillingConfig();
+  const requestId=++billingRenderId;
+  const params=serverBackedReport ? serverSourceParams() : null;
+  billingBusy=true;
+  updateBillingActions();
+  try{
   const scopeNotice=document.getElementById('billingScopeNotice');
-  if(scopeNotice){
-    const loaded=loadedDataRange;
-    const outside=loaded && (cfg.endDate<loaded.min || cfg.startDate>loaded.max);
-    const partial=loaded && !outside && (cfg.startDate<loaded.min || cfg.endDate>loaded.max);
-    scopeNotice.className='filter-scope'+((outside||partial)?' warn':'');
-    scopeNotice.innerHTML=loaded
-      ? `<b>Phạm vi Cước phí${cfg.ownRange?' riêng':' theo bộ lọc chính'}:</b> ${cfg.startDate||'—'} → ${cfg.endDate||'—'} · nguồn CDR ${loaded.min} → ${loaded.max} · ${UIFormat.int(loaded.rows||loadedRowTotal||0)} dòng${outside?' — khoảng chọn nằm ngoài dữ liệu đã tải':partial?' — một phần khoảng chọn chưa được tải':''}`
-      : '<b>Phạm vi Cước phí:</b> chưa có dữ liệu CDR.';
-  }
   // computeBilling chạy trong worker (bộ lọc cước riêng); fallback main-thread.
   let res, rowCount, forecast = null, detailCount = null;
   if(serverBackedReport){
     try{
       const response=await fetch('/api/billing-report',{
         method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-        body:JSON.stringify({params:serverSourceParams(),cfg})
+        body:JSON.stringify({params,cfg})
       });
       if(!response.ok) throw new Error(await mptApiError(response));
       const b=await response.json();
@@ -5737,7 +5722,29 @@ async function renderBillingTab(){
     res = computeBilling(rows, cfg); rowCount = rows.length;
     forecast = computeBillingForecast(enriched || [], cfg);
   }
-  lastBilling = {cfg, res, rowCount, forecast, detailCount};
+  if(requestId!==billingRenderId) return;
+  const sourceAccounts=loadedAccountIds||Array.from(new Set((enriched||[]).map(r=>String(r.account_id))));
+  const accountLabel=ids=>ids.length<=3 ? ids.map(id=>getAccountNameForId(id)+' ('+id+')').join(', ') : UIFormat.int(ids.length)+' tài khoản';
+  const accounts=accountLabel(cfg.account ? [cfg.account] : sourceAccounts);
+  const scope=`${UIFormat.date(cfg.startDate)} ${cfg.startTime} → ${UIFormat.date(cfg.endDate)} ${cfg.endTime} · Tài khoản: ${accounts||'Không có'} · Nhà mạng: ${cfg.telco||'Tất cả trong nguồn đang xem'} · ${UIFormat.int(rowCount)} cuộc gọi`;
+  lastBilling = {cfg, res, rowCount, forecast, detailCount, params, scope};
+  document.getElementById('billingResultScope').textContent=scope;
+  if(scopeNotice) scopeNotice.textContent='Nguồn đang xem: '+(accountLabel(sourceAccounts)||'Không có tài khoản')+' · '+(loadedDataRange ? UIFormat.date(loadedDataRange.min)+' → '+UIFormat.date(loadedDataRange.max) : 'Chưa có CDR')+'. Lọc thêm chỉ áp dụng trong nguồn này.';
+  const loaded=loadedDataRange;
+  const outside=loaded && (cfg.startDate<loaded.min||cfg.endDate>loaded.max);
+  if(scopeNotice){
+    scopeNotice.classList.toggle('warn',!!outside);
+    if(outside) scopeNotice.textContent+=' Khoảng tính cước có phần nằm ngoài dữ liệu đã tải.';
+  }
+  document.querySelectorAll('#reportGrid > .card[data-tab="billing"]').forEach(card=>{
+    card.dataset.reportScope=`${UIFormat.dateShort(cfg.startDate)} – ${UIFormat.dateShort(cfg.endDate)} · ${cfg.account ? accounts : sourceAccounts.length+' tài khoản'} · ${UIFormat.int(rowCount)} cuộc gọi`;
+    if(card.classList.contains('chart-report-card')){ card.dataset.reportTitle=''; return; }
+    const heading=card.querySelector(':scope > h3');
+    if(!heading || card.id==='panel_billing_config' || card.id==='panel_billing_kpi') return;
+    let subtitle=card.querySelector(':scope > .report-scope-subtitle');
+    if(!subtitle){ subtitle=document.createElement('p'); subtitle.className='report-scope-subtitle'; heading.after(subtitle); }
+    subtitle.textContent=scope;
+  });
   renderBillingForecast(forecast, cfg);
   const colors = dashState.colors || getSeriesColors();
 
@@ -5750,7 +5757,7 @@ async function renderBillingTab(){
     const scope = [];
     if(cfg.account) scope.push('Account ' + getAccountNameForId(cfg.account));
     if(cfg.telco) scope.push('Telco ' + cfg.telco);
-    label.innerHTML = `${cfg.startDate||'—'} ${cfg.startTime} → ${cfg.endDate||'—'} ${cfg.endTime}`
+    label.textContent = `${UIFormat.date(cfg.startDate)} ${cfg.startTime} → ${UIFormat.date(cfg.endDate)} ${cfg.endTime}`
       + ` • block ${cfg.firstBlock}s + ${cfg.nextBlock}s`
       + ` • ${cfg.rate ? fmtVND(cfg.rate)+' đ/phút' : 'chưa nhập đơn giá'}`
       + (scope.length ? ' • ' + scope.join(' • ') : '');
@@ -5787,12 +5794,21 @@ async function renderBillingTab(){
   }
 
   await renderSteps([
-    ()=> { if(cfg.rate) plotBillingByPeriod(res, cfg, metric, colors, forecast); },
-    ()=> { if(cfg.rate) plotBillingByTelco(res, cfg, metric, colors); },
-    ()=> { if(cfg.rate) plotBillingByPrefix(res, cfg, metric, colors); },
-    ()=> renderBillingPeriodTable(res, cfg),
-    ()=> renderBillingAccountTable(res, cfg),
+    ()=> { if(requestId===billingRenderId && (cfg.rate||cfg.metric!=='cost')) plotBillingByPeriod(res, cfg, metric, colors, forecast); },
+    ()=> { if(requestId===billingRenderId && (cfg.rate||cfg.metric!=='cost')) plotBillingByTelco(res, cfg, metric, colors); },
+    ()=> { if(requestId===billingRenderId && (cfg.rate||cfg.metric!=='cost')) plotBillingByPrefix(res, cfg, metric, colors); },
+    ()=> { if(requestId===billingRenderId) renderBillingPeriodTable(res, cfg); },
+    ()=> { if(requestId===billingRenderId) renderBillingAccountTable(res, cfg); },
   ]);
+  }catch(error){
+    if(requestId===billingRenderId){ lastBilling=null; toast('Không tính được cước: '+error.message,true); }
+  }finally{
+    if(requestId===billingRenderId){
+      billingBusy=false;
+      billingDirty=JSON.stringify(getBillingConfig())!==JSON.stringify(cfg);
+      updateBillingActions();
+    }
+  }
 }
 
 const BILL_WEEKDAYS = ['CN','T2','T3','T4','T5','T6','T7'];
@@ -6012,30 +6028,31 @@ function csvFromRows(header, rows){
 }
 
 function exportBillingSummary(){
-  if(!lastBilling) return toast('Chưa có kết quả tính cước', true);
+  if(billingBusy||billingDirty||!lastBilling) return toast('Bấm Tính cước để cập nhật kết quả trước khi xuất.', true);
   const {cfg, res} = lastBilling;
   const lines = [];
   lines.push(csvFromRows(['Thông số','Giá trị'], [
     ['Từ', `${cfg.startDate} ${cfg.startTime}`], ['Đến', `${cfg.endDate} ${cfg.endTime}`],
     ['Block đầu (s)', cfg.firstBlock], ['Block tiếp (s)', cfg.nextBlock],
-    ['Đơn giá/phút (VNĐ)', cfg.rate], ['Làm tròn tiền', cfg.roundStep || 'Không'],
+    ['Đơn giá/phút (VNĐ)', cfg.rate || ''], ['Trạng thái đơn giá', cfg.rate ? 'Đã có đơn giá' : 'Chưa có đơn giá'],
+    ['Phạm vi kết quả', lastBilling.scope], ['Làm tròn tiền', cfg.roundStep || 'Không'],
     ['Chỉ tính cuộc đã kết nối', cfg.onlyConnected ? 'Có' : 'Không'],
-    ['Account', cfg.account || 'Tất cả'], ['Telco', cfg.telco || 'Tất cả']
+    ['Tài khoản', cfg.account || 'Tất cả trong nguồn đang xem'], ['Nhà mạng', cfg.telco || 'Tất cả trong nguồn đang xem']
   ]));
   const head = ['Nhóm','Kỳ/Tên','Cuộc gọi','Cuộc tính cước','Billsec thực (s)','Giây sau làm tròn (s)','Chênh do block (s)','Phút tính cước','Thành tiền (VNĐ)'];
   const body = []
-    .concat(res.periods.map(p=>['Kỳ', p.key, p.calls, p.billedCalls, p.rawSec, p.billedSec, p.diffSec, p.minutes, p.cost]))
-    .concat(res.accounts.map(a=>['Account', `${getAccountNameForId(a.key)} (${a.key})`, a.calls, a.billedCalls, a.rawSec, a.billedSec, a.diffSec, a.minutes, a.cost]))
-    .concat(res.telcos.map(t=>['Telco', t.key, t.calls, t.billedCalls, t.rawSec, t.billedSec, t.diffSec, t.minutes, t.cost]))
-    .concat([['TỔNG','', res.totals.calls, res.totals.billedCalls, res.totals.rawSec, res.totals.billedSec, res.totals.diffSec, res.totals.minutes, res.totals.cost]]);
+    .concat(res.periods.map(p=>['Kỳ', p.key, p.calls, p.billedCalls, p.rawSec, p.billedSec, p.diffSec, p.minutes, cfg.rate ? p.cost : '']))
+    .concat(res.accounts.map(a=>['Account', `${getAccountNameForId(a.key)} (${a.key})`, a.calls, a.billedCalls, a.rawSec, a.billedSec, a.diffSec, a.minutes, cfg.rate ? a.cost : '']))
+    .concat(res.telcos.map(t=>['Telco', t.key, t.calls, t.billedCalls, t.rawSec, t.billedSec, t.diffSec, t.minutes, cfg.rate ? t.cost : '']))
+    .concat([['TỔNG','', res.totals.calls, res.totals.billedCalls, res.totals.rawSec, res.totals.billedSec, res.totals.diffSec, res.totals.minutes, cfg.rate ? res.totals.cost : '']]);
   lines.push('');
   lines.push(csvFromRows(head, body));
   downloadTextFile(`billing_summary_${cfg.startDate}_${cfg.endDate}.csv`, lines.join('\n'));
 }
 
 async function exportBillingDetail(){
-  if(!lastBilling) return toast('Chưa có kết quả tính cước', true);
-  const {cfg, res} = lastBilling;
+  if(billingBusy||billingDirty||!lastBilling) return toast('Bấm Tính cước để cập nhật kết quả trước khi xuất.', true);
+  const {cfg, res, params} = lastBilling;
   let detail=Array.isArray(res.detail)?res.detail:[];
   if(serverBackedReport){
     const total=Number(lastBilling.detailCount||0);
@@ -6045,7 +6062,7 @@ async function exportBillingDetail(){
       for(let offset=0;offset<total;offset+=5000){
         const response=await fetch('/api/billing-detail',{
           method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-          body:JSON.stringify({params:serverSourceParams(),cfg,offset,limit:5000})
+          body:JSON.stringify({params,cfg,offset,limit:5000})
         });
         if(!response.ok) throw new Error(await mptApiError(response));
         const page=await response.json();
@@ -6054,23 +6071,25 @@ async function exportBillingDetail(){
     }catch(error){ return toast('Không xuất được chi tiết cước: '+error.message,true); }
   }
   if(!detail.length) return toast('Không có cuộc gọi tính cước trong khoảng đã chọn', true);
-  const head = ['start_stamp','account_id','caller_id_number','destination_number','telco','hangup_cause','connType','duration','billsec','billed_sec','billed_min','cost_vnd'];
-  const body = detail.map(d=>[d.start_stamp,d.account_id,d.caller_id_number,d.destination_number,d.telco,d.hangup_cause,d.connType,d.duration,d.billsec,d.billed_sec,d.billed_min,d.cost]);
+  const head = ['start_stamp','account_id','caller_id_number','destination_number','telco','hangup_cause','connType','duration','billsec','billed_sec','billed_min','cost_vnd','Trạng thái đơn giá'];
+  const body = detail.map(d=>[d.start_stamp,d.account_id,d.caller_id_number,d.destination_number,d.telco,d.hangup_cause,d.connType,d.duration,d.billsec,d.billed_sec,d.billed_min,cfg.rate ? d.cost : '',cfg.rate ? 'Đã có đơn giá' : 'Chưa có đơn giá']);
   downloadTextFile(`billing_detail_${cfg.startDate}_${cfg.endDate}.csv`, csvFromRows(head, body));
 }
 
 (function initBillingControls(){
   loadBillingConfig();
-  const rerender = ()=>{ saveBillingConfig(); renderBillingTab(); };
+  const rerender = markBillingDirty;
   ['billRate','billFirstBlock','billNextBlock','billRound','billOnlyConnected',
    'billUseOwnRange','billStartDate','billEndDate','billStartTime','billEndTime','billGroupBy',
    'billMetric','billAccount','billTelco'].forEach(id=>{
     const el = document.getElementById(id);
     if(!el) return;
+    el.addEventListener('input', rerender);
     el.addEventListener('change', rerender);
+    el.addEventListener('keydown',event=>{ if(event.key==='Enter'&&el.tagName==='INPUT'&&el.type!=='checkbox'){ event.preventDefault(); applyBillingConfig(); } });
   });
   const on = (id, fn)=>{ const el=document.getElementById(id); if(el) el.addEventListener('click', fn); };
-  on('billCalc', rerender);
+  on('billCalc', applyBillingConfig);
   on('billQuickAll',   ()=>{ setBillingRangePreset('all');    rerender(); });
   on('billQuickToday', ()=>{ setBillingRangePreset('latest'); rerender(); });
   on('billQuick7',     ()=>{ setBillingRangePreset(7);        rerender(); });
@@ -6087,9 +6106,8 @@ async function exportBillingDetail(){
   on('quickSyncBillingFromTop', ()=>{
     const own=document.getElementById('billUseOwnRange');
     if(own) own.checked=false;
-    saveBillingConfig();
-    renderBillingTab();
-    if(typeof toast === 'function') toast('Cước phí đang dùng khoảng thời gian của bộ lọc chính.');
+    markBillingDirty();
+    document.getElementById('billCalc').focus();
   });
   on('billExport', exportBillingSummary);
   on('billExportDetail', exportBillingDetail);
@@ -7281,6 +7299,19 @@ function loadGridOrder(){
   }catch(e){}
 }
 
+function migrateBillingReportOrder(){
+  const key='billing-report-order-v2';
+  try{ if(localStorage.getItem(key)==='1') return; }catch(e){}
+  const cards=REPORT_LAYOUT.billing.order.map(resolveReportCard).filter(Boolean);
+  const anchor=document.createComment('billing order');
+  cards[0].before(anchor);
+  cards.forEach(card=>anchor.before(card));
+  anchor.remove();
+  positionReportToggles();
+  saveGridOrder();
+  try{ localStorage.setItem(key,'1'); }catch(e){}
+}
+
 function moveCallerParticipationToDeepReports(){
   const key='caller-participation-deep-order-v1';
   try{ if(localStorage.getItem(key)==='1') return; }catch(e){}
@@ -7346,6 +7377,7 @@ function moveCallerParticipationToDeepReports(){
     saveGridOrder();
   });
   loadGridOrder();
+  migrateBillingReportOrder();
   moveCallerParticipationToDeepReports();
 })();
 
@@ -9644,6 +9676,14 @@ function renderDrilldownResult(result, params, requestId, version){
   const shownStart = total ? drilldownState.page * DRILLDOWN_PAGE_SIZE + 1 : 0;
   const shownEnd = Math.min(total, (drilldownState.page + 1) * DRILLDOWN_PAGE_SIZE);
   let html = `<div class="drilldown-summary"><span class="drilldown-result-count">${total.toLocaleString('vi-VN')} kết quả</span>${drilldownScopeText(params).map(x=>`<span class="drilldown-chip">${reportTableEscape(x)}</span>`).join('')}</div>`;
+  if(total && Array.isArray(result.hangupCauses) && result.hangupCauses.length){
+    html += `<section class="drilldown-causes" aria-labelledby="drilldownCausesTitle"><h3 id="drilldownCausesTitle">Phân bổ lý do kết thúc</h3><p class="muted">Tỷ lệ trên ${UIFormat.int(total)} cuộc gọi khớp bộ lọc, gồm tất cả các trang.</p><div class="drilldown-cause-list">`;
+    html += result.hangupCauses.map(item=>{
+      const percent = item.count / total * 100;
+      return `<div class="drilldown-cause"><div class="drilldown-cause-label"><span>${reportTableEscape(item.cause === 'UNKNOWN' ? 'Không rõ (UNKNOWN)' : item.cause)}</span><span>${UIFormat.int(item.count)} cuộc · <b>${UIFormat.pct(percent)}</b></span></div><div class="drilldown-cause-track" aria-hidden="true"><div class="drilldown-cause-bar" style="width:${percent}%"></div></div></div>`;
+    }).join('');
+    html += '</div></section>';
+  }
   if(!rows.length){
     body.innerHTML = html + '<div class="drilldown-empty">Không có cuộc gọi khớp điều kiện drilldown.</div>';
   }else{

@@ -62,6 +62,8 @@ devnull khi khong co console nen van chay binh thuong.
 8. Mở trợ lý AI bằng nút nổi hoặc `Ctrl+/`. Trợ lý chỉ dùng phạm vi lọc đã áp dụng;
    các số CID/người gọi/đích được loại khỏi payload trước khi gửi nhà cung cấp AI.
 
+Trong tab **Cước phí**, nhập đơn giá rồi bấm **Tính cước** (hoặc Enter). Block, làm tròn và khoảng ngày riêng nằm trong **Cấu hình nâng cao**. Khi có thay đổi chưa áp dụng, xuất CSV bị khóa; phạm vi cạnh kết quả luôn mô tả lần tính đã áp dụng. Thiếu đơn giá vẫn xem được số cuộc và thời lượng, nhưng thành tiền để trống cả trên màn hình lẫn CSV. Hai bảng đối soát hiện mặc định; ba biểu đồ nằm dưới **Hiển thị thêm**.
+
 ## Hieu nang
 
 - Tối ưu khởi động/truy vấn ngày 09/11/2026: cleanup theo index, trạng thái DB nhẹ, tổng hợp theo ngày và drilldown SQL. Chi tiết số đo, benchmark DuckDB/Parquet và lệnh bảo trì DB cũ: [`docs/query-performance.md`](docs/query-performance.md).

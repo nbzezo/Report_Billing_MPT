@@ -10,6 +10,28 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const core = require(path.join(ROOT, 'dashboard-core.js'));
 
+test('Caller chuẩn hóa 84/+84 trước khi phân loại, độc lập số đích', () => {
+  const cases = [
+    ['02479923672', '_024'], ['02871012345', '_028'],
+    ['0592123345', '_059'], ['0991234567', '_099'],
+    ['0581234567', '_058'], ['0921234567', '_092'],
+    ['0981234567', 'vbn_vt'], ['0841234567', 'vbn_vina'], ['0901234567', 'vbn_mobi']
+  ];
+  for (const [national, prefix] of cases) {
+    for (const caller of [national, '84' + national.slice(1), '+84' + national.slice(1)]) {
+      assert.equal(core.normalizeCidNational(caller), national, caller);
+      assert.equal(core.mapPrefix(caller), prefix, caller);
+      const row = core.enrichData([core.normalizeCallRecord({ Caller: caller, Destination: '0912345678', Telco: 'Viettel' })])[0];
+      assert.equal(row.prefix, prefix, caller);
+      assert.equal(row.destination_number, '0912345678');
+      assert.equal(row.telco, 'Viettel');
+    }
+  }
+  assert.equal(core.normalizeCidNational('+84592123345'), '0592123345');
+  assert.equal(core.normalizeCidNational('84592123345'), '0592123345');
+  for (const caller of ['', null, undefined, '+84']) assert.equal(core.mapPrefix(caller), 'Other');
+});
+
 test('UI_LABELS bao phủ mọi trạng thái cuộc gọi', () => {
   assert.equal(Object.isFrozen(core.UI_LABELS), true);
   for (const value of ['Connected', 'No Answer', 'Cancelled', 'Fail', 'CID_Blocked', 'Non-System Failure', 'Unknown']) {
@@ -1669,6 +1691,24 @@ test('queryCallDetails — gateway chưa map, zero result và phân trang', () =
   assert.equal(page.rows.length, 1);
   assert.equal(page.rows[0].uuid, 'p3');
   assert.equal(core.queryCallDetails(rows, { ...base, gatewayKey: 'missing' }, 0, 25).total, 0);
+});
+
+test('queryCallDetails — phân bổ lý do trên toàn bộ kết quả lọc, độc lập phân trang', () => {
+  const params = { startDate: '2026-09-03', endDate: '2026-09-03', accountIds: ['A'], statuses: ['Connected'], gatewayKey: 'GW' };
+  const rows = ['NORMAL_CLEARING', '\t normal_clearing\u00a0', 'USER_BUSY', '', null, '__proto__'].map(hangup_cause => ({
+    start_stamp: '2026-09-03 08:00:00', account_id: 'A', connType: 'Connected', gateway: 'GW', hangup_cause
+  }));
+  rows.push({ ...rows[0], account_id: 'B' }, { ...rows[0], connType: 'Fail' },
+    { ...rows[0], gateway: 'other' }, { ...rows[0], start_stamp: '2026-09-04 08:00:00' });
+  const first = core.queryCallDetails(rows, params, 0, 1);
+  assert.equal(first.rows.length, 1);
+  assert.equal(first.total, 6);
+  assert.deepEqual(first.hangupCauses, [
+    { cause: 'NORMAL_CLEARING', count: 2 }, { cause: 'UNKNOWN', count: 2 },
+    { cause: 'USER_BUSY', count: 1 }, { cause: '__PROTO__', count: 1 }
+  ]);
+  assert.deepEqual(core.queryCallDetails(rows, params, 5, 1).hangupCauses, first.hangupCauses);
+  assert.deepEqual(core.queryCallDetails([], params, 0, 25).hangupCauses, []);
 });
 
 // ---- Hiệu năng nạp dữ liệu lớn: phải cho KẾT QUẢ Y HỆT cách làm cũ ----

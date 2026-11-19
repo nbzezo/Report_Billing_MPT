@@ -918,6 +918,15 @@ body.adw .status-chip.conn{color:var(--ux-color-15803d);background:var(--ux-colo
 body.adw .drilldown-summary{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 body.adw .drilldown-chip{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:var(--view-bg);border:1px solid var(--border);font-size:12px;color:var(--text)}
 body.adw .drilldown-result-count{font-weight:700;color:var(--text)}
+body.adw .drilldown-causes{padding:14px;margin-bottom:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--view-bg)}
+body.adw .drilldown-causes h3{margin:0 0 4px;font-size:14px}
+body.adw .drilldown-causes p{margin:0 0 12px;font-size:12px}
+body.adw .drilldown-cause-list{display:grid;gap:12px;max-height:220px;overflow:auto}
+body.adw .drilldown-cause-label{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:5px;font-size:12px}
+body.adw .drilldown-cause-label>span:first-child{overflow-wrap:anywhere;min-width:0}
+body.adw .drilldown-cause-label>span:last-child{white-space:nowrap}
+body.adw .drilldown-cause-track{height:8px;border-radius:4px;background:var(--border);overflow:hidden}
+body.adw .drilldown-cause-bar{height:100%;border-radius:4px;background:var(--accent)}
 body.adw .drilldown-table-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius);max-height:48vh}
 body.adw .drilldown-table{width:100%;border-collapse:collapse;font-size:12px;min-width:900px}
 body.adw .drilldown-table th{position:sticky;top:0;z-index:1;padding:8px;border-bottom:1px solid var(--border);background:var(--view-bg);color:var(--dim);text-align:left;white-space:nowrap}
@@ -1409,11 +1418,7 @@ body.adw .billing-calculation-details>summary{width:max-content;color:var(--acce
 body.adw .billing-calculation-copy{margin-top:var(--sp-2);color:var(--text-2);line-height:1.5}
 body.adw .billing-calculation-copy ol{margin:0;padding-left:22px}
 body.adw .billing-calculation-copy li+li{margin-top:var(--sp-1)}
-body.adw .billing-empty-rate-field{display:grid;grid-template-columns:minmax(180px,260px) auto;gap:var(--sp-2);align-items:end;margin-top:var(--sp-4);text-align:left}
-body.adw .billing-empty-rate-field label{grid-column:1/-1;color:var(--text-2);font-size:var(--fs-sm);font-weight:600}
-body.adw .billing-empty-rate-field input{width:100%;height:36px;box-sizing:border-box}
-body.adw #panel_billing_kpi .kpi-row{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
-@media(max-width:900px){body.adw .billing-empty-rate-field{grid-template-columns:1fr}body.adw .billing-empty-rate-field label{grid-column:auto}}
+
 body.adw .loading-error{margin-top:var(--sp-3);color:var(--st-fail-fg);background:var(--st-fail-bg);padding:var(--sp-3);border-radius:var(--r-md)}
 
 /* UX-23: KPI Tổng quan theo hai tầng, màu chỉ xuất hiện khi vượt ngưỡng. */
@@ -1933,228 +1938,68 @@ body.adw #reportGrid .svg-container text{
   font-family:Gilroy,"Segoe UI",Arial,sans-serif !important;
 }
 
-/* Billing layout pass: keep the existing controls and KPI vocabulary, but
-   give the section a clear configuration -> action -> result hierarchy. */
+/* Billing: a compact calculator first, reconciliation before charts. */
 body.adw #panel_billing_config,
-body.adw #panel_billing_kpi{
-  padding:24px;
-}
+body.adw #panel_billing_kpi{padding:20px}
 body.adw #panel_billing_config>h3,
-body.adw #panel_billing_kpi>h3{
-  margin:0;
-  color:var(--text);
-  font-size:20px;
-  line-height:1.25;
-}
-body.adw #panel_billing_config .billing-intro{
-  margin:8px 0 0;
-  color:var(--text-2);
-  line-height:1.5;
-}
-body.adw #panel_billing_config .bill-config-grid{
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:16px;
-  margin-top:20px;
-}
-body.adw #panel_billing_config .control-group{
-  display:flex;
-  min-width:0;
-  min-height:232px;
-  flex-direction:column;
-  gap:16px;
-  padding:18px;
-  border:1px solid var(--border);
-  border-radius:8px;
-  background:var(--surface-2);
-  box-shadow:none;
-}
-body.adw #panel_billing_config .control-title{
-  margin:0;
-  color:var(--text);
-  font-size:13px;
-  font-weight:700;
-  letter-spacing:.045em;
-  line-height:1.3;
-  text-transform:uppercase;
-}
-body.adw #panel_billing_config .control-row{
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:12px;
-  align-items:center;
-  margin:0;
-}
-body.adw #panel_billing_config .control-row label{
-  display:grid;
-  grid-template-columns:minmax(92px,max-content) minmax(0,1fr);
-  gap:12px;
-  align-items:center;
-  min-width:0;
-  width:100%;
-  color:var(--text-2);
-  line-height:1.35;
-}
-body.adw #panel_billing_config .billing-rate-row label{
-  grid-template-columns:minmax(118px,max-content) minmax(0,1fr);
-}
-body.adw #panel_billing_config .billing-block-row{
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-}
-body.adw #panel_billing_config .billing-block-row label{
-  grid-template-columns:minmax(72px,max-content) minmax(0,1fr);
-}
+body.adw #panel_billing_kpi>h3{margin:0;color:var(--text);font-size:16px;line-height:1.35}
+body.adw .billing-toolbar{display:grid;grid-template-columns:minmax(160px,1fr) minmax(120px,.7fr) minmax(180px,1fr) auto;gap:12px;align-items:end;margin-top:14px}
+body.adw .billing-toolbar label{display:grid;gap:6px;min-width:0;color:var(--text-2);font-size:13px}
+body.adw .billing-toolbar input,
+body.adw .billing-toolbar select{width:100%;min-width:0;height:40px;box-sizing:border-box}
+body.adw .billing-toolbar button{min-height:40px}
+body.adw #billingScopeNotice{margin-top:8px;color:var(--text-2);line-height:1.5}
+body.adw #billingPendingNotice:empty{display:none}
+body.adw #billingPendingNotice{color:var(--accent-text);font-weight:600}
+body.adw #billingRateEmpty{margin:10px 0 0;line-height:1.5}
+body.adw #panel_billing_config .bill-config-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;align-items:start}
+body.adw #panel_billing_config .control-group{display:grid;min-width:0;min-height:0;gap:12px;padding:14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);box-shadow:none}
+body.adw #panel_billing_config .control-title{margin:0;color:var(--text);font-size:13px;font-weight:700;line-height:1.35}
+body.adw #panel_billing_config .control-row{display:grid;grid-template-columns:1fr;gap:8px;margin:0;min-width:0}
+body.adw #panel_billing_config .control-row label{display:grid;grid-template-columns:1fr;gap:6px;min-width:0;width:100%;color:var(--text-2);line-height:1.4}
+body.adw #panel_billing_config .billing-block-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 body.adw #panel_billing_config .control-row input:not([type=checkbox]),
-body.adw #panel_billing_config .control-row select{
-  width:100%;
-  min-width:0;
-  height:40px;
-  box-sizing:border-box;
-}
-body.adw #panel_billing_config .billing-check-row{
-  display:block;
-  margin-top:auto;
-}
-body.adw #panel_billing_config .billing-check-row label{
-  display:flex;
-  align-items:center;
-  gap:9px;
-  color:var(--text);
-}
-body.adw #panel_billing_config .billing-check-row input{
-  flex:0 0 auto;
-}
-body.adw #panel_billing_config .billing-main-range{
-  margin-top:auto;
-  padding:11px 12px;
-  border:1px solid var(--border);
-  border-radius:6px;
-  background:var(--surface);
-  color:var(--text-2);
-  line-height:1.4;
-}
-body.adw #panel_billing_config .billing-range-fields{
-  gap:12px;
-}
-body.adw #panel_billing_config .billing-action-bar{
-  display:flex;
-  min-height:56px;
-  align-items:center;
-  justify-content:space-between;
-  gap:16px;
-  margin-top:20px;
-  padding:10px 12px;
-  border:1px solid var(--border);
-  border-radius:8px;
-  background:var(--surface);
-}
-body.adw #panel_billing_config .billing-action-main{
-  display:flex;
-  min-width:0;
-  align-items:center;
-  gap:12px;
-}
-body.adw #panel_billing_config #billingRangeLabel{
-  min-width:0;
-  color:var(--text-2);
-  line-height:1.4;
-}
-body.adw #panel_billing_config .billing-export-actions{
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:8px;
-}
-body.adw #panel_billing_kpi>h3{margin-bottom:6px}
-body.adw #panel_billing_kpi>.muted{
-  margin:0 0 18px;
-  color:var(--text-2);
-}
-body.adw #panel_billing_kpi .kpi-row{
-  grid-template-columns:1.05fr 1.15fr 1.35fr;
-  gap:16px;
-  align-items:stretch;
-}
-body.adw #panel_billing_kpi .kpi-group{
-  display:flex;
-  min-width:0;
-  flex-direction:column;
-  gap:12px;
-  padding:16px;
-  border:1px solid var(--border);
-  border-radius:8px;
-  background:var(--surface-2);
-}
-body.adw #panel_billing_kpi .kpi-group-title{
-  margin:0;
-  color:var(--text-2);
-  font-size:12px;
-  font-weight:750;
-  letter-spacing:.08em;
-  line-height:1.3;
-  text-transform:uppercase;
-}
-body.adw #panel_billing_kpi .kpi-group-grid{
-  display:grid;
-  flex:1;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  align-content:stretch;
-}
-body.adw #panel_billing_kpi .kpi-group:nth-child(2) .kpi-group-grid{
-  grid-template-columns:repeat(3,minmax(0,1fr));
-}
-body.adw #panel_billing_kpi .kpi{
-  display:flex;
-  min-width:0;
-  min-height:96px;
-  align-items:center;
-  justify-content:center;
-  padding:14px 12px;
-  border:1px solid var(--border);
-  border-radius:6px;
-  background:var(--surface);
-  text-align:center;
-}
-body.adw #panel_billing_kpi .kpi-value{
-  font-size:24px;
-  line-height:1.15;
-}
-body.adw #panel_billing_kpi #billKpiCost .kpi-value{
-  font-size:27px;
-}
-body.adw #panel_billing_kpi .kpi-label{
-  max-width:18ch;
-  margin-top:7px;
-  color:var(--text-2);
-  line-height:1.3;
-}
-body.adw #panel_billing_kpi .billing-calculation-details{
-  margin-top:18px;
-}
+body.adw #panel_billing_config .control-row select{width:100%;min-width:0;height:40px;box-sizing:border-box}
+body.adw #panel_billing_config .billing-check-row label{display:flex;align-items:center;gap:8px;color:var(--text)}
+body.adw #panel_billing_config .billing-check-row input{flex:none}
+body.adw #panel_billing_config .billing-main-range{padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);line-height:1.4}
+body.adw #panel_billing_config .billing-range-fields{gap:12px}
+body.adw #panel_billing_config .control-group p{margin:0;line-height:1.5}
+body.adw #panel_billing_kpi>.muted{margin:8px 0 12px;color:var(--text-2);line-height:1.5}
+body.adw #panel_billing_kpi .kpi-row{grid-template-columns:1fr 1fr 1.3fr;gap:12px;align-items:start}
+body.adw #panel_billing_kpi.billing-no-rate .kpi-row{grid-template-columns:1fr 1.3fr}
+body.adw #panel_billing_kpi .kpi-group{grid-column:auto;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+body.adw #panel_billing_kpi .kpi-group[hidden]{display:none}
+body.adw #panel_billing_kpi .kpi-group-title{margin:0 0 10px;color:var(--text-2);font-size:12px;font-weight:700;line-height:1.35}
+body.adw #panel_billing_kpi .kpi-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.adw #billingMoneyGroup .kpi-group-grid{grid-template-columns:1fr}
+body.adw #panel_billing_kpi .kpi-group:nth-child(2) .kpi-group-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.adw #panel_billing_kpi .kpi{display:flex;flex-direction:column;min-width:0;min-height:88px;justify-content:center;align-items:center;padding:12px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);text-align:center}
+body.adw #panel_billing_kpi .kpi-value{font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+body.adw #panel_billing_kpi #billKpiCost .kpi-value{font-size:26px}
+body.adw #panel_billing_kpi .kpi .muted{margin-top:6px;line-height:1.4}
+body.adw #panel_billing_kpi .billing-action-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+body.adw .billing-export-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.adw .billing-calculation-details>summary{max-width:100%;width:fit-content;line-height:1.5}
 @media(max-width:1200px){
-  body.adw #panel_billing_config .bill-config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   body.adw #panel_billing_kpi .kpi-row{grid-template-columns:1fr 1fr}
   body.adw #panel_billing_kpi .kpi-group:last-child{grid-column:1/-1}
+  body.adw #panel_billing_kpi.billing-no-rate .kpi-group:last-child{grid-column:auto}
+}
+@media(max-width:900px){
+  body.adw .billing-toolbar{grid-template-columns:1fr 1fr}
+  body.adw #panel_billing_config .bill-config-grid{grid-template-columns:1fr}
+  body.adw #panel_billing_kpi .billing-action-bar{align-items:stretch;flex-direction:column}
 }
 @media(max-width:760px){
-  body.adw #panel_billing_config,
-  body.adw #panel_billing_kpi{padding:18px}
-  body.adw #panel_billing_config .bill-config-grid,
-  body.adw #panel_billing_kpi .kpi-row{grid-template-columns:1fr}
+  body.adw #panel_billing_config,body.adw #panel_billing_kpi{padding:16px}
+  body.adw #panel_billing_kpi .kpi-row,
+  body.adw #panel_billing_kpi.billing-no-rate .kpi-row{grid-template-columns:1fr}
   body.adw #panel_billing_kpi .kpi-group:last-child{grid-column:auto}
-  body.adw #panel_billing_config .billing-block-row{grid-template-columns:1fr}
-  body.adw #panel_billing_config .billing-action-bar,
-  body.adw #panel_billing_config .billing-action-main{align-items:stretch;flex-direction:column}
-  body.adw #panel_billing_config .billing-export-actions{justify-content:stretch}
-  body.adw #panel_billing_config .billing-export-actions button{flex:1 1 180px}
-  body.adw #panel_billing_kpi .kpi-group:nth-child(2) .kpi-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.adw .billing-export-actions button{flex:1 1 160px}
 }
 @media(max-width:480px){
-  body.adw #panel_billing_config .control-row label,
-  body.adw #panel_billing_config .billing-rate-row label,
-  body.adw #panel_billing_config .billing-block-row label{grid-template-columns:1fr;gap:6px}
-  body.adw #panel_billing_kpi .kpi-group-grid,
+  body.adw .billing-toolbar{grid-template-columns:1fr}
   body.adw #panel_billing_kpi .kpi-group:nth-child(2) .kpi-group-grid{grid-template-columns:1fr}
 }
 

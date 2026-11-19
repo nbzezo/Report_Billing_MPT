@@ -2461,7 +2461,7 @@ class CuratedReportDefaultsTests(unittest.TestCase):
 
     def test_default_report_sets_stay_within_six_cards(self):
         for token in ("quality:{ primary:4", "time:{ primary:4", "advanced:{ primary:4",
-                      "cid:{ primary:6", "billing:{ primary:6"):
+                      "cid:{ primary:6", "billing:{ primary:4"):
             self.assertIn(token, self.HTML)
         self.assertIn("Hiển thị thêm ${secondary} báo cáo", self.HTML)
 
