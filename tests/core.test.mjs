@@ -1805,3 +1805,57 @@ test('cidRiskRecommendation — mỗi loại rủi ro có hành động giảm k
   assert.match(core.cidRiskRecommendation({ risk_type:'TYPE_C_STRUCTURAL' }), /mapping, tuyến/);
   assert.match(core.cidRiskRecommendation({ risk_type:'MIXED' }), /chưa tự động/);
 });
+
+test('báo cáo vận hành gom đúng theo ngày/giờ/tài khoản/nguyên nhân, chỉ tính khi xin section report', () => {
+  const raw = [
+    { uuid:'a', account_id:'1', account_name:'Sale', start_stamp:'2026-11-01 08:10:00', billsec:5, duration:9, hangup_cause:'NORMAL_CLEARING', telco:'viettel', direction:'outbound' },
+    { uuid:'b', account_id:'1', start_stamp:'2026-11-01 09:00:00', billsec:0, duration:0, hangup_cause:'CALL_REJECTED', telco:'vina' },
+    { uuid:'c', account_id:'2', start_stamp:'2026-11-02 08:30:00', billsec:0, duration:20, hangup_cause:'NO_ANSWER', telco:'viettel', direction:'outbound' },
+    { uuid:'d', account_id:'2', start_stamp:'2026-11-02 08:40:00', billsec:120, duration:130, hangup_cause:'NORMAL_CLEARING', telco:'viettel', direction:'outbound' }
+  ];
+  const enriched = core.enrichData(raw, {});
+  const params = { startDate:'2026-11-01', endDate:'2026-11-02', account:'all', startTime:'00:00', endTime:'23:59' };
+  assert.equal(core.buildCube(enriched, params).report, undefined, 'cube mặc định không tốn công tính báo cáo');
+  const rep = core.buildCube(enriched, { ...params, sections:['report'] }).report;
+  assert.deepEqual(rep.byDay.map(r => [r.key, r.total, r.connected]), [['2026-11-01', 2, 1], ['2026-11-02', 2, 1]]);
+  assert.deepEqual(rep.byHour.map(r => [r.key, r.total]), [['08', 3], ['09', 1]]);
+  const sale = rep.byAccount.find(r => r.key === '1');
+  assert.equal(sale.label, 'Sale');
+  assert.equal(sale.cidBlocked, 1);
+  assert.equal(sale.cidBlockedRate, 50);
+  assert.equal(sale.shortRate, 100, 'cuộc kết nối 5 giây là dưới 10 giây');
+  const acc2 = rep.byAccount.find(r => r.key === '2');
+  assert.equal(acc2.asr, 50);
+  assert.equal(acc2.acd, 120);
+  assert.equal(acc2.minutes, 2);
+  assert.deepEqual(rep.byTelco.map(r => [r.key, r.total]), [['Viettel', 3], ['VinaPhone', 1]]);
+  assert.equal(rep.byGateway[0].key, '(chưa gán)');
+  assert.equal(rep.byCause[0].key, 'NORMAL_CLEARING');
+  assert.equal(rep.byCause[0].share, 50);
+  assert.equal(rep.byDirection.find(r => r.key === 'Outbound').total, 3);
+});
+
+test('nhận xét tự động bám ngưỡng cài đặt và nêu đúng đối tượng lệch', () => {
+  const raw = [];
+  let id = 0;
+  const add = (n, row) => { for (let i = 0; i < n; i++) raw.push({ uuid: String(id++), ...row(i) }); };
+  for (const day of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04']) {
+    // Tài khoản 1 tốt; tài khoản 2 bị nhà mạng từ chối nhiều (CID khóa) và Fail cao.
+    add(60, i => ({ account_id: '1', account_name: 'Tốt', start_stamp: `${day} 09:${String(i % 60).padStart(2, '0')}:00`, billsec: i % 2 ? 60 : 0, duration: 70, hangup_cause: i % 2 ? 'NORMAL_CLEARING' : 'NO_ANSWER', telco: 'viettel' }));
+    add(60, i => ({ account_id: '2', account_name: 'Kém', start_stamp: `${day} 15:${String(i % 60).padStart(2, '0')}:00`, billsec: 0, duration: 0,
+      hangup_cause: i % 3 === 0 ? 'CALL_REJECTED' : i % 3 === 1 ? 'NORMAL_TEMPORARY_FAILURE' : 'NO_ANSWER', telco: 'vina' }));
+  }
+  const cube = core.buildCube(core.enrichData(raw, {}), { startDate: '2026-11-01', endDate: '2026-11-04', account: 'all', startTime: '00:00', endTime: '23:59', sections: ['common', 'report'] });
+  const note = core.computeOperationalCommentary(cube, null, { failRate: { warn: 8, bad: 15 }, connectRate: { warn: 40, bad: 30 } });
+  assert.match(note.summary[0], /25,0%.*dưới ngưỡng nghiêm trọng 30,0%/);
+  assert.match(note.sections.watch[0], /Kém/);
+  assert.doesNotMatch(note.sections.watch[0], /Tốt \(/);
+  assert.match(note.sections.byHour[1], /tốt nhất: 09h/);
+  assert.match(note.sections.byCause.join(' '), /CALL_REJECTED.*CID bị chặn/);
+  assert.match(note.sections.byTelco.join(' '), /CID bị khóa từ 5%.*VinaPhone/);
+  assert.ok(note.actions.length > 0 && note.actions.length <= 8);
+  assert.match(note.actions[0], /CID|Fail|kết nối/);
+  // Ngưỡng nới rộng thì không còn cảnh báo Fail theo tài khoản.
+  const relaxed = core.computeOperationalCommentary(cube, null, { failRate: { warn: 90, bad: 95 } });
+  assert.match(relaxed.sections.watch[0], /đều có Fail trong ngưỡng/);
+});

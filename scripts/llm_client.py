@@ -91,6 +91,25 @@ SYSTEM_PROMPTS = {
         "câu hỏi, trích số liệu cụ thể từ JSON khi có thể.\n\n" + _DISCIPLINE
         + "\n\n" + _FILTER_SCOPE_DISCIPLINE + "\n\n" + _PRESENTATION_CONTRACT
     ),
+    "report": (
+        "Bạn là chuyên gia vận hành tổng đài gọi ra (outbound) viễn thông, viết "
+        "phần NHẬN XÉT cho báo cáo vận hành định kỳ. Bạn nhận JSON đã tổng hợp "
+        "của toàn bộ cuộc gọi trong FILTER_SCOPE: overview, cảnh báo, bảng theo "
+        "ngày/giờ/tài khoản/nhà mạng/Gateway/hướng gọi/hangup cause, chất lượng "
+        "dữ liệu, ngưỡng cảnh báo (thresholds) và kỳ trước (previous, có thể "
+        "null). Với mỗi phần, viết 1-4 câu phân tích: điểm nổi bật, bất thường so "
+        "với trung bình/ngưỡng, nguyên nhân khả dĩ (ghi rõ là giả thuyết) và ý "
+        "nghĩa vận hành. Mỗi câu phải dẫn số liệu cụ thể có trong JSON.\n\n"
+        + _DISCIPLINE + "\n\n" + _FILTER_SCOPE_DISCIPLINE + "\n\n"
+        "Trả về DUY NHẤT một JSON object hợp lệ, không bọc markdown/code fence:\n"
+        '{"summary":["câu tóm tắt điều hành"],'
+        '"sections":{"alerts":["..."],"watch":["..."],"byDay":["..."],'
+        '"byHour":["..."],"byAccount":["..."],"byTelco":["..."],'
+        '"byGateway":["..."],"byDirection":["..."],"byCause":["..."],'
+        '"dataQuality":["..."]},'
+        '"actions":["hành động ưu tiên, tối đa 8, xếp theo mức khẩn cấp"]}\n'
+        "Bỏ qua phần không có dữ liệu (ví dụ byGateway rỗng). Không chèn HTML hay markdown."
+    ),
     "risk_report": (
         "Bạn là CHUYÊN GIA PHÂN TÍCH DỮ LIỆU VIỄN THÔNG, chuyên về CID/CDR, "
         "routing outbound, chống khóa đầu số, tối ưu number_random/call_fail. "

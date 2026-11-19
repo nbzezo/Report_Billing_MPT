@@ -262,7 +262,7 @@ class LlmClientDispatchTests(unittest.TestCase):
             )
 
     def test_every_mode_has_a_system_prompt_mentioning_discipline(self):
-        for mode in ("summary", "explain", "chat", "risk_report"):
+        for mode in ("summary", "explain", "chat", "risk_report", "report"):
             prompt = llm_client.SYSTEM_PROMPTS[mode]
             self.assertIn("Chỉ dùng số liệu", prompt)
         for mode in ("summary", "explain", "chat"):

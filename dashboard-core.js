@@ -1054,6 +1054,239 @@ function computeOperationalAlerts(rows, precomputed){
   return {items,scope:{mode:'full',rows:total,dateMin:dates[0]||null,dateMax:lastDate||null}};
 }
 
+// Báo cáo vận hành: một lượt duyệt, gom theo ngày/giờ/tài khoản/nhà mạng/gateway/hướng/nguyên nhân.
+function computeOperationalReport(rows){
+  const dims = {byDay:new Map(), byHour:new Map(), byAccount:new Map(), byTelco:new Map(),
+    byGateway:new Map(), byDirection:new Map(), byCause:new Map()};
+  const names = new Map();
+  for(const row of rows||[]){
+    const status = row.connType || classifyCall(row);
+    const seconds = Number(row.billsec)||0;
+    const account = String(row.account_id||'Unknown');
+    // enrichData điền account_name = mã khi thiếu tên; không để dòng đó ghi đè tên thật.
+    const name = String(row.account_name||'').trim();
+    if(name && name!==account) names.set(account, name);
+    const keys = {
+      byDay: row.date || dateKey(row.start_stamp),
+      byHour: row.hour || String(row.start_stamp||'').slice(11,13) || '??',
+      byAccount: account,
+      byTelco: getTelco(row),
+      byGateway: String(row.gateway||'').trim() || '(chưa gán)',
+      byDirection: normalizeCallDirection(row),
+      byCause: String(row.hangup_cause||'').trim().toUpperCase() || '(trống)'
+    };
+    for(const dim in keys){
+      let b = dims[dim].get(keys[dim]);
+      if(!b) dims[dim].set(keys[dim], b={key:keys[dim], total:0, seconds:0, short:0, counts:emptyConnCounts()});
+      b.total++; b.seconds += seconds; b.counts[status] = (b.counts[status]||0)+1;
+      if(status==='Connected' && seconds<10) b.short++;
+    }
+  }
+  const pct = (a,b) => b ? +(100*a/b).toFixed(2) : 0;
+  const finish = (b, dim) => {
+    const c = b.counts, connected = c.Connected||0;
+    return {key:b.key, label: dim==='byAccount' ? (names.get(b.key)||b.key) : b.key,
+      total:b.total, connected, noAnswer:c['No Answer']||0, fail:c.Fail||0, cidBlocked:c.CID_Blocked||0,
+      minutes:+(b.seconds/60).toFixed(2), acd: connected ? +(b.seconds/connected).toFixed(1) : 0,
+      connectRate:pct(connected,b.total), asr:pct(connected,connected+(c['No Answer']||0)),
+      failRate:pct(c.Fail||0,b.total), cidBlockedRate:pct(c.CID_Blocked||0,b.total),
+      shortRate:pct(b.short,connected), share:0, counts:c};
+  };
+  const total = (rows||[]).length;
+  const out = {};
+  for(const dim in dims){
+    const list = Array.from(dims[dim].values(), b=>finish(b,dim));
+    list.forEach(item=>{ item.share = pct(item.total,total); });
+    if(dim==='byDay'||dim==='byHour') list.sort((a,b)=>String(a.key).localeCompare(String(b.key)));
+    else list.sort((a,b)=>b.total-a.total || String(a.key).localeCompare(String(b.key)));
+    out[dim] = list;
+  }
+  return out;
+}
+
+// Ý nghĩa vận hành của các hangup cause hay gặp — dùng cho nhận xét tự động.
+const HANGUP_CAUSE_HINTS = {
+  CALL_REJECTED: 'nhà mạng từ chối cuộc gọi, thường do CID bị chặn — cần xoay/thay CID và giảm tần suất gọi trên CID đó',
+  USER_BUSY: 'thuê bao đang bận — nên gọi lại sau một khoảng giãn cách',
+  NO_USER_RESPONSE: 'thuê bao không phản hồi/không nghe máy — xem lại khung giờ gọi',
+  NO_ANSWER: 'đổ chuông nhưng không nghe máy — xem lại khung giờ gọi và thời gian chờ đổ chuông',
+  UNALLOCATED_NUMBER: 'số không tồn tại — cần làm sạch danh sách số đích',
+  INVALID_NUMBER_FORMAT: 'sai định dạng số — cần chuẩn hóa danh sách số đích',
+  ORIGINATOR_CANCEL: 'phía gọi tự hủy trước khi khách nghe — kiểm tra thời gian chờ đổ chuông',
+  SUBSCRIBER_ABSENT: 'thuê bao tắt máy hoặc ngoài vùng phủ sóng',
+  NORMAL_TEMPORARY_FAILURE: 'lỗi tạm thời phía mạng/tuyến — kiểm tra Gateway và nhà cung cấp tuyến',
+  RECOVERY_ON_TIMER_EXPIRE: 'hết thời gian chờ tín hiệu — kiểm tra kết nối tới Gateway/nhà mạng',
+  NETWORK_OUT_OF_ORDER: 'lỗi mạng — kiểm tra tuyến kết nối',
+  DESTINATION_OUT_OF_ORDER: 'đích không liên lạc được — kiểm tra tuyến và chất lượng số',
+  NORMAL_CIRCUIT_CONGESTION: 'nghẽn kênh — kiểm tra dung lượng kênh/CCU của tuyến',
+  SWITCH_CONGESTION: 'tổng đài nghẽn — kiểm tra dung lượng tuyến',
+  INCOMPATIBLE_DESTINATION: 'đích không tương thích (codec/định dạng) — kiểm tra cấu hình tuyến'
+};
+
+/**
+ * Nhận xét tự động theo quy tắc cho từng phần của báo cáo vận hành.
+ * cube: buildCube(..., sections:['common','report']); previous: overview kỳ trước (có thể null);
+ * thresholds: {connectRate,failRate,invalidDestination,repeatedDestination:{warn,bad}}.
+ * Trả {summary:[], sections:{key:[câu]}, actions:[]}; số liệu đều lấy từ cube.
+ */
+function computeOperationalCommentary(cube, previous, thresholds){
+  const th = Object.assign({
+    connectRate:{warn:40,bad:30}, failRate:{warn:8,bad:15},
+    invalidDestination:{warn:2,bad:5}, repeatedDestination:{warn:10,bad:null}
+  }, thresholds||{});
+  const ov = cube.overview, rep = cube.report, total = ov.totalCalls||0;
+  const f1 = v => UIFormat.dec(v,1), p = v => UIFormat.pct(v,1), int = v => UIFormat.int(v);
+  const failRate = total ? 100*ov.counts.Fail/total : 0;
+  const cidRate = total ? 100*ov.counts.CID_Blocked/total : 0;
+  const shortRate = ov.billsecMetrics.shortCallRate||0;
+  const actions = [], sections = {}, summary = [];
+  const act = (priority, text) => { if(!actions.some(a=>a.text===text)) actions.push({priority,text}); };
+  const level = (v,t,higher) => higher
+    ? (t.bad!=null&&v<t.bad?'bad':v<t.warn?'warn':'ok')
+    : (t.bad!=null&&v>t.bad?'bad':v>t.warn?'warn':'ok');
+  // Mẫu đủ lớn để xếp hạng: tránh kết luận từ vài cuộc gọi.
+  const minRows = list => { const avg = list.length ? total/list.length : 0; return Math.max(30, Math.round(avg*0.2)); };
+  const ranked = list => { const m = minRows(list); return list.filter(r=>r.total>=m); };
+  const names = list => list.map(r=>r.label||r.key).join(', ');
+
+  // --- Tóm tắt điều hành ---
+  const connLevel = level(ov.connectRate, th.connectRate, true);
+  summary.push(`Tỷ lệ kết nối ${p(ov.connectRate)} trên ${int(total)} cuộc — ${connLevel==='bad'?`dưới ngưỡng nghiêm trọng ${p(th.connectRate.bad)}`:connLevel==='warn'?`dưới ngưỡng cảnh báo ${p(th.connectRate.warn)}`:`đạt ngưỡng (≥ ${p(th.connectRate.warn)})`}; ASR hợp lệ ${p(ov.answerRate)}.`);
+  const failLevel = level(failRate, th.failRate, false);
+  summary.push(`Tỷ lệ Fail ${p(failRate)}${failLevel==='bad'?` vượt ngưỡng nghiêm trọng ${p(th.failRate.bad)}`:failLevel==='warn'?` vượt ngưỡng cảnh báo ${p(th.failRate.warn)}`:', trong ngưỡng cho phép'}${cidRate?`; CID bị khóa chiếm ${p(cidRate)} tổng cuộc`:''}.`);
+  if(failLevel!=='ok') act(failLevel==='bad'?0:1,'Rà soát nguyên nhân Fail theo Gateway/nhà mạng (mục Nguyên nhân kết thúc) và xử lý tuyến lỗi.');
+  if(connLevel!=='ok') act(connLevel==='bad'?0:1,'Tỷ lệ kết nối thấp: kiểm tra chất lượng danh sách số, khung giờ gọi và trạng thái CID.');
+  if(cidRate>=5) act(0,`CID bị khóa chiếm ${p(cidRate)}: xoay/thay CID bị chặn và giảm tải gọi trên mỗi CID.`);
+  else if(cidRate>=2) act(1,`CID bị khóa ${p(cidRate)}: theo dõi các CID bị từ chối nhiều.`);
+  if(ov.billsecMetrics.connected){
+    summary.push(`Thời lượng trung bình mỗi cuộc kết nối ${UIFormat.seconds(ov.billsecMetrics.avgBillsecConnected)}; ${p(shortRate)} cuộc kết nối dưới 10 giây${shortRate>=30?' — cao, khách có thể dập máy sớm, nên xem lại kịch bản mở đầu':''}.`);
+    if(shortRate>=30) act(1,'Nhiều cuộc kết nối dưới 10 giây: xem lại kịch bản mở đầu và chất lượng âm thanh tuyến.');
+  }
+  const prev = previous && previous.overview;
+  if(prev && prev.totalCalls){
+    const vol = prev.totalCalls ? (total/prev.totalCalls-1)*100 : 0;
+    const dConn = ov.connectRate-prev.connectRate;
+    summary.push(`So với kỳ trước: lưu lượng ${vol>=0?'tăng':'giảm'} ${f1(Math.abs(vol))}%, tỷ lệ kết nối ${dConn>=0?'tăng':'giảm'} ${f1(Math.abs(dConn))} điểm %.`);
+    if(dConn<=-5) act(0,`Tỷ lệ kết nối giảm ${f1(-dConn)} điểm % so với kỳ trước: tìm ngày/tài khoản/nhà mạng bắt đầu giảm.`);
+  }
+
+  // --- Cảnh báo ---
+  const alerts = (cube.operationalAlerts&&cube.operationalAlerts.items)||[];
+  const red = alerts.filter(a=>a.level==='red'), yellow = alerts.filter(a=>a.level==='yellow');
+  sections.alerts = red.length||yellow.length
+    ? [red.length ? `Có ${red.length} cảnh báo cần xử lý${yellow.length?` và ${yellow.length} cảnh báo cần theo dõi`:''}.` : `Không có cảnh báo cần xử lý ngay; ${yellow.length} cảnh báo cần theo dõi.`]
+      .concat(red.length?[`Ưu tiên xử lý: ${red.slice(0,3).map(a=>a.title).join('; ')}.`]:[])
+    : ['Không có cảnh báo vượt ngưỡng trong kỳ.'];
+  red.slice(0,2).forEach(a=>act(0,`Xử lý cảnh báo "${a.title}".`));
+
+  // --- Tài khoản cần chú ý ---
+  const watch = rep.byAccount.filter(r=>r.total>=50);
+  const badAcc = watch.filter(r=>r.failRate>th.failRate.warn).sort((a,b)=>b.failRate-a.failRate);
+  sections.watch = !watch.length ? ['Chưa có tài khoản đạt tối thiểu 50 cuộc để đánh giá.']
+    : badAcc.length ? [`${badAcc.length}/${watch.length} tài khoản có Fail vượt ngưỡng cảnh báo ${p(th.failRate.warn)}, cao nhất: ${badAcc.slice(0,3).map(r=>`${r.label} (${p(r.failRate)})`).join(', ')}.`]
+    : [`Tất cả ${watch.length} tài khoản đủ mẫu đều có Fail trong ngưỡng ${p(th.failRate.warn)}.`];
+  if(badAcc.length) act(badAcc[0].failRate>th.failRate.bad?0:1,`Kiểm tra tài khoản ${names(badAcc.slice(0,3))}: Fail vượt ngưỡng.`);
+
+  // --- Theo ngày ---
+  const days = ranked(rep.byDay.filter(r=>r.key!=='Unknown'));
+  if(days.length>=2){
+    const best = days.reduce((a,b)=>b.connectRate>a.connectRate?b:a), worst = days.reduce((a,b)=>b.connectRate<a.connectRate?b:a);
+    const lines = [`Ngày kết nối tốt nhất ${UIFormat.date(best.key)} (${p(best.connectRate)}), kém nhất ${UIFormat.date(worst.key)} (${p(worst.connectRate)}) — chênh ${f1(best.connectRate-worst.connectRate)} điểm %.`];
+    if(days.length>=4){
+      const half = Math.floor(days.length/2);
+      const avg = list => { const t=list.reduce((s,r)=>s+r.total,0); return t?100*list.reduce((s,r)=>s+r.connected,0)/t:0; };
+      const diff = avg(days.slice(-half))-avg(days.slice(0,half));
+      lines.push(Math.abs(diff)<2 ? 'Tỷ lệ kết nối ổn định giữa nửa đầu và nửa sau kỳ.'
+        : `Tỷ lệ kết nối nửa sau kỳ ${diff>0?'tăng':'giảm'} ${f1(Math.abs(diff))} điểm % so với nửa đầu.`);
+      if(diff<=-5) act(0,'Tỷ lệ kết nối đang giảm dần theo ngày: kiểm tra CID bị khóa và chất lượng tuyến gần đây.');
+    }
+    const avgVol = rep.byDay.reduce((s,r)=>s+r.total,0)/rep.byDay.length;
+    const odd = rep.byDay.filter(r=>avgVol>=50 && Math.abs(r.total-avgVol)>=avgVol*0.5);
+    if(odd.length) lines.push(`Lưu lượng lệch trên 50% so với trung bình ${int(avgVol)} cuộc/ngày: ${odd.slice(0,5).map(r=>`${UIFormat.date(r.key)} (${int(r.total)})`).join(', ')}.`);
+    sections.byDay = lines;
+  }else sections.byDay = ['Chưa đủ số ngày có dữ liệu để đánh giá xu hướng.'];
+
+  // --- Theo khung giờ ---
+  const hours = ranked(rep.byHour.filter(r=>/^\d\d$/.test(r.key)));
+  if(hours.length>=2){
+    const byVol = hours.slice().sort((a,b)=>b.total-a.total).slice(0,3);
+    const byRate = hours.slice().sort((a,b)=>b.connectRate-a.connectRate);
+    const top = byRate.slice(0,3), low = byRate.slice(-3).reverse();
+    sections.byHour = [
+      `Giờ cao điểm lưu lượng: ${byVol.map(r=>`${r.key}h`).join(', ')} (${p(byVol.reduce((s,r)=>s+r.share,0))} tổng cuộc).`,
+      `Khung kết nối tốt nhất: ${top.map(r=>`${r.key}h (${p(r.connectRate)})`).join(', ')}; kém nhất: ${low.map(r=>`${r.key}h (${p(r.connectRate)})`).join(', ')}.`
+    ];
+    if(top[0].connectRate-low[0].connectRate>=10){
+      sections.byHour.push('Chênh lệch giữa các khung giờ lớn: nên dồn lưu lượng vào khung kết nối tốt và giảm gọi ở khung kém.');
+      act(2,`Ưu tiên gọi khung ${top.map(r=>`${r.key}h`).join(', ')}; hạn chế khung ${low.map(r=>`${r.key}h`).join(', ')}.`);
+    }
+  }else sections.byHour = ['Chưa đủ dữ liệu theo giờ để so sánh.'];
+
+  // --- Nhóm theo đối tượng (tài khoản/nhà mạng/Gateway) ---
+  const compareGroup = (list, noun) => {
+    const lines = [];
+    if(!list.length) return ['Không có dữ liệu.'];
+    const top3 = list.slice(0,3);
+    lines.push(`${int(list.length)} ${noun}; ${top3.length>1?`3 ${noun} lớn nhất`:`${noun} lớn nhất`} (${names(top3)}) chiếm ${p(top3.reduce((s,r)=>s+r.share,0))} lưu lượng.`);
+    const enough = ranked(list);
+    const low = enough.filter(r=>r.connectRate<=ov.connectRate-10).sort((a,b)=>a.connectRate-b.connectRate);
+    const high = enough.filter(r=>r.connectRate>=ov.connectRate+10).sort((a,b)=>b.connectRate-a.connectRate);
+    const fail = enough.filter(r=>r.failRate>th.failRate.warn).sort((a,b)=>b.failRate-a.failRate);
+    const cid = enough.filter(r=>r.cidBlockedRate>=5).sort((a,b)=>b.cidBlockedRate-a.cidBlockedRate);
+    if(low.length) lines.push(`Kết nối thấp hơn trung bình (${p(ov.connectRate)}) từ 10 điểm % trở lên: ${low.slice(0,4).map(r=>`${r.label||r.key} (${p(r.connectRate)})`).join(', ')}.`);
+    if(high.length) lines.push(`Kết nối vượt trội: ${high.slice(0,3).map(r=>`${r.label||r.key} (${p(r.connectRate)})`).join(', ')}.`);
+    if(fail.length) lines.push(`Fail vượt ngưỡng ${p(th.failRate.warn)}: ${fail.slice(0,4).map(r=>`${r.label||r.key} (${p(r.failRate)})`).join(', ')}.`);
+    if(cid.length) lines.push(`CID bị khóa từ 5% trở lên: ${cid.slice(0,4).map(r=>`${r.label||r.key} (${p(r.cidBlockedRate)})`).join(', ')}.`);
+    if(lines.length===1) lines.push(`Các ${noun} đủ mẫu có hiệu quả tương đồng, không có ${noun} lệch đáng kể.`);
+    return {lines, fail, cid, low};
+  };
+  const acc = compareGroup(rep.byAccount,'tài khoản');
+  sections.byAccount = acc.lines || acc;
+  const telco = compareGroup(rep.byTelco.filter(r=>r.key!=='Unknown'),'nhà mạng');
+  sections.byTelco = telco.lines || telco;
+  if(telco.cid && telco.cid.length) act(0,`CID bị khóa cao ở nhà mạng ${names(telco.cid.slice(0,2))}: kiểm tra trạng thái CID theo nhà mạng.`);
+  if(telco.low && telco.low.length) act(1,`Kết nối thấp ở nhà mạng ${names(telco.low.slice(0,2))}: kiểm tra tuyến tới nhà mạng này.`);
+  const gwList = rep.byGateway.filter(r=>r.key!=='(chưa gán)');
+  if(gwList.length){
+    const gw = compareGroup(gwList,'Gateway');
+    sections.byGateway = gw.lines || gw;
+    const unassigned = rep.byGateway.find(r=>r.key==='(chưa gán)');
+    if(unassigned && unassigned.share>=10) sections.byGateway.push(`${p(unassigned.share)} cuộc gọi chưa gán được Gateway — cần đồng bộ ánh xạ CID ↔ Gateway.`);
+    if(gw.fail && gw.fail.length) act(0,`Gateway ${names(gw.fail.slice(0,2))} có Fail vượt ngưỡng: kiểm tra tuyến/nhà cung cấp.`);
+  }
+
+  // --- Hướng gọi ---
+  const dirName = {Outbound:'Gọi ra',Inbound:'Gọi vào',Unknown:'Chưa xác định'};
+  sections.byDirection = [rep.byDirection.map(r=>`${dirName[r.key]||r.key} ${p(r.share)} lưu lượng, kết nối ${p(r.connectRate)}`).join('; ')+'.'];
+  const unknownDir = rep.byDirection.find(r=>r.key==='Unknown');
+  if(unknownDir && unknownDir.share>=20) sections.byDirection.push(`${p(unknownDir.share)} cuộc chưa xác định hướng gọi — kiểm tra cột direction trong dữ liệu nguồn.`);
+
+  // --- Nguyên nhân kết thúc ---
+  const causes = rep.byCause.filter(r=>r.key!=='NORMAL_CLEARING');
+  sections.byCause = causes.length ? causes.slice(0,3).map(r=>
+    `${r.key} chiếm ${p(r.share)} (${int(r.total)} cuộc)${HANGUP_CAUSE_HINTS[r.key]?`: ${HANGUP_CAUSE_HINTS[r.key]}`:''}.`)
+    : ['Hầu hết cuộc gọi kết thúc bình thường.'];
+  causes.slice(0,2).filter(r=>r.share>=5 && HANGUP_CAUSE_HINTS[r.key]).forEach(r=>
+    act(r.key==='CALL_REJECTED'?0:2,`${r.key} (${p(r.share)}): ${HANGUP_CAUSE_HINTS[r.key].split(' — ').pop()}.`));
+
+  // --- Chất lượng dữ liệu ---
+  const health = cube.columnHealth||{missing:[],sparse:[],critical:[]};
+  const dq = ov.destinationQuality||{}, an = cube.timeAnomaly||{};
+  const dqLines = [];
+  if(health.missing.length) dqLines.push(`Thiếu cột bắt buộc ${health.missing.join(', ')} — một số chỉ số có thể sai.`);
+  if(health.critical.length) dqLines.push(...health.critical);
+  const inv = dq.invalidDestinationRate||0, invLevel = level(inv, th.invalidDestination, false);
+  if(invLevel!=='ok'){ dqLines.push(`Số đích không hợp lệ ${p(inv)} vượt ngưỡng ${p(th.invalidDestination.warn)} — cần làm sạch danh sách gọi.`); act(invLevel==='bad'?1:2,'Làm sạch danh sách số đích không hợp lệ trước khi gọi.'); }
+  const rpt = dq.repeatedDestinationRate||0;
+  if(rpt>th.repeatedDestination.warn) dqLines.push(`Số đích bị gọi lặp ${p(rpt)} vượt ngưỡng ${p(th.repeatedDestination.warn)} — kiểm tra quy tắc gọi lại để tránh làm phiền khách và bị chặn CID.`);
+  const anomalies = (an.endBeforeStart||0)+(an.durationLessThanBillsec||0);
+  if(anomalies) dqLines.push(`${int(anomalies)} bản ghi có thời gian bất thường (kết thúc trước khi bắt đầu hoặc duration < billsec).`);
+  sections.dataQuality = dqLines.length ? dqLines : ['Dữ liệu đầy đủ, không phát hiện vấn đề ảnh hưởng tới số liệu báo cáo.'];
+
+  actions.sort((a,b)=>a.priority-b.priority);
+  return {summary, sections, actions: actions.slice(0,8).map(a=>a.text)};
+}
+
 function aggByPrefix(rows){
   return __getAgg(rows, 'aggByPrefix', ()=>{ 
 	const out={}; 
@@ -1206,6 +1439,8 @@ function buildCube(enrichedRows, params, aggregates = {}) {
     callbackStats: shared.callbackStats,
     retryPattern: shared.retryPattern
   });
+  // --- Báo cáo vận hành: chỉ khi được yêu cầu rõ (không tính trong cube mặc định) ---
+  if (requestedSections && requestedSections.has('report')) result.report = computeOperationalReport(rows);
   // --- Cước phí (chỉ khi có cấu hình billing) ---
   if (params.billing && wants('billing')) result.billing = computeBilling(rows, params.billing);
   return result;
@@ -4042,7 +4277,7 @@ const __exports = {
   createNormalizeContext, normalizeCallRecord, normalizeCallRecords,
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
-  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, aggregateOverview, aggByPrefix, minutesPerDay,
+  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
   computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,

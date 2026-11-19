@@ -1348,9 +1348,10 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         try:
             payload = self.read_json_body()
             mode = payload.get("mode", "")
-            if mode not in ("summary", "explain", "chat"):
-                raise ValueError("mode không hợp lệ (cần summary/explain/chat).")
-            cfg = self.server.llm_config_store.resolve(mode)
+            if mode not in ("summary", "explain", "chat", "report"):
+                raise ValueError("mode không hợp lệ (cần summary/explain/chat/report).")
+            # Nhận xét báo cáo vận hành dùng chung cấu hình của tính năng Tóm tắt.
+            cfg = self.server.llm_config_store.resolve("summary" if mode == "report" else mode)
             if not cfg:
                 raise llm_client.LlmNotConfiguredError(
                     "Tính năng AI này chưa được cấu hình hoặc đang tắt. "
@@ -1365,7 +1366,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                     messages.append({"role": role, "content": str(content)[:4000]})
             context = payload.get("context")
             scope = payload.get("scope")
-            if mode in ("summary", "chat"):
+            if mode in ("summary", "chat", "report"):
                 if not isinstance(context, dict) or not isinstance(context.get("meta"), dict):
                     raise ValueError("Thiếu ngữ cảnh dữ liệu đã lọc.")
                 if not isinstance(scope, dict) or not scope.get("appliedFilterKey"):
