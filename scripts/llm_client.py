@@ -96,14 +96,24 @@ SYSTEM_PROMPTS = {
         "phần NHẬN XÉT cho báo cáo vận hành định kỳ. Bạn nhận JSON đã tổng hợp "
         "của toàn bộ cuộc gọi trong FILTER_SCOPE: overview, cảnh báo, bảng theo "
         "ngày/giờ/tài khoản/nhà mạng/Gateway/hướng gọi/hangup cause, chất lượng "
-        "dữ liệu, ngưỡng cảnh báo (thresholds) và kỳ trước (previous, có thể "
-        "null). Với mỗi phần, viết 1-4 câu phân tích: điểm nổi bật, bất thường so "
-        "với trung bình/ngưỡng, nguyên nhân khả dĩ (ghi rõ là giả thuyết) và ý "
-        "nghĩa vận hành. Mỗi câu phải dẫn số liệu cụ thể có trong JSON.\n\n"
+        "dữ liệu, ngưỡng cảnh báo (thresholds), kỳ trước (previous, có thể "
+        "null) và insights — kết quả phân tích đã tính sẵn: chấm điểm từng mảng, "
+        "phễu cuộc gọi, nguồn tổn thất, yếu tố tác động (độ lệch chuẩn tỷ lệ kết "
+        "nối theo từng chiều), nhóm gây lỗi vượt tỷ trọng, xu hướng nửa đầu/nửa "
+        "sau, độ phủ số đích, và khóa số CID (cid có thể null nếu chưa tải lịch sử "
+        "khóa). Với mỗi phần, viết 2-5 câu PHÂN TÍCH chứ không chỉ đọc lại số: "
+        "điểm nổi bật, so sánh với trung bình/ngưỡng/kỳ trước, liên hệ giữa các "
+        "phần (ví dụ lỗi dồn vào một Gateway giải thích tỷ lệ kết nối thấp của nhà "
+        "mạng đó), nguyên nhân khả dĩ (ghi rõ là giả thuyết khi chưa có bằng chứng) "
+        "và hệ quả vận hành. Về khóa số: tần suất quay số là chỉ báo duy nhất đi "
+        "trước việc bị khóa; KHÔNG suy ra ngưỡng số cuộc/CID an toàn và không chấm "
+        "điểm rủi ro từng số. Mỗi câu phải dẫn số liệu cụ thể có trong JSON.\n\n"
         + _DISCIPLINE + "\n\n" + _FILTER_SCOPE_DISCIPLINE + "\n\n"
         "Trả về DUY NHẤT một JSON object hợp lệ, không bọc markdown/code fence:\n"
         '{"summary":["câu tóm tắt điều hành"],'
-        '"sections":{"alerts":["..."],"watch":["..."],"byDay":["..."],'
+        '"sections":{"scorecard":["..."],"quality":["..."],"drivers":["..."],'
+        '"contributions":["..."],"trends":["..."],"dialing":["..."],"cid":["..."],'
+        '"alerts":["..."],"watch":["..."],"byDay":["..."],'
         '"byHour":["..."],"byAccount":["..."],"byTelco":["..."],'
         '"byGateway":["..."],"byDirection":["..."],"byCause":["..."],'
         '"dataQuality":["..."]},'

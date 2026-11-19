@@ -1108,7 +1108,72 @@ function computeOperationalReport(rows){
     else list.sort((a,b)=>b.total-a.total || String(a.key).localeCompare(String(b.key)));
     out[dim] = list;
   }
+  Object.assign(out, __reportReachAndCid(rows||[]));
   return out;
+}
+
+function __pctile(sorted, p){
+  return sorted.length ? sorted[Math.min(sorted.length-1, Math.max(0, Math.ceil(sorted.length*p/100)-1))] : 0;
+}
+// Độ phủ số đích (bao nhiêu khách liên lạc được, gọi mấy lần mới được) và tải/từ chối trên từng CID.
+// Hai lượt duyệt: lượt 1 tìm thời điểm kết nối đầu tiên của mỗi số đích, vì dòng không bảo đảm theo thứ tự.
+function __reportReachAndCid(rows){
+  const tsOf = r => r.start_ts != null ? r.start_ts : stampToMs(r.start_stamp);
+  const destOf = r => String(r.destination_number || '').trim();
+  const firstCon = new Map();
+  for(const row of rows){
+    if((row.connType || classifyCall(row)) !== 'Connected') continue;
+    const d = destOf(row), ts = tsOf(row);
+    if(!d || !Number.isFinite(ts)) continue;
+    const cur = firstCon.get(d);
+    if(cur === undefined || ts < cur) firstCon.set(d, ts);
+  }
+  const dest = new Map(), cid = new Map(), cidDay = new Map();
+  for(const row of rows){
+    const d = destOf(row), ts = tsOf(row);
+    if(d){
+      let e = dest.get(d);
+      if(!e) dest.set(d, e = [0, 0]);
+      e[0]++;
+      const fc = firstCon.get(d);
+      if(fc !== undefined && Number.isFinite(ts) && ts < fc) e[1]++;
+    }
+    const c = normalizeCidNational(row.caller_id_number);
+    if(c){
+      let e = cid.get(c);
+      if(!e) cid.set(c, e = {calls:0, rejected:0});
+      e.calls++;
+      if(String(row.hangup_cause||'').trim().toUpperCase() === 'CALL_REJECTED') e.rejected++;
+      const k = c + '|' + (row.date || dateKey(row.start_stamp));
+      cidDay.set(k, (cidDay.get(k)||0) + 1);
+    }
+  }
+  const buckets = [['1 lần',1,1],['2 lần',2,2],['3 lần',3,3],['4–5 lần',4,5],['6–9 lần',6,9],['≥ 10 lần',10,Infinity]]
+    .map(([label,min,max]) => ({label,min,max,destinations:0,reached:0,calls:0}));
+  let reached = 0, attemptsSum = 0, firstTry = 0, overDest = 0, overCalls = 0, calls = 0;
+  dest.forEach(([n, before], d) => {
+    calls += n;
+    const ok = firstCon.has(d);
+    const b = buckets.find(x => n >= x.min && n <= x.max);
+    b.destinations++; b.calls += n; if(ok) b.reached++;
+    if(ok){ reached++; attemptsSum += before + 1; if(before === 0) firstTry++; }
+    else if(n >= 5){ overDest++; overCalls += n; }
+  });
+  const loads = Array.from(cidDay.values()).sort((a,b)=>a-b);
+  const cids = Array.from(cid, ([number, e]) => ({cid:number, calls:e.calls, rejected:e.rejected,
+    rejectRate: e.calls ? +(100*e.rejected/e.calls).toFixed(2) : 0}));
+  const rejectedCids = cids.filter(x => x.rejected > 0);
+  const pct = (a,b) => b ? +(100*a/b).toFixed(2) : 0;
+  return {
+    reach: {destinations:dest.size, reached, reachRate:pct(reached,dest.size),
+      firstTryRate:pct(firstTry,dest.size), avgAttemptsToConnect: reached ? +(attemptsSum/reached).toFixed(2) : 0,
+      callsPerDestination: dest.size ? +(calls/dest.size).toFixed(2) : 0,
+      attempts: buckets.map(({label,destinations,reached:r,calls:c}) => ({label,destinations,calls:c,reached:r,reachRate:pct(r,destinations)})),
+      overDialed: {destinations:overDest, calls:overCalls, callsShare:pct(overCalls,calls)}},
+    cidUsage: {active:cid.size, rejectedCids:rejectedCids.length, rejectedCidsPct:pct(rejectedCids.length,cid.size),
+      loadPerCidDay:{p50:__pctile(loads,50), p90:__pctile(loads,90), max:loads.length?loads[loads.length-1]:0},
+      topRejected: rejectedCids.sort((a,b)=>b.rejected-a.rejected||b.rejectRate-a.rejectRate).slice(0,10)}
+  };
 }
 
 // Ý nghĩa vận hành của các hangup cause hay gặp — dùng cho nhận xét tự động.
@@ -1292,6 +1357,337 @@ function computeOperationalCommentary(cube, previous, thresholds){
 
   actions.sort((a,b)=>a.priority-b.priority);
   return {summary, sections, actions: actions.slice(0,8).map(a=>a.text)};
+}
+
+/**
+ * Phân tích – suy luận cho báo cáo vận hành: chấm điểm từng mảng, phễu cuộc gọi,
+ * phân rã tổn thất, yếu tố tác động, nhóm đóng góp lỗi vượt tỷ trọng, xu hướng,
+ * độ phủ khách hàng và dấu hiệu khóa số từ CDR. Mọi kết luận đi kèm số liệu và
+ * mẫu tối thiểu; các ước tính nói rõ giả định.
+ * cube: buildCube(..., sections:['common','report',...]); opts: {thresholds, cid (computeCidReportAnalysis|null)}.
+ */
+function computeOperationalInsights(cube, opts){
+  const o = opts || {};
+  const th = Object.assign({connectRate:{warn:40,bad:30}, failRate:{warn:8,bad:15},
+    invalidDestination:{warn:2,bad:5}}, o.thresholds||{});
+  const ov = cube.overview, rep = cube.report, c = ov.counts, total = ov.totalCalls||0;
+  const p = v => UIFormat.pct(v,1), int = v => UIFormat.int(v), f1 = v => UIFormat.dec(v,1);
+  const pct = (a,b) => b ? 100*a/b : 0;
+  const notes = {}, actions = [];
+  const act = (priority,text) => { if(!actions.some(a=>a.text===text)) actions.push({priority,text}); };
+
+  // ---------- Phễu cuộc gọi ----------
+  const reachable = total - (c.Fail||0) - (c['Non-System Failure']||0) - (c.CID_Blocked||0) - (c.Unknown||0);
+  const connected = c.Connected||0, conversation = connected - (ov.billsecMetrics.shortCalls||0);
+  const funnel = [
+    {stage:'Tổng cuộc gọi', count:total},
+    {stage:'Qua được mạng (không lỗi tuyến, không bị chặn, số tồn tại)', count:reachable},
+    {stage:'Khách nghe máy (kết nối)', count:connected},
+    {stage:'Hội thoại thực (≥ 10 giây)', count:conversation}
+  ].map((s,i,arr) => Object.assign(s, {pctOfTotal:pct(s.count,total),
+    stepRate: i ? pct(s.count, arr[i-1].count) : 100, dropped: i ? arr[i-1].count - s.count : 0}));
+  const worstStep = funnel.slice(1).reduce((a,b)=>b.dropped>a.dropped?b:a, funnel[1]||{dropped:0});
+
+  // ---------- Phân rã tổn thất (cuộc không kết nối) ----------
+  const lost = total - connected;
+  const losses = [
+    {group:'Lỗi tuyến/hệ thống', key:'route', count:c.Fail||0, controllable:true,
+      meaning:'Gateway/nhà cung cấp tuyến hoặc cấu hình gây lỗi — kiểm soát được bằng xử lý tuyến'},
+    {group:'CID bị nhà mạng chặn', key:'cid', count:c.CID_Blocked||0, controllable:true,
+      meaning:'số gọi ra bị từ chối — kiểm soát được bằng xoay CID, giảm tần suất quay'},
+    {group:'Số đích lỗi (không tồn tại, sai định dạng…)', key:'list', count:c['Non-System Failure']||0, controllable:true,
+      meaning:'chất lượng danh sách gọi — kiểm soát được bằng làm sạch dữ liệu'},
+    {group:'Khách không nghe/bận', key:'customer', count:c['No Answer']||0, controllable:false,
+      meaning:'hành vi khách hàng — cải thiện gián tiếp qua khung giờ và chính sách gọi lại'},
+    {group:'Phía gọi tự hủy', key:'cancel', count:c.Cancelled||0, controllable:true,
+      meaning:'thời gian chờ đổ chuông hoặc kịch bản quay số cắt sớm'},
+    {group:'Không xác định', key:'unknown', count:c.Unknown||0, controllable:false, meaning:'thiếu thông tin để phân loại'}
+  ].filter(x=>x.count).map(x=>Object.assign(x,{shareOfLost:pct(x.count,lost), shareOfTotal:pct(x.count,total)}))
+   .sort((a,b)=>b.count-a.count);
+  const controllable = losses.filter(x=>x.controllable).reduce((s,x)=>s+x.count,0);
+  // Ước tính: cuộc bị lỗi tuyến/chặn CID nếu đi qua được mạng sẽ kết nối với tỷ lệ của nhóm đã qua mạng.
+  const reachableConnectRate = reachable ? connected/reachable : 0;
+  const recoverable = (c.Fail||0) + (c.CID_Blocked||0);
+  const potential = {calls:recoverable, connections:Math.round(recoverable*reachableConnectRate),
+    reachableConnectRate:100*reachableConnectRate,
+    connectRateAfter: total ? pct(connected + recoverable*reachableConnectRate, total) : 0};
+
+  // ---------- Yếu tố tác động tới tỷ lệ kết nối ----------
+  const minGroup = Math.max(30, Math.round(total*0.02));
+  const dimNames = {byHour:'Khung giờ', byTelco:'Nhà mạng', byAccount:'Tài khoản', byGateway:'Gateway', byDay:'Ngày', byDirection:'Hướng gọi'};
+  const drivers = Object.keys(dimNames).map(dim => {
+    const groups = (rep[dim]||[]).filter(r => r.total >= minGroup && !['Unknown','(chưa gán)','??'].includes(r.key));
+    if(groups.length < 2) return null;
+    const w = groups.reduce((s,r)=>s+r.total,0);
+    const mean = groups.reduce((s,r)=>s+r.connectRate*r.total,0)/w;
+    const sd = Math.sqrt(groups.reduce((s,r)=>s+r.total*(r.connectRate-mean)**2,0)/w);
+    const best = groups.reduce((a,b)=>b.connectRate>a.connectRate?b:a), worst = groups.reduce((a,b)=>b.connectRate<a.connectRate?b:a);
+    const name = r => dim==='byHour' ? `${r.key}h` : dim==='byDay' ? UIFormat.date(r.key) : dim==='byDirection' ? ({Outbound:'Gọi ra',Inbound:'Gọi vào'}[r.key]||r.key) : (r.label||r.key);
+    // Kết nối thêm nếu nhóm kém nâng lên mức trung bình chung — đo "tác động" bằng số cuộc, không chỉ độ chênh.
+    const gain = groups.reduce((s,r)=>s+Math.max(0,mean-r.connectRate)*r.total/100,0);
+    return {dim, name:dimNames[dim], groups:groups.length, spread:+(best.connectRate-worst.connectRate).toFixed(2), sd:+sd.toFixed(2),
+      best:{key:name(best), rate:best.connectRate, total:best.total},
+      worst:{key:name(worst), rate:worst.connectRate, total:worst.total}, gain:Math.round(gain)};
+  }).filter(Boolean).sort((a,b)=>b.sd-a.sd);
+
+  // ---------- Nhóm đóng góp lỗi vượt tỷ trọng lưu lượng ----------
+  const metrics = [['fail','Fail (lỗi tuyến)'],['cidBlocked','CID bị chặn'],['noAnswer','Không nghe']];
+  const contributions = [];
+  ['byGateway','byAccount','byTelco','byHour'].forEach(dim => {
+    (rep[dim]||[]).filter(r=>!['(chưa gán)','Unknown'].includes(r.key)).forEach(r => {
+      metrics.forEach(([field,label]) => {
+        const all = field==='fail'?c.Fail:field==='cidBlocked'?c.CID_Blocked:c['No Answer'];
+        if(!all || all < 30 || r[field] < 10) return;
+        const metricShare = pct(r[field], all), trafficShare = pct(r.total, total);
+        if(metricShare >= trafficShare*1.5 && metricShare - trafficShare >= 10)
+          contributions.push({dim, dimName:dimNames[dim], key:r.label||r.key, metric:label, field,
+            metricShare, trafficShare, ratio:+(metricShare/trafficShare).toFixed(2), count:r[field]});
+      });
+    });
+  });
+  contributions.sort((a,b)=>(b.metricShare-b.trafficShare)-(a.metricShare-a.trafficShare));
+
+  // ---------- Xu hướng: nửa đầu vs nửa sau kỳ ----------
+  const days = (rep.byDay||[]).filter(r=>r.key!=='Unknown');
+  let trends = [];
+  if(days.length >= 4){
+    const half = Math.floor(days.length/2), a = days.slice(0,half), b = days.slice(-half);
+    const agg = list => { const t = list.reduce((s,r)=>s+r.total,0), con = list.reduce((s,r)=>s+r.connected,0);
+      return {perDay:t/list.length, connectRate:pct(con,t), failRate:pct(list.reduce((s,r)=>s+r.fail,0),t),
+        cidBlockedRate:pct(list.reduce((s,r)=>s+r.cidBlocked,0),t),
+        shortRate:pct(list.reduce((s,r)=>s+r.shortRate*r.connected/100,0),con), acd: con?list.reduce((s,r)=>s+r.acd*r.connected,0)/con:0}; };
+    const A = agg(a), B = agg(b);
+    trends = [
+      ['Lưu lượng/ngày','perDay',true,'vol'],['Tỷ lệ kết nối','connectRate',true,'pp'],['Tỷ lệ Fail','failRate',false,'pp'],
+      ['Tỷ lệ CID bị chặn','cidBlockedRate',false,'pp'],['Kết nối < 10 giây','shortRate',false,'pp'],['Thời lượng TB','acd',true,'rel']
+    ].map(([label,key,higherBetter,kind]) => {
+      const from = A[key], to = B[key];
+      const change = kind==='pp' ? to-from : (from ? (to/from-1)*100 : 0);
+      const significant = kind==='pp' ? Math.abs(change) >= 2 : Math.abs(change) >= 15;
+      const direction = !significant ? 'flat' : (change>0) === higherBetter ? 'better' : 'worse';
+      return {label, key, from, to, change:+change.toFixed(2), unit:kind==='pp'?'điểm %':'%', direction,
+        neutral:key==='perDay'};
+    });
+  }
+
+  // ---------- Ổn định theo ngày ----------
+  let stability = null;
+  const bigDays = days.filter(r=>r.total>=30);
+  if(bigDays.length >= 3){
+    const w = bigDays.reduce((s,r)=>s+r.total,0), mean = bigDays.reduce((s,r)=>s+r.connectRate*r.total,0)/w;
+    const sd = Math.sqrt(bigDays.reduce((s,r)=>s+r.total*(r.connectRate-mean)**2,0)/w);
+    const outliers = sd > 0 ? bigDays.filter(r=>Math.abs(r.connectRate-mean) >= 2*sd && Math.abs(r.connectRate-mean) >= 3)
+      .map(r=>({day:r.key, rate:r.connectRate, z:+((r.connectRate-mean)/sd).toFixed(1)})) : [];
+    stability = {mean:+mean.toFixed(2), sd:+sd.toFixed(2), outliers};
+  }
+
+  // ---------- Chấm điểm ----------
+  const grade = (v, warn, bad, higherBetter) => higherBetter
+    ? (v < bad ? 'bad' : v < warn ? 'warn' : 'good') : (v > bad ? 'bad' : v > warn ? 'warn' : 'good');
+  const failRate = pct(c.Fail||0,total), cidRate = pct(c.CID_Blocked||0,total);
+  const reach = rep.reach || {}, cidUsage = rep.cidUsage || {};
+  const scorecard = [];
+  scorecard.push({area:'Tỷ lệ kết nối', value:p(ov.connectRate), grade:grade(ov.connectRate, th.connectRate.warn, th.connectRate.bad, true),
+    reason:`ngưỡng cảnh báo ${p(th.connectRate.warn)}, nghiêm trọng ${p(th.connectRate.bad)}`});
+  scorecard.push({area:'Lỗi tuyến/hệ thống', value:p(failRate), grade:grade(failRate, th.failRate.warn, th.failRate.bad, false),
+    reason:`ngưỡng cảnh báo ${p(th.failRate.warn)}, nghiêm trọng ${p(th.failRate.bad)}`});
+  let cidGrade = grade(cidRate, 2, 5, false), cidReason = `${int(c.CID_Blocked||0)} cuộc bị chặn; ${int(cidUsage.rejectedCids||0)}/${int(cidUsage.active||0)} CID từng bị từ chối`;
+  const cidA = o.cid;
+  if(cidA && cidA.mttr){
+    if(cidA.mttr.presumedDead > 0 && cidGrade === 'good') cidGrade = 'warn';
+    if(cidA.loss && cidA.loss.wastedCallPct >= 2) cidGrade = 'bad';
+    cidReason += `; ${int(cidA.mttr.presumedDead)} lượt khóa quá 48h chưa mở lại`;
+  }
+  scorecard.push({area:'Khóa số CID', value:p(cidRate), grade:cidGrade, reason:cidReason});
+  if(reach.destinations){
+    const over = reach.overDialed.callsShare;
+    scorecard.push({area:'Hiệu quả quay số', value:`${p(reach.reachRate)} số đích liên lạc được`,
+      grade: over >= 15 || reach.reachRate < 30 ? 'bad' : over >= 5 || reach.reachRate < 50 ? 'warn' : 'good',
+      reason:`TB ${f1(reach.callsPerDestination)} cuộc/số đích; ${p(over)} cuộc dồn vào số gọi ≥ 5 lần chưa liên lạc được`});
+  }
+  scorecard.push({area:'Chất lượng hội thoại', value:`${p(ov.billsecMetrics.shortCallRate)} kết nối < 10 giây`,
+    grade:grade(ov.billsecMetrics.shortCallRate, 20, 35, false), reason:`thời lượng TB ${UIFormat.seconds(ov.billsecMetrics.avgBillsecConnected)}/cuộc kết nối`});
+  const inv = ov.destinationQuality ? ov.destinationQuality.invalidDestinationRate : 0;
+  const missing = (cube.columnHealth && cube.columnHealth.missing.length) || 0;
+  scorecard.push({area:'Chất lượng dữ liệu', value:`${p(inv)} số đích không hợp lệ`,
+    grade: missing ? 'bad' : grade(inv, th.invalidDestination.warn, th.invalidDestination.bad, false),
+    reason: missing ? `thiếu ${missing} cột bắt buộc` : 'đủ cột bắt buộc'});
+  const worse = trends.filter(t=>t.direction==='worse' && !t.neutral);
+  if(trends.length) scorecard.push({area:'Xu hướng trong kỳ', value: worse.length ? `${worse.length} chỉ số xấu đi` : 'không xấu đi',
+    grade: worse.some(t=>t.key==='connectRate'&&t.change<=-5 || t.key!=='connectRate'&&t.change>=5) ? 'bad' : worse.length ? 'warn' : 'good',
+    reason: worse.length ? worse.map(t=>t.label).join(', ') : 'so nửa sau với nửa đầu kỳ'});
+  const bad = scorecard.filter(s=>s.grade==='bad').length, warnN = scorecard.filter(s=>s.grade==='warn').length;
+  const overall = bad >= 2 ? 'bad' : bad || warnN >= 3 ? 'warn' : 'good';
+
+  // ---------- Nhận xét / suy luận ----------
+  notes.scorecard = [
+    `Đánh giá chung: ${overall==='bad'?'KÉM':overall==='warn'?'CẦN THEO DÕI':'TỐT'} — ${bad} mảng kém, ${warnN} mảng cần theo dõi trên ${scorecard.length} mảng.`
+  ].concat(scorecard.filter(s=>s.grade!=='good').map(s=>`${s.area} ${s.grade==='bad'?'kém':'cần theo dõi'}: ${s.value} (${s.reason}).`));
+
+  const q = [];
+  if(total){
+    q.push(`Trong ${int(total)} cuộc, ${p(funnel[1].pctOfTotal)} qua được mạng, ${p(funnel[2].pctOfTotal)} được khách nghe máy và chỉ ${p(funnel[3].pctOfTotal)} thành hội thoại thực (≥ 10 giây).`);
+    if(worstStep && worstStep.dropped) q.push(`Rơi nhiều nhất ở bước "${worstStep.stage}": mất ${int(worstStep.dropped)} cuộc (${p(100-worstStep.stepRate)} so với bước trước) — đây là nơi cần tập trung cải thiện trước.`);
+    if(losses.length) q.push(`Trong ${int(lost)} cuộc không kết nối, nguyên nhân lớn nhất là ${losses[0].group.toLowerCase()} (${p(losses[0].shareOfLost)}): ${losses[0].meaning}. Phần kiểm soát được từ phía vận hành chiếm ${p(pct(controllable,lost))}.`);
+    if(potential.connections >= 10) q.push(`Ước tính: nếu khắc phục lỗi tuyến và CID bị chặn (${int(recoverable)} cuộc), có thể thêm khoảng ${int(potential.connections)} kết nối, đưa tỷ lệ kết nối từ ${p(ov.connectRate)} lên ~${p(potential.connectRateAfter)} (giả định các cuộc này kết nối như nhóm đã qua mạng, ${p(potential.reachableConnectRate)}).`);
+    if(stability){
+      q.push(stability.sd < 3 ? `Tỷ lệ kết nối ổn định giữa các ngày (độ lệch chuẩn ${f1(stability.sd)} điểm %).`
+        : `Tỷ lệ kết nối dao động mạnh giữa các ngày (độ lệch chuẩn ${f1(stability.sd)} điểm %) — vận hành chưa ổn định.`);
+      if(stability.outliers.length) q.push(`Ngày bất thường (lệch ≥ 2 độ lệch chuẩn): ${stability.outliers.map(x=>`${UIFormat.date(x.day)} ${p(x.rate)}`).join(', ')} — nên đối chiếu sự cố/thay đổi cấu hình trong các ngày này.`);
+    }
+  }
+  notes.quality = q;
+  if(worstStep && worstStep.stage.startsWith('Qua được mạng') && worstStep.dropped/Math.max(total,1) >= 0.1)
+    act(0, `Bước qua mạng mất ${p(100-worstStep.stepRate)} cuộc: ưu tiên xử lý lỗi tuyến, CID bị chặn và số đích lỗi trước khi tối ưu kịch bản.`);
+  if(worstStep && worstStep.stage.startsWith('Hội thoại') && worstStep.dropped/Math.max(connected,1) >= 0.3)
+    act(1, 'Nhiều cuộc kết nối dưới 10 giây: rà soát lời chào/kịch bản mở đầu và chất lượng âm thanh tuyến.');
+
+  const dr = [];
+  if(drivers.length){
+    const top = drivers[0];
+    dr.push(`Yếu tố gây chênh lệch tỷ lệ kết nối lớn nhất là ${top.name.toLowerCase()} (độ lệch chuẩn ${f1(top.sd)} điểm %, chênh ${f1(top.spread)} điểm giữa ${top.best.key} ${p(top.best.rate)} và ${top.worst.key} ${p(top.worst.rate)}).`);
+    drivers.slice(1,3).forEach(d=>dr.push(`${d.name}: chênh ${f1(d.spread)} điểm (${d.best.key} ${p(d.best.rate)} → ${d.worst.key} ${p(d.worst.rate)}).`));
+    const g = drivers.slice().sort((a,b)=>b.gain-a.gain)[0];
+    if(g && g.gain >= 10) dr.push(`Nâng các nhóm ${g.name.toLowerCase()} kém lên mức trung bình sẽ thêm ~${int(g.gain)} kết nối — đòn bẩy lớn nhất tính theo số cuộc.`);
+    const weak = drivers.filter(d=>d.sd < 2);
+    if(weak.length) dr.push(`${weak.map(d=>d.name).join(', ')} gần như không tạo khác biệt (độ lệch chuẩn < 2 điểm) — không nên kỳ vọng cải thiện từ các yếu tố này.`);
+    // Chỉ khuyến nghị khi chênh lệch đủ lớn (độ lệch chuẩn >= 3 điểm %).
+    const actionable = top.sd >= 3;
+    if(actionable && top.dim==='byHour') act(1, `Tỷ lệ kết nối phụ thuộc mạnh vào khung giờ: dồn lưu lượng sang khung ${top.best.key}, giảm khung ${top.worst.key}.`);
+    else if(actionable && ['byGateway','byTelco'].includes(top.dim)) act(0, `${top.name} ${top.worst.key} kéo tỷ lệ kết nối xuống (${p(top.worst.rate)}): kiểm tra tuyến/nhà mạng này trước.`);
+    else if(actionable && top.dim==='byAccount') act(1, `Tài khoản ${top.worst.key} có tỷ lệ kết nối thấp nhất (${p(top.worst.rate)}): rà soát danh sách số và cấu hình quay số của tài khoản này.`);
+  }else dr.push('Chưa đủ nhóm có mẫu lớn để xác định yếu tố tác động.');
+  notes.drivers = dr;
+
+  notes.contributions = contributions.length
+    ? contributions.slice(0,6).map(x=>`${x.dimName} ${x.key} chiếm ${p(x.trafficShare)} lưu lượng nhưng tới ${p(x.metricShare)} số cuộc ${x.metric} (gấp ${f1(x.ratio)} lần) — tập trung bất thường, nhiều khả năng là nguyên nhân cục bộ chứ không phải chung toàn hệ thống.`)
+    : ['Lỗi phân bố tương đối đều theo lưu lượng, không có Gateway/tài khoản/nhà mạng/khung giờ nào gây lỗi vượt hẳn tỷ trọng — vấn đề (nếu có) mang tính toàn hệ thống.'];
+  contributions.slice(0,2).forEach(x=>act(x.field==='noAnswer'?2:0, `${x.dimName} ${x.key}: ${p(x.metricShare)} số cuộc ${x.metric} từ ${p(x.trafficShare)} lưu lượng — xử lý cục bộ tại đây.`));
+
+  notes.trends = trends.length ? trends.filter(t=>t.direction!=='flat').map(t=>
+      `${t.label} ${t.change>0?'tăng':'giảm'} ${f1(Math.abs(t.change))} ${t.unit} (${t.unit==='điểm %'?`${p(t.from)} → ${p(t.to)}`:`${f1(t.from)} → ${f1(t.to)}`})${t.neutral?'':t.direction==='worse'?' — xấu đi':' — cải thiện'}.`)
+    .concat(trends.every(t=>t.direction==='flat')?['Các chỉ số ổn định giữa nửa đầu và nửa sau kỳ.']:[])
+    : ['Cần ít nhất 4 ngày dữ liệu để so sánh xu hướng.'];
+  worse.filter(t=>t.key==='cidBlockedRate').forEach(()=>act(0,'Tỷ lệ CID bị chặn đang tăng trong kỳ: rà soát tần suất quay số trên mỗi CID và bổ sung/xoay CID.'));
+  worse.filter(t=>t.key==='failRate').forEach(()=>act(0,'Tỷ lệ Fail đang tăng trong kỳ: kiểm tra Gateway/tuyến có thay đổi gần đây.'));
+
+  const dial = [];
+  if(reach.destinations){
+    dial.push(`${int(reach.destinations)} số đích được gọi, ${p(reach.reachRate)} liên lạc được ít nhất một lần; ${p(reach.firstTryRate)} liên lạc được ngay lần gọi đầu.`);
+    if(reach.reached) dial.push(`Trung bình cần ${f1(reach.avgAttemptsToConnect)} lần gọi để liên lạc được một khách.`);
+    const deep = reach.attempts.filter(b=>b.destinations>=20);
+    const firstB = deep[0], lastB = deep[deep.length-1];
+    if(firstB && lastB && firstB!==lastB) dial.push(`Số đích gọi ${lastB.label} chỉ liên lạc được ${p(lastB.reachRate)} so với ${p(firstB.reachRate)} ở nhóm ${firstB.label} — gọi lặp nhiều không làm tăng khả năng liên lạc tương xứng.`);
+    if(reach.overDialed.destinations) dial.push(`${int(reach.overDialed.destinations)} số đích bị gọi ≥ 5 lần mà chưa liên lạc được, tiêu tốn ${int(reach.overDialed.calls)} cuộc (${p(reach.overDialed.callsShare)} lưu lượng). Tần suất quay số là chỉ báo duy nhất đi trước việc CID bị khóa (gấp 1,6 lần nền theo phân tích lịch sử), nên gọi lặp quá mức vừa phí vừa làm tăng rủi ro khóa số.`);
+    if(reach.overDialed.callsShare >= 5) act(1, `Giới hạn số lần gọi lại (ví dụ tối đa 4 lần/số) và giãn cách: ${p(reach.overDialed.callsShare)} lưu lượng đang dồn vào số gọi ≥ 5 lần không liên lạc được.`);
+  }
+  const ccu = cube.concurrency && cube.concurrency.ccuByTelco;
+  if(ccu && ccu.meta && ccu.meta.systemPeak) dial.push(`Tải đồng thời cao nhất ${int(ccu.meta.systemPeak)} cuộc lúc ${ccu.meta.systemPeakAtISO}; ${ccu.stats.map(s=>`${s.telco} đỉnh ${int(s.peak)}`).join(', ')}.`);
+  const retry = cube.retryPattern;
+  if(retry && retry.totalRetries >= 30) dial.push(`Gọi lại sau khi lỗi: ${int(retry.totalRetries)} lượt, kết nối ${p(retry.retryASR)} ${retry.retryASR < ov.connectRate-5 ? '— thấp hơn hẳn mức chung, gọi lại ngay sau lỗi ít hiệu quả' : '— tương đương mức chung'}.`);
+  notes.dialing = dial.length ? dial : ['Không có thông tin số đích để đánh giá hiệu quả quay số.'];
+
+  const cidNotes = [];
+  if(cidUsage.active){
+    cidNotes.push(`Từ CDR: ${int(cidUsage.active)} CID gọi ra, ${int(cidUsage.rejectedCids)} CID (${p(cidUsage.rejectedCidsPct)}) từng bị nhà mạng từ chối (CALL_REJECTED); tải trung vị ${int(cidUsage.loadPerCidDay.p50)} cuộc/CID/ngày, P90 ${int(cidUsage.loadPerCidDay.p90)}, cao nhất ${int(cidUsage.loadPerCidDay.max)}.`);
+    // Cần ít nhất 10 cuộc trên CID mới kết luận bị chặn — 1/1 cuộc bị từ chối chưa nói lên gì.
+    const concentrated = cidUsage.topRejected.filter(x=>x.calls>=10 && x.rejectRate>=30).slice(0,3);
+    if(concentrated.length) cidNotes.push(`CID bị từ chối nặng: ${concentrated.map(x=>`${x.cid} (${p(x.rejectRate)} của ${int(x.calls)} cuộc)`).join(', ')} — gần như chắc chắn đang bị chặn, nên ngừng quay trên các CID này.`);
+    if(concentrated.length) act(0, `Ngừng/xoay ${concentrated.length} CID bị từ chối ≥ 30% (${concentrated.map(x=>x.cid).join(', ')}).`);
+  }
+  if(cidA){
+    (cidA.findings||[]).forEach(x=>cidNotes.push(x));
+    (cidA.actions||[]).forEach(x=>act(x.priority,x.text));
+  }else cidNotes.push('Chưa tải lịch sử khóa/mở CID (tab Vòng đời CID) nên chưa phân tích được thời gian hồi phục, số đã chết và thiệt hại do gọi vào số chết.');
+  notes.cid = cidNotes;
+
+  actions.sort((a,b)=>a.priority-b.priority);
+  return {overall, scorecard, funnel, losses, potential, drivers, contributions, trends, stability,
+    reach, cidUsage, cid:cidA||null, notes, actions:actions.map(a=>a.text)};
+}
+
+/**
+ * Phân tích khóa số từ lịch sử Block/Reactive (tab Vòng đời CID) cho báo cáo.
+ * input: {timeline, events, rows (CDR đầy đủ hoặc null nếu bị cắt mẫu), currentPaused, cidIndex, accountNames, billing, windowStart, windowEnd}
+ * Bám các kết luận đã kiểm định trong docs/cid-lifecycle-analysis.md: không suy "ngưỡng tải an toàn", không chấm điểm rủi ro gộp account.
+ */
+function computeCidReportAnalysis(input){
+  const i = input || {};
+  const timeline = i.timeline;
+  if(!timeline || !(timeline.intervals||[]).length) return null;
+  const p = v => UIFormat.pct(v,1), int = v => UIFormat.int(v), h = min => min==null ? '—' : UIFormat.dec(min/60,1)+' giờ';
+  const mttr = computeBlockMttr(timeline);
+  const byTelco = mttr.byTelco.map(b=>({telco:b.telco, blocks:b.total, recovered:b.recovered, mttrH:b.mttrMin==null?null:+(b.mttrMin/60).toFixed(1),
+    presumedDead:b.presumedDead, deadPct:b.total?+(100*b.presumedDead/b.total).toFixed(1):0}));
+  const pressure = computeBlockPressure(i.events||[]);
+  const ma = pressure.ma7.filter(v=>v!=null);
+  const bursts = computeBlockBursts(i.events||[]);
+  const reblock = computeCidReblockStats(timeline,[1,24]);
+  const all = reblock.rows.find(r=>r.name==='Tất cả');
+  const re24 = all && all.windows.find(w=>w.hour===24);
+  const out = {
+    mttr:{count:mttr.count, recovered:mttr.recovered, stillBlocked:i.currentPaused!=null?i.currentPaused:mttr.stillBlocked,
+      presumedDead:mttr.presumedDead, atRiskNotDead:mttr.atRiskNotDead, p50H:mttr.p50==null?null:+(mttr.p50/60).toFixed(1),
+      p90H:mttr.p90==null?null:+(mttr.p90/60).toFixed(1), recoveredAfterWarnPct:+mttr.recoveredAfterWarnPct.toFixed(1)},
+    byTelco,
+    pressure:{peak:pressure.peak, peakDay:pressure.peakDay, mean:+pressure.mean.toFixed(1), quietDays:pressure.quietDays,
+      trendFrom:ma.length?+ma[0].toFixed(1):null, trendTo:ma.length?+ma[ma.length-1].toFixed(1):null},
+    bursts:{count:bursts.bursts.length, largest:bursts.bursts.slice().sort((a,b)=>b.blocks-a.blocks)[0]||null},
+    reblock24Pct: re24 && re24.ratePct!=null ? re24.ratePct : null,
+    loss:null, worstGateways:[], worstAccounts:[], queue:[]
+  };
+  if(Array.isArray(i.rows) && i.rows.length){
+    const leaks = computeRoutingLeaks(timeline, i.rows, {windowStart:i.windowStart, windowEnd:i.windowEnd});
+    out.loss = computeDeadNumberLoss(timeline, i.rows, Object.assign({leaks}, i.billing?{billing:i.billing}:{}));
+    out.leaks = {inClosedRate: leaks.inClosed.calls ? 100*leaks.inClosed.connected/leaks.inClosed.calls : null, inClosedCalls:leaks.inClosed.calls,
+      outsideRate: leaks.outside.calls ? 100*leaks.outside.connected/leaks.outside.calls : null};
+    const dims = name => computeCidDimensionComparison(timeline, i.rows, name, i.cidIndex, i.accountNames)
+      .filter(g=>g.blocks>=5 && g.name!=='Unknown' && g.name!=='(chưa map)').slice(0,5);
+    out.worstGateways = dims('gateway');
+    out.worstAccounts = dims('account');
+    out.queue = computeCidActionQueue(timeline, i.rows).filter(x=>x.priority!=='Thấp').slice(0,10);
+  }
+  // Suy luận
+  const f = [], actions = [];
+  f.push(`Lịch sử khóa: ${int(mttr.count)} lượt khóa, ${int(mttr.recovered)} đã mở lại; hiện ${int(out.mttr.stillBlocked)} CID đang bị khóa, ${int(mttr.presumedDead)} lượt quá 48h chưa mở lại (coi như nhà mạng đã khóa hẳn).`);
+  if(mttr.p50!=null) f.push(`Thời gian hồi phục trung vị ${h(mttr.p50)}, P90 ${h(mttr.p90)}${mttr.p90!=null&&mttr.p50&&mttr.p90>mttr.p50*5?' — phân bố hai cực: hoặc mở lại nhanh hoặc gần như không bao giờ, nên ca đã quá 24h ít khả năng tự hồi phục':''}. ${mttr.recoveredAfterWarnPct>=5 ? `${p(mttr.recoveredAfterWarnPct)} ca đã quá 24h vẫn mở lại, vì vậy không nên chốt cứng mốc 24h.` : mttr.atRisk ? 'Hầu như không ca nào quá 24h còn mở lại — có thể coi CID khóa quá 24h là đã mất và thay ngay.' : 'Chưa có ca nào bị khóa quá 24h.'}`);
+  const worstT = byTelco.filter(b=>b.blocks>=10).sort((a,b)=>(b.mttrH||0)-(a.mttrH||0));
+  if(worstT.length>=2 && worstT[0].mttrH && worstT[worstT.length-1].mttrH && worstT[0].mttrH >= 2*worstT[worstT.length-1].mttrH){
+    f.push(`Nhà mạng ${worstT[0].telco} là điểm nghẽn: hồi phục TB ${UIFormat.dec(worstT[0].mttrH,1)} giờ, gấp ${UIFormat.dec(worstT[0].mttrH/worstT[worstT.length-1].mttrH,1)} lần ${worstT[worstT.length-1].telco}; ${int(worstT[0].presumedDead)} lượt chết.`);
+    actions.push({priority:0, text:`Xử lý riêng nhà mạng ${worstT[0].telco}: hồi phục chậm nhất và nhiều số chết nhất — cân nhắc giảm tải/giãn tần suất trên ${worstT[0].telco}.`});
+  }
+  if(out.pressure.trendFrom!=null && out.pressure.trendTo!=null && Math.abs(out.pressure.trendTo-out.pressure.trendFrom)>=Math.max(2,out.pressure.trendFrom*0.3))
+  {
+    const up = out.pressure.trendTo > out.pressure.trendFrom;
+    f.push(`Áp lực khóa (TB 7 ngày) ${up?'tăng':'giảm'} từ ${UIFormat.dec(out.pressure.trendFrom,1)} ${up?'lên':'xuống'} ${UIFormat.dec(out.pressure.trendTo,1)} lượt/ngày; đỉnh ${int(pressure.peak)} lượt ngày ${pressure.peakDay}.`);
+    if(up) actions.push({priority:1, text:'Số lượt khóa mỗi ngày đang tăng: rà soát tần suất quay số và chính sách xoay CID.'});
+  }
+  if(out.bursts.count){
+    const b = out.bursts.largest;
+    f.push(`${int(out.bursts.count)} đợt khóa dồn dập (nhiều CID bị khóa trong vài phút); lớn nhất ${int(b.blocks)} lượt/${int(b.cids)} CID lúc ${b.startISO} — dạng sự cố hoặc chính sách nhà mạng, không phải hành vi từng số, cần xử lý ở cấp tuyến/nhà mạng.`);
+    actions.push({priority:1, text:`Đối chiếu ${out.bursts.count} đợt khóa dồn dập với sự kiện nhà mạng/thay đổi cấu hình; xử lý ở cấp tuyến thay vì thay từng CID.`});
+  }
+  if(out.reblock24Pct!=null) f.push(`${p(out.reblock24Pct)} CID bị khóa lại trong vòng 24 giờ sau khi mở${out.reblock24Pct>=30?' — mở lại rồi quay tiếp ngay khiến số bị khóa lại, nên giảm tải sau khi mở':''}.`);
+  if(out.reblock24Pct>=30) actions.push({priority:1, text:'Sau khi CID được mở lại, giảm tần suất quay trong 24 giờ đầu để tránh bị khóa lại.'});
+  if(out.loss){
+    const L = out.loss;
+    if(L.wastedCalls){
+      f.push(`${int(L.wastedCalls)} cuộc (${p(L.wastedCallPct)} lưu lượng) vẫn quay vào CID đã chết — 0% kết nối; ước tính mất ${int(Math.round(L.lostConnections))} kết nối và ${int(Math.round(L.lostMinutes))} phút gọi${L.money!=null?`, ~${int(L.money)} đ cước`:''} (theo tỷ lệ nền ${p(L.baseConnectRate)})${L.reliable?'':' — mẫu nền nhỏ, con số chỉ mang tính tham khảo'}.`);
+      actions.push({priority:0, text:`Cho bộ quay số loại các CID đã khóa quá 48h: ${int(L.wastedCalls)} cuộc đang bị phí vào số chết.`});
+    }else f.push('Không có cuộc gọi nào quay vào CID đã chết trong phạm vi lọc.');
+    if(out.leaks && out.leaks.inClosedCalls>=30 && out.leaks.inClosedRate!=null && out.leaks.outsideRate!=null)
+      f.push(`Cuộc gọi trong khoảng bị khóa nhưng sau đó đã mở lại có tỷ lệ kết nối ${p(out.leaks.inClosedRate)} (nền ${p(out.leaks.outsideRate)}) — lượt khóa có mở lại gần như không chặn cuộc gọi, chỉ lượt khóa không mở lại mới gây mất kết nối.`);
+    if(out.worstGateways.length) f.push(`Gateway có tỷ lệ khóa chưa mở lại cao nhất: ${out.worstGateways.slice(0,3).map(g=>`${g.name} (${p(g.stillBlockedPct)} của ${int(g.blocks)} lượt)`).join(', ')}.`);
+    if(out.worstAccounts.length) f.push(`Tài khoản có tỷ lệ khóa chưa mở lại cao nhất: ${out.worstAccounts.slice(0,3).map(g=>`${g.name} (${p(g.stillBlockedPct)} của ${int(g.blocks)} lượt)`).join(', ')}.`);
+    const urgent = out.queue.filter(x=>x.priority==='Khẩn cấp');
+    if(urgent.length){
+      f.push(`${int(urgent.length)} CID ở mức khẩn cấp (đã chết hoặc vẫn bị quay nhiều sau khi khóa).`);
+      actions.push({priority:0, text:`Xử lý ngay ${urgent.length} CID khẩn cấp trong danh sách CID cần xử lý.`});
+    }
+  }else f.push('Dữ liệu cuộc gọi trên màn hình đang bị cắt mẫu hoặc chưa có, nên chưa tính thiệt hại do gọi vào số đã chết và danh sách CID cần xử lý — hãy thu hẹp bộ lọc.');
+  out.findings = f;
+  out.actions = actions;
+  return out;
 }
 
 function aggByPrefix(rows){
@@ -4284,7 +4680,7 @@ const __exports = {
   createNormalizeContext, normalizeCallRecord, normalizeCallRecords,
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
-  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
+  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
   computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,

@@ -1899,3 +1899,81 @@ test('nhận xét tự động bám ngưỡng cài đặt và nêu đúng đối
   const relaxed = core.computeOperationalCommentary(cube, null, { failRate: { warn: 90, bad: 95 } });
   assert.match(relaxed.sections.watch[0], /đều có Fail trong ngưỡng/);
 });
+
+test('phân tích vận hành: phễu, phân rã tổn thất, yếu tố tác động, nhóm đóng góp lỗi và quay số quá mức', () => {
+  const raw = [];
+  let id = 0;
+  const add = (n, row) => { for (let i = 0; i < n; i++) raw.push({ uuid: String(id++), ...row(i) }); };
+  for (const day of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04']) {
+    // GW_A: tuyến tốt, sáng kết nối tốt; GW_B: tuyến lỗi (Fail dồn vào đây), chiều.
+    add(100, i => ({ account_id: '1', caller_id_number: '0981000' + String(i % 10).padStart(3, '0'), destination_number: '09120' + String(i).padStart(5, '0'),
+      start_stamp: `${day} 09:${String(i % 60).padStart(2, '0')}:00`, billsec: i % 4 ? 40 : 0, duration: 50,
+      hangup_cause: i % 4 ? 'NORMAL_CLEARING' : 'NO_ANSWER', telco: 'viettel', gateway: 'GW_A' }));
+    add(100, i => ({ account_id: '2', caller_id_number: '0982000' + String(i % 5).padStart(3, '0'), destination_number: '0913000' + String(i % 20).padStart(3, '0'),
+      start_stamp: `${day} 15:${String(i % 60).padStart(2, '0')}:00`, billsec: i % 5 === 0 ? 30 : 0, duration: i % 5 === 0 ? 40 : 0,
+      hangup_cause: i % 5 === 0 ? 'NORMAL_CLEARING' : i % 5 === 1 ? 'CALL_REJECTED' : i % 5 === 2 ? 'NO_ANSWER' : 'NORMAL_TEMPORARY_FAILURE',
+      telco: 'vina', gateway: 'GW_B' }));
+  }
+  const enriched = core.enrichData(raw, {}).map(r => ({ ...r, gateway: raw[Number(r.uuid)].gateway }));
+  const cube = core.buildCube(enriched, { startDate: '2026-11-01', endDate: '2026-11-04', account: 'all', startTime: '00:00', endTime: '23:59', sections: ['common', 'report'] });
+  const ins = core.computeOperationalInsights(cube, { thresholds: { connectRate: { warn: 40, bad: 30 }, failRate: { warn: 8, bad: 15 } } });
+
+  // Phễu: tổng 800, Fail 160 + CID 80 -> qua mạng 560; kết nối 300+80=380.
+  assert.deepEqual(ins.funnel.map(s => s.count).slice(0, 3), [800, 560, 380]);
+  assert.equal(ins.losses[0].key, 'customer');
+  assert.ok(ins.potential.connections > 0);
+  // Gateway B chiếm 50% lưu lượng nhưng 100% Fail -> nhóm đóng góp vượt tỷ trọng.
+  const gw = ins.contributions.find(x => x.dim === 'byGateway' && x.field === 'fail');
+  assert.equal(gw.key, 'GW_B');
+  assert.equal(Math.round(gw.metricShare), 100);
+  // Yếu tố tác động: chênh giữa hai nhóm là 75% vs 20%.
+  const hour = ins.drivers.find(d => d.dim === 'byHour');
+  assert.equal(hour.spread, 55);
+  // Quay số: account 1 gọi 100 số (lặp mỗi ngày), account 2 gọi 20 số x 20 lần; chỉ số 0,5,10,15 của account 2 từng kết nối.
+  assert.equal(ins.reach.destinations, 120);
+  assert.equal(ins.reach.overDialed.destinations, 16);
+  assert.equal(ins.reach.overDialed.calls, 16 * 20);
+  // CDR: cuộc bị từ chối (i % 5 === 1) luôn rơi vào cùng CID thứ 2 của account 2 -> 100% từ chối.
+  assert.equal(ins.cidUsage.active, 15);
+  assert.equal(ins.cidUsage.rejectedCids, 1);
+  assert.equal(ins.cidUsage.topRejected[0].rejectRate, 100);
+  assert.match(ins.notes.cid.join(' '), /ngừng quay/);
+  assert.ok(['bad', 'warn'].includes(ins.overall));
+  assert.ok(ins.scorecard.find(s => s.area === 'Lỗi tuyến/hệ thống').grade === 'bad');
+  assert.match(ins.notes.contributions[0], /Gateway GW_B .*Fail/);
+  assert.match(ins.notes.cid.join(' '), /Chưa tải lịch sử/);
+  assert.ok(ins.actions.length > 0);
+});
+
+test('phân tích khóa số: hồi phục, số chết, gọi vào số chết và đợt khóa dồn dập', () => {
+  const ev = [];
+  // 6 CID Viettel bị khóa cùng lúc, 3 cái không bao giờ mở lại; 2 CID Vina mở lại nhanh.
+  for (let k = 0; k < 6; k++) {
+    ev.push(E('09810000' + k, 'VT', '2026-11-01 08:0' + k + ':00', 'block'));
+    if (k < 3) ev.push(E('09810000' + k, 'VT', '2026-11-01 20:00:00', 'reactive'));
+  }
+  for (let k = 0; k < 2; k++) {
+    ev.push(E('09820000' + k, 'VN', '2026-11-02 08:00:00', 'block'));
+    ev.push(E('09820000' + k, 'VN', '2026-11-02 09:00:00', 'reactive'));
+  }
+  const windowEnd = Date.parse('2026-11-05T00:00:00');
+  const timeline = core.buildCidTimeline(ev, { windowEnd });
+  // Cuộc gọi vào CID chết (098100005) sau khi khóa: 0 kết nối; cuộc nền bình thường.
+  const rows = [];
+  for (let i = 0; i < 300; i++) rows.push({ caller_id_number: '0999000001', telco: 'Viettel', start_stamp: '2026-11-03 10:00:00', billsec: i % 2 ? 30 : 0, duration: 40, hangup_cause: 'NORMAL_CLEARING', account_id: 'A' });
+  for (let i = 0; i < 20; i++) rows.push({ caller_id_number: '098100005', telco: 'Viettel', start_stamp: '2026-11-03 11:00:00', billsec: 0, duration: 0, hangup_cause: 'CALL_REJECTED', account_id: 'A' });
+  const enriched = core.enrichData(rows, {});
+  const a = core.computeCidReportAnalysis({ timeline, events: ev, rows: enriched, windowEnd });
+  assert.equal(a.mttr.count, 8);
+  assert.equal(a.mttr.presumedDead, 3);
+  assert.equal(a.byTelco.find(t => t.telco === 'VT').presumedDead, 3);
+  assert.equal(a.loss.wastedCalls, 20);
+  assert.ok(a.findings.some(x => /vẫn quay vào CID đã chết/.test(x)));
+  assert.ok(a.actions.some(x => /loại các CID đã khóa quá 48h/.test(x.text)));
+  assert.equal(core.computeCidReportAnalysis({ timeline: core.buildCidTimeline([]) }), null);
+  // Đưa vào phân tích tổng hợp thì điểm khóa số bị hạ và nhận xét CID dùng kết quả lịch sử.
+  const cube = core.buildCube(enriched, { startDate: '2026-11-03', endDate: '2026-11-03', account: 'all', startTime: '00:00', endTime: '23:59', sections: ['common', 'report'] });
+  const ins = core.computeOperationalInsights(cube, { cid: a });
+  assert.equal(ins.scorecard.find(s => s.area === 'Khóa số CID').grade, 'bad');
+  assert.ok(ins.notes.cid.some(x => /Lịch sử khóa: 8 lượt/.test(x)));
+});
