@@ -840,6 +840,9 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             self.send_header("Location", "/")
             self.end_headers()
             return
+        if parsed.path == "/api/update-check":
+            self.json_response(check_update(app_root()))
+            return
         if parsed.path == "/api/profiles":
             self.handle_profiles()
             return
@@ -934,6 +937,13 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             return
         if parsed.path == "/api/db-compact":
             self.handle_db_compact()
+            return
+        if parsed.path == "/api/update-apply":
+            try:
+                apply_update(app_root())
+                self.json_response({"ok": True})
+            except Exception as exc:
+                self.json_response({"ok": False, "error": str(exc)}, 500)
             return
         self.send_error(404)
 
@@ -2039,6 +2049,82 @@ def app_root():
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[1]
+
+
+RELEASES_API = "https://api.github.com/repos/nbzezo/Report_Billing_MPT/releases/latest"
+_update_cache = {"at": 0.0, "value": None}
+
+
+def _ver_tuple(text):
+    return tuple(int(n) for n in re.findall(r"\d+", str(text))[:3])
+
+
+def check_update(root):
+    """So version.json cạnh app với bản phát hành mới nhất trên GitHub (cache 6 giờ).
+
+    Chỉ gửi một GET ẩn danh; lỗi mạng/repo private -> available=False, không báo lỗi.
+    """
+    try:
+        current = json.loads((Path(root) / "version.json").read_text(encoding="utf-8"))["version"]
+    except Exception:
+        return {"current": None, "available": False}
+    if _update_cache["value"] and monotonic() - _update_cache["at"] < 6 * 3600:
+        return _update_cache["value"]
+    result = {"current": current, "available": False}
+    try:
+        req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "mpt-dashboard"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            rel = json.loads(resp.read().decode("utf-8"))
+        latest = str(rel.get("tag_name", "")).lstrip("v")
+        if latest and _ver_tuple(latest) > _ver_tuple(current):
+            assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
+            zip_name = f"MPT-Call-Dashboard-{latest}.zip"
+            result.update(available=True, latest=latest, url=rel.get("html_url", ""),
+                          zip=assets.get(zip_name), sha=assets.get(zip_name + ".sha256"))
+    except Exception:
+        pass  # shortcut: không retry khi lỗi, lần mở app sau sẽ thử lại
+    _update_cache.update(at=monotonic(), value=result)
+    return result
+
+
+def apply_update(root):
+    """Tải zip bản mới, kiểm SHA256, giải nén rồi giao cho apply-update.ps1 và thoát app."""
+    import zipfile
+    info = check_update(root)
+    if not getattr(sys, "frozen", False):
+        raise ValueError("Chỉ cập nhật được bản portable (.exe)")
+    prefix = RELEASES_API.split("/releases/")[0].replace("api.github.com/repos", "github.com") + "/releases/download/"
+    if not (info.get("available") and info.get("zip") and info.get("sha")):
+        raise ValueError("Không có bản cập nhật kèm file .zip và .sha256")
+    if not (info["zip"].startswith(prefix) and info["sha"].startswith(prefix)):
+        raise ValueError("Địa chỉ tải không thuộc kho phát hành")
+    work = Path(root) / "data" / "update"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    zip_path = work / "update.zip"
+    with urllib.request.urlopen(urllib.request.Request(info["zip"], headers={"User-Agent": "mpt-dashboard"}), timeout=120) as r, open(zip_path, "wb") as f:
+        shutil.copyfileobj(r, f)
+    with urllib.request.urlopen(urllib.request.Request(info["sha"], headers={"User-Agent": "mpt-dashboard"}), timeout=20) as r:
+        want = r.read().decode("utf-8").split()[0].lower()
+    if hashlib.sha256(zip_path.read_bytes()).hexdigest() != want:
+        shutil.rmtree(work, ignore_errors=True)
+        raise ValueError("SHA256 không khớp, đã hủy cập nhật")
+    with zipfile.ZipFile(zip_path) as z:
+        z.extractall(work / "x")
+    new_dir = work / "x" / "MPT Call Dashboard"
+    if not (new_dir / "MPT Call Dashboard.exe").exists():
+        raise ValueError("Gói cập nhật không hợp lệ")
+    script = new_dir / "apply-update.ps1"
+    if not script.exists():
+        raise ValueError("Gói cập nhật thiếu apply-update.ps1")
+    exe = Path(sys.executable)
+    subprocess.Popen(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(script),
+         "-AppPid", str(os.getpid()), "-Root", str(root), "-New", str(new_dir), "-Exe", str(exe)],
+        creationflags=0x08000000 | 0x00000008,  # CREATE_NO_WINDOW | DETACHED_PROCESS
+        close_fds=True,
+    )
+    Thread(target=lambda: (__import__("time").sleep(1), os._exit(0)), daemon=True).start()
 
 
 class MPTDashboardServer(ThreadingHTTPServer):

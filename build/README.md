@@ -60,3 +60,17 @@ Copy **cả thư mục** `MPT Call Dashboard\`. Kể cả `config\` → mật kh
 - `MPT_DASHBOARD_DEBUG=1` → cửa sổ mở kèm DevTools.
 - Icon dùng chung cho `.exe` và cửa sổ ứng dụng: `favicon.ico` ở thư mục gốc.
 ```
+
+## Phát hành & cập nhật
+
+```powershell
+.\build\release.ps1 -Version 1.0.1   # ghi version.json, build, tạo dist\MPT-Call-Dashboard-1.0.1.zip
+```
+
+Zip không chứa `config\`, `data\`, `logs\` của máy build; script cũng tạo file `.sha256` cạnh zip.
+Đăng **cả hai file** lên GitHub Releases bằng lệnh `gh release create` mà script in ra (repo phải public).
+
+Khi mở app, `/api/update-check` so `version.json` với release mới nhất. Có bản mới thì thanh tiêu đề
+hiện nút "Cập nhật lên x.y.z". Bấm nút + xác nhận: app tải zip, kiểm SHA256, giải nén, rồi
+`apply-update.ps1` chờ app thoát, chép đè (giữ `config\`, `data\`, `logs\`, `.cache\`), tự mở lại.
+Bản cũ được sao lưu ở `.update-backup\` và tự khôi phục nếu chép lỗi. Chỉ chạy được với bản `.exe`.

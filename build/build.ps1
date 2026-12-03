@@ -53,6 +53,8 @@ Copy-Item (Join-Path $root 'dashboard.css')               $appDir
 Copy-Item (Join-Path $root 'dashboard-csv-worker.js')     $appDir
 Copy-Item (Join-Path $root 'analytics-worker.js')         $appDir
 Copy-Item (Join-Path $root 'favicon.ico')                 $appDir
+Copy-Item (Join-Path $root 'version.json')                $appDir
+Copy-Item (Join-Path $PSScriptRoot 'apply-update.ps1')    $appDir
 Copy-Item (Join-Path $root 'vendor')                      $appDir -Recurse -Force
 
 # Backend analytics dùng chính dashboard-core.js qua Node và đọc SQLite trực

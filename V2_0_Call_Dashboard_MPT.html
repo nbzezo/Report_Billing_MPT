@@ -158,6 +158,7 @@ function updateRN_CF_KPIs(rows){
       </div>
     </div>
     <div class="hb-end">
+      <a id="updateNotice" class="flat-btn" href="#" hidden></a>
       <button id="dataFreshnessSummary" type="button" class="flat-btn hb-freshness btn-ico-inline" aria-haspopup="dialog">Chưa có dữ liệu</button>
       <div class="update-split filter-popover-wrap">
         <button id="updateReport" type="button" class="primary-btn btn-ico">Cập nhật</button>
@@ -2333,6 +2334,18 @@ function snapshotMetaFromRange(){
 <script>
 // Dựng khung cửa sổ kiểu GNOME: sidebar giữ danh sách nhóm báo cáo, phần thân
 // gom KPI + lưới báo cáo vào một clamp có chiều rộng tối đa như AdwClamp.
+fetch('/api/update-check').then(r=>r.json()).then(u=>{
+  if(!u.available)return;
+  const a=document.getElementById('updateNotice');
+  a.textContent='Cập nhật lên '+u.latest;a.hidden=false;
+  a.onclick=async e=>{e.preventDefault();
+    if(!u.zip||!confirm('Cài bản '+u.latest+'? Ứng dụng sẽ tự đóng và mở lại sau vài giây. Dữ liệu và cấu hình được giữ nguyên.'))return;
+    a.textContent='Đang tải bản mới…';
+    const r=await fetch('/api/update-apply',{method:'POST'}).then(x=>x.json()).catch(()=>({ok:false,error:'Mất kết nối'}));
+    if(r.ok)a.textContent='Đang cài đặt, ứng dụng sẽ tự mở lại…';
+    else{a.textContent='Cập nhật lỗi: '+r.error+' (bấm để thử lại)';}
+  };
+}).catch(()=>{});
 function initAdwShell(){
   const sidebar=document.getElementById('adwSidebar');
   const clamp=document.getElementById('adwClamp');
