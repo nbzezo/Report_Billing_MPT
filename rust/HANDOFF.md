@@ -26,7 +26,7 @@ Bắt đầu phiên mới:
 - Bản chạy thử: `dist/rust/mpt-dashboard.exe --root . --port 8787` (thư mục `dist/` bị git bỏ qua). Log ở `logs/rust-front-door.log`.
   Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. `dist/rust/` đang là bản build đợt 3.
   Phiên Claude chạy bản thử ở chế độ nền bị giới hạn 2 giờ, hết giờ thì tiến trình tự tắt (không phải lỗi ứng dụng).
-- Bản sao lưu DB trước lần sắp lại đầu tiên: `data/calls.sqlite3.truoc-rust.bak` (3,48 GB). Xóa khi người dùng xác nhận ổn.
+- Bản sao lưu DB trước lần sắp lại đầu tiên (`data/calls.sqlite3.truoc-rust.bak`) đã xóa theo yêu cầu người dùng ngày 04/12.
 
 ## Mục tiêu theo đợt: bỏ dần tiến trình Python/Node (người dùng hỏi ngày 04/12)
 | Sau đợt | Python còn làm | Worker Node |
@@ -39,8 +39,7 @@ Bắt đầu phiên mới:
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đợt 1 đã push. Đợt 2 và 3 đã gộp vào `main` trên máy local, **chưa push** (`main` và `feat/rust-port` đều đi trước `origin`).
-  Hỏi người dùng trước mỗi lần push.
+- Đợt 1-3 đã gộp vào `main` và đã push (04/12). Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
