@@ -14,7 +14,7 @@ const core = require(path.join(root, 'dashboard-core.js'));
 // không nhân đôi heap khi người dùng đổi profile/phạm vi.
 const DATASET_CACHE_LIMIT = 1;
 const datasets = new Map();
-const BUNDLE_CACHE_VERSION = 2;
+const BUNDLE_CACHE_VERSION = 3;
 const BUNDLE_CACHE_LIMIT = 8;
 const bundleCacheDir = path.join(root, '.cache', 'analytics-bundles');
 

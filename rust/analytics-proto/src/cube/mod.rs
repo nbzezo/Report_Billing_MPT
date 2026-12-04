@@ -1,6 +1,7 @@
 //! = buildCube + slimCubeForTransfer của dashboard-core.js.
 
 pub mod alerts;
+pub mod attempt;
 pub mod basic;
 pub mod ccu;
 pub mod gateway;
@@ -134,16 +135,9 @@ pub fn stable_top_idx(keys: &[f64], keep: Option<&[bool]>, n: usize) -> Vec<usiz
     above
 }
 
-pub struct Callback {
-    pub dn: u32,
-    pub tot: u64,
-    pub con: u64,
-    pub first: Option<u64>,
-}
-/// = computeCallbackStats(rows)
-pub fn callback_stats(t: &Table, rows: &[u32]) -> Vec<Callback> {
-    let mut map: IndexMap<u32, Callback, FxBuildHasher> = IndexMap::default();
-    let stamp_cmp = |a: usize, b: usize| match (t.start_naive(a), t.start_naive(b)) {
+/// = __stampCompare(start_stamp a, start_stamp b) của hai dòng.
+pub fn stamp_cmp(t: &Table, a: usize, b: usize) -> Ordering {
+    match (t.start_naive(a), t.start_naive(b)) {
         (Some(x), Some(y)) => x.cmp(&y),
         _ => {
             let (x, y) = (t.start_str(a), t.start_str(b));
@@ -153,7 +147,19 @@ pub fn callback_stats(t: &Table, rows: &[u32]) -> Vec<Callback> {
                 js::locale_cmp(&x, &y)
             }
         }
-    };
+    }
+}
+
+pub struct Callback {
+    pub dn: u32,
+    pub tot: u64,
+    pub con: u64,
+    pub first: Option<u64>,
+}
+/// = computeCallbackStats(rows)
+pub fn callback_stats(t: &Table, rows: &[u32]) -> Vec<Callback> {
+    let mut map: IndexMap<u32, Callback, FxBuildHasher> = IndexMap::default();
+    let stamp_cmp = |a: usize, b: usize| stamp_cmp(t, a, b);
     let mut first: FxHashMap<u32, usize> = FxHashMap::default();
     for &r in rows {
         let i = r as usize;
@@ -431,6 +437,10 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
             timed("answerRateByAccountPerDay", || {
                 basic::answer_rate_by_account_per_day(t, &rows)
             }),
+        );
+        out.insert(
+            "attemptStats".into(),
+            timed("attemptStats", || attempt::attempt_stats(t, &rows)),
         );
         out.insert(
             "concurrency".into(),
