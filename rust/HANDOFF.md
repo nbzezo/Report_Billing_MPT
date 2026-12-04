@@ -10,7 +10,7 @@ Bắt đầu phiên mới:
 ## Trạng thái (04/12/2026, tối)
 - **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, đã lên `main` và push (04/12).
   **4.0 Phân tích theo lần gọi xong** trên nhánh `feat/attempt-analysis`, đã gộp vào `main` và push (04/12).
-  **4.4 Bỏ Python xong** trên nhánh `feat/lift-python` (ADR-023): không còn đường chạy Python, mã cũ ở `legacy/`,
+  **4.4 Bỏ Python xong**, đã gộp vào `main` và push cùng tag `last-python` (04/12, ADR-023): không còn đường chạy Python, mã cũ ở `legacy/`,
   tag `last-python`. **Chuyển sang Rust đã xong.** Việc còn lại: thử AI thật (đợt 3), phát hành 2.0.0.
 - Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
@@ -36,7 +36,7 @@ Bắt đầu phiên mới:
 
 ## Trạng thái git lúc bàn giao
 - Đợt 1-3 và 4.1–4.3 đã lên `main` và đã push (04/12). `feat/rust-port` được đưa ngang `main` (chỉ trên máy).
-  4.0 đã lên `main` và push. 4.4 trên nhánh `feat/lift-python` (tag `last-python` chỉ trên máy). Hỏi người dùng trước mỗi lần push.
+  4.0 đã lên `main` và push. 4.4 đã lên `main` và push, tag `last-python` đã push. Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
