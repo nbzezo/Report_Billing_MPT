@@ -113,8 +113,14 @@ pub fn spawn_auto(s: Arc<AppState>) {
 pub async fn gate(State(s): State<Arc<AppState>>, request: Request, next: Next) -> Response {
     // File giao diện không đụng DB: phải tải được ngay để hiện thông báo tiến độ.
     let path = request.uri().path();
-    let free = matches!(path, "/" | "/mpt_filter.html" | "/dashboard" | "/api/maintenance" | "/api/db-compact" | "/api/clientlog")
-        || crate::static_files::ALLOWED.contains(&path);
+    let free = matches!(
+        path,
+        "/" | "/mpt_filter.html"
+            | "/dashboard"
+            | "/api/maintenance"
+            | "/api/db-compact"
+            | "/api/clientlog"
+    ) || crate::static_files::ALLOWED.contains(&path);
     if free {
         return next.run(request).await;
     }

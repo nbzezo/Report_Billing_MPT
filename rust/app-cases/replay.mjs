@@ -9,6 +9,7 @@ import path from 'node:path';
 import net from 'node:net';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { startMock } from './mock_mpt.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -32,7 +33,8 @@ async function waitPort(port, ms = 90000) {
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mpt-replay-'));
 const rootA = path.join(work, 'python'), rootB = path.join(work, 'rust');
-const fixture = JSON.parse(execFileSync(python, [path.join(here, 'make_fixture.py'), rootA, rowArg || '30000'], { encoding: 'utf8' }).trim().split('\n').pop());
+const mock = await startMock();
+const fixture = JSON.parse(execFileSync(python, [path.join(here, 'make_fixture.py'), rootA, rowArg || '30000', mock.url], { encoding: 'utf8' }).trim().split('\n').pop());
 for (const f of RUNTIME_FILES) if (fs.existsSync(path.join(repo, f))) fs.cpSync(path.join(repo, f), path.join(rootA, f), { recursive: true });
 fs.mkdirSync(path.join(rootA, 'scripts'), { recursive: true });
 fs.cpSync(path.join(repo, 'scripts'), path.join(rootA, 'scripts'), { recursive: true, filter: s => !s.includes('__pycache__') });
@@ -56,6 +58,12 @@ const base = { profile_id: P, account_id: '0', caller_number: '', dest_number: '
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const billingCfg = extra => ({ startDate: from, startTime: '00:00', endDate: to, endTime: '23:59', account: '', telco: '',
   onlyConnected: true, firstBlock: 6, nextBlock: 6, rate: 800, roundStep: 1, groupBy: 'day', ...extra });
+// Thời điểm thực (đồng bộ lúc nào, xác minh lúc nào...) khác nhau giữa hai lần gọi: bỏ khỏi so sánh.
+const VOLATILE_KEYS = new Set(['databaseBytes', 'syncedAt', 'lastVerifiedAt', 'fetchedAt', 'builtAt', 'started_at', 'finished_at', 'updatedAt', 'lastSuccessfulAt']);
+const vol = v => Array.isArray(v) ? v.map(vol) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.entries(v).filter(([k]) => !VOLATILE_KEYS.has(k)).map(([k, x]) => [k, vol(x)])) : v;
+const dayBefore = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
+const mockBase = { ...base, profile_id: 'mock-profile', from_day: dayBefore(to, 2), to_day: to };
 const cases = [
   ['trang chủ', '/'], ['file giao diện', '/V2_0_Call_Dashboard_MPT.html'], ['dashboard-core.js', '/dashboard-core.js'],
   ['css', '/dashboard.css'], ['plotly', '/vendor/plotly-2.24.2.min.js'], ['favicon', '/favicon.ico'],
@@ -95,6 +103,48 @@ const cases = [
   ['bundle sau sắp lại', `/api/report-bundle?${q({ ...base, sync: 'none' })}`],
   ['csv sau sắp lại', `/api/calldata.csv?${q({ ...base, sync: 'none' })}`],
   ['chi tiết sau sắp lại', `/api/call-details?${q({ ...base, detail: JSON.stringify({ startDate: from, endDate: to }), offset: '100', limit: '50' })}`],
+  // ---- đợt 2: kết nối MPT qua máy chủ giả lập (mock_mpt.mjs). Trường thời gian thực bỏ qua (vol).
+  ['accounts live', `/api/accounts?${q({ profile_id: 'mock-profile' })}`],
+  ['accounts live nodir', `/api/accounts?${q({ profile_id: 'mock-nodir' })}`],
+  ['accounts cached sau tải', `/api/accounts?${q({ profile_id: 'mock-profile', cached: '1' })}`],
+  ['accounts POST thông tin mới', '/api/accounts', json({ domain: mock.url.replace('http://', 'http://'), username: 'nodir', password: 'mock-pass' })],
+  ['accounts POST thiếu', '/api/accounts', json({ domain: '', username: 'x' })],
+  ['accounts sai mật khẩu', `/api/accounts?${q({ profile_id: 'mock-badpass' })}`],
+  ['accounts profile lạ', `/api/accounts?${q({ profile_id: 'khong-co' })}`],
+  ['lưu profile sai mật khẩu', '/api/profiles', json({ id: 'mock-new', domain: mock.url, username: 'mock', password: 'x' })],
+  ['lưu profile không kết nối', '/api/profiles', json({ domain: 'http://127.0.0.1:9', username: 'a', password: 'b' })],
+  ['lưu profile thiếu', '/api/profiles', json({ domain: '  ', username: 'a', password: 'b' })],
+  ['lưu profile', '/api/profiles', json({ id: 'mock-new', name: '', domain: mock.url + '/duong/dan?x=1', username: ' mock ', password: 'mock-pass' })],
+  ['lưu profile giữ mật khẩu', '/api/profiles', json({ id: 'mock-new', name: ' Đổi tên ', domain: mock.url, username: 'mock' })],
+  ['profiles sau lưu', '/api/profiles', { normalize: vol }],
+  ['bundle đồng bộ auto', `/api/report-bundle?${q({ ...mockBase, sync: 'auto', job_id: 'job-sync' })}`, { normalize: vol }],
+  ['tiến độ job đồng bộ', '/api/export-progress?job=job-sync'],
+  ['bundle lần hai (còn tươi)', `/api/report-bundle?${q({ ...mockBase, sync: 'auto' })}`, { normalize: vol }],
+  ['csv force 1 tài khoản', `/api/calldata.csv?${q({ ...mockBase, account_id: '502', sync: 'force' })}`],
+  ['bundle update 2 tài khoản', `/api/report-bundle?${q({ ...mockBase, account_id: '501,503', sync: 'update' })}`, { normalize: vol }],
+  ['bundle nodir (tách chiều gọi)', `/api/report-bundle?${q({ ...mockBase, profile_id: 'mock-nodir', sync: 'auto' })}`, { normalize: vol }],
+  ['csv nodir chiều vào', `/api/calldata.csv?${q({ ...mockBase, profile_id: 'mock-nodir', outbound: '2', sync: 'auto' })}`],
+  ['bundle sync_account_id', `/api/report-bundle?${q({ ...mockBase, profile_id: 'mock-nodir', account_id: '602', sync_account_id: '602', sync: 'force' })}`, { normalize: vol }],
+  ['đồng bộ sai mật khẩu', `/api/report-bundle?${q({ ...mockBase, profile_id: 'mock-badpass', sync: 'auto' })}`],
+  ['đồng bộ profile lạ', `/api/calldata.csv?${q({ ...mockBase, profile_id: 'khong-co', sync: 'force' })}`],
+  ['data-status sau đồng bộ', `/api/data-status?${q({ profile_id: 'mock-profile' })}`, { normalize: vol }],
+  ['account-names POST', '/api/account-names', json({ names: { '501': ' Tên mới ', '': 'x', '502': 5, '503': null } })],
+  ['account-names GET', '/api/account-names'],
+  ['gateway-sync chưa map', `/api/gateway-sync?${q({ profile_id: 'mock-profile' })}`],
+  ['gateway-map POST', '/api/gateway-map', { ...json({ profile_id: 'mock-profile', map: { '501': [{ routing_id: '6151', routing_name: 'R1' }],
+    '502': ['6152', 'abc', '9999', '6152'], '503': { routing_id: ' 6151 ' }, ' ': ['1'] } }), normalize: vol }],
+  ['gateway-sync', `/api/gateway-sync?${q({ profile_id: 'mock-profile', job_id: 'job-gw' })}`, { normalize: vol }],
+  ['tiến độ job gateway', '/api/export-progress?job=job-gw'],
+  ['gateway-cids sau đồng bộ', `/api/gateway-cids?${q({ profile_id: 'mock-profile' })}`, { normalize: vol }],
+  ['gateway-automap không tải', `/api/gateway-automap?${q({ profile_id: 'mock-nodir', sync: '0' })}`, { normalize: vol }],
+  ['gateway-automap', `/api/gateway-automap?${q({ profile_id: 'mock-profile' })}`, { normalize: vol }],
+  ['gateway-map sau automap', `/api/gateway-map?${q({ profile_id: 'mock-profile' })}`, { normalize: vol }],
+  ['bundle sau gateway', `/api/report-bundle?${q({ ...mockBase, sync: 'none' })}`, { normalize: vol }],
+  ['cid-events đồng bộ', `/api/cid-events?${q({ profile_id: 'mock-profile', days: '4', sync: '1', job_id: 'job-cid' })}`],
+  ['cid-events đọc cache', `/api/cid-events?${q({ profile_id: 'mock-profile', days: '4' })}`],
+  ['cid-events days lạ', `/api/cid-events?${q({ profile_id: 'mock-profile', days: 'abc' })}`],
+  ['xóa profile', '/api/profiles?id=mock-new', { method: 'DELETE' }],
+  ['profiles cuối', '/api/profiles', { normalize: vol }],
 ].filter(([name]) => !filter || name.includes(filter));
 
 // Header so sánh: những header người dùng/giao diện phụ thuộc vào.
@@ -126,9 +176,29 @@ for (const [name, url, opt] of cases) {
   for (const h of HEADERS) if (!VOLATILE.includes(h) && a.headers[h] !== b.headers[h]) problems.push(`header ${h}: ${a.headers[h]} vs ${b.headers[h]}`);
   const d = compareBodies(a.body, b.body, a.headers['content-type'], opt && opt.normalize);
   if (d) problems.push(d);
+  // REPLAY_DUMP=<thư mục>: ghi thân hai bên của ca lệch để xem toàn bộ khác biệt.
+  if (problems.length && process.env.REPLAY_DUMP) {
+    fs.mkdirSync(process.env.REPLAY_DUMP, { recursive: true });
+    const safe = name.replace(/[^\p{L}\p{N}]+/gu, '_');
+    fs.writeFileSync(path.join(process.env.REPLAY_DUMP, `${safe}.python`), a.body);
+    fs.writeFileSync(path.join(process.env.REPLAY_DUMP, `${safe}.rust`), b.body);
+  }
   if (problems.length) failed++;
   console.log(`${problems.length ? 'KHÁC ' : 'KHỚP '} ${name}: python ${Math.round(a.ms)} ms, rust ${Math.round(b.ms)} ms${problems.length ? '\n    ' + problems.join('\n    ') : ''}`);
 }
+// Trạng thái DB và file cache sau mọi ca phải giống nhau (bỏ cột thời gian thực).
+if (!filter) {
+  const dump = root => execFileSync(python, [path.join(here, 'dump_state.py'), root], { encoding: 'utf8', maxBuffer: 1 << 30 });
+  const [da, db] = [dump(rootA), dump(rootB)];
+  if (da !== db) {
+    failed++;
+    const la = da.split('\n'), lb = db.split('\n');
+    const i = la.findIndex((l, k) => l !== lb[k]);
+    console.log(`KHÁC  trạng thái DB/cache: dòng ${i + 1}\n    python: ${la[i]}\n    rust:   ${lb[i]}`);
+  } else console.log(`KHỚP  trạng thái DB/cache (${da.split('\n').length} dòng)`);
+  cases.push(['trạng thái DB/cache']);
+}
 console.log(`\n${cases.length - failed}/${cases.length} ca khớp; tổng python ${Math.round(totals.python)} ms, rust ${Math.round(totals.rust)} ms`);
 stop();
+mock.close();
 setTimeout(() => { try { fs.rmSync(work, { recursive: true, force: true }); } catch (_) {} process.exit(failed ? 1 : 0); }, 500);

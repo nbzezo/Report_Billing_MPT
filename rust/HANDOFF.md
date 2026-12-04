@@ -7,33 +7,39 @@ Bắt đầu phiên mới:
 4. Dừng báo cáo người dùng sau mỗi đợt (ADR-007). Được duyệt thì gộp `feat/rust-port` vào `main` (ADR-014).
 5. Người dùng muốn trả lời từng câu hỏi qua hộp chọn (AskUserQuestion), không thích đọc một khối chữ dài.
 
-## Trạng thái (04/12/2026)
-- **Đợt 1 xong**, đã gộp vào `main` (chưa push). Nhánh làm việc: `feat/rust-port`.
+## Trạng thái (04/12/2026, cuối ngày)
+- **Đợt 1 xong**, đã gộp vào `main`. **Đợt 2 xong trên `feat/rust-port`, chờ người dùng duyệt** (ADR-007) rồi mới gộp (ADR-014).
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle) và chương trình stdin/stdout cùng tên.
   - `app`: chương trình `mpt-dashboard`, là cửa trước axum.
 - Cửa trước trả lời tại chỗ:
   - file giao diện;
-  - report-bundle và calldata.csv khi `sync` là none/0/false;
-  - report-cube, call-details, billing-report, billing-detail, data-status, export-progress (job của Rust);
-  - db-compact, maintenance.
-- **Mọi thứ khác chuyển tiếp sang `scripts/mpt_dashboard_server.py`.** Python chạy nền trên một cổng ngẫu nhiên, gắn Job Object; Python lại tự gọi worker Node cho các yêu cầu có đồng bộ.
+  - report-bundle và calldata.csv **mọi chế độ sync** (none/auto/update/force): Rust tự tải MPT, ghi DB, tính;
+  - report-cube, call-details, billing-report, billing-detail, data-status, export-progress, db-compact, maintenance;
+  - đợt 2 (`app/src/mpt_api.rs`): profiles (GET/POST/DELETE), accounts (GET/POST), account-names, clientlog, cid-events,
+    gateway-map (GET/POST), gateway-cids, gateway-sync, gateway-automap.
+- **Python chỉ còn**: llm-config, llm-config/test, llm-ask, risk-analysis, update-check, update-apply, và JSON hỏng/kiểu lạ
+  (để giữ đúng câu lỗi của Python). **Worker Node không còn chạy**: Python chỉ khởi động nó khi có yêu cầu phân tích,
+  mà mọi yêu cầu đó giờ do Rust trả (risk-analysis dùng `query_csv` + pandas, không dùng worker).
+  Python vẫn tự chuyển đổi mật khẩu cũ lúc khởi động; risk-analysis của Python vẫn tự đồng bộ MPT nếu dữ liệu cũ.
+- Công tắc: `MPT_RUST_OFF=mpt` đưa toàn bộ phần đợt 2 (kể cả bundle/csv có đồng bộ) về Python.
 - Bản chạy thử: `dist/rust/mpt-dashboard.exe --root . --port 8787` (thư mục `dist/` bị git bỏ qua). Log ở `logs/rust-front-door.log`.
-  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`.
+  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. Bản build đợt 2 nằm ở `CARGO_TARGET_DIR`; **chưa chép vào `dist/rust/`**
+  vì bản cũ đang chạy lúc bàn giao.
 - Bản sao lưu DB trước lần sắp lại đầu tiên: `data/calls.sqlite3.truoc-rust.bak` (3,48 GB). Xóa khi người dùng xác nhận ổn.
 
 ## Mục tiêu theo đợt: bỏ dần tiến trình Python/Node (người dùng hỏi ngày 04/12)
 | Sau đợt | Python còn làm | Worker Node |
 |---|---|---|
-| 1 (hiện tại) | đồng bộ MPT, profile, gateway, CID, AI, rủi ro, cập nhật | còn (Python gọi khi `sync=update/force/auto`), tốn vài GB RAM |
-| 2 | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
+| 1 | đồng bộ MPT, profile, gateway, CID, AI, rủi ro, cập nhật | còn (Python gọi khi `sync=update/force/auto`), tốn vài GB RAM |
+| 2 (hiện tại) | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
 | 3 | cập nhật | — |
 | 4 | **không còn**: gỡ `backend.rs`, exe duy nhất ~15 MB | — |
 
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đã push toàn bộ ngày 04/12 (gồm bản sửa `--root` tuyệt đối `94a0a69`). Từ nay hỏi người dùng trước mỗi lần push.
+- Đợt 1 đã push. Đợt 2 **chưa commit** (chờ người dùng xem). Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
@@ -48,7 +54,7 @@ Bắt đầu phiên mới:
 ## Cách kiểm tra (luôn chạy trước khi commit)
 | Lệnh | Kiểm tra gì |
 |---|---|
-| `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` | Dựng dữ liệu mẫu tổng hợp (`make_fixture.py`, không có dữ liệu thật), chạy máy chủ Python và cửa trước Rust trên hai bản chép, so 46 yêu cầu theo ADR-004. Phải 100%. |
+| `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` | Dựng dữ liệu mẫu tổng hợp (`make_fixture.py`, không có dữ liệu thật), chạy máy chủ Python, cửa trước Rust và MPT giả lập (`mock_mpt.mjs`), so 87 ca theo ADR-004 rồi so trạng thái DB/cache (`dump_state.py`). Phải 100%. |
 | `node rust/analytics-proto/bench/parity.js <thư mục có data/> <analytics-proto.exe> <profile> <from> <to>` | Phần phân tích Rust so với `analytics-worker.js` thật (15 kịch bản). Chạy trên DB thật, chỉ trên máy người dùng. |
 | `cargo test --release --workspace`, `cargo clippy --release --workspace` | Test Rust, không cảnh báo. |
 | `python -m pytest -q tests`, `node --test tests/core.test.mjs` | Bản Python/JS vẫn đúng. |
@@ -61,43 +67,19 @@ Bắt đầu phiên mới:
   - `ANALYTICS_BUNDLE_CACHE=0`: tắt cache bundle;
   - `MPT_PYTHON`: đường dẫn python.
 
-## Đợt 2 — kết nối MPT (việc kế tiếp)
-Thứ tự đề xuất; mỗi phần chuyển xong thì bỏ chuyển tiếp cho route của nó và thêm ca vào `replay.mjs`.
-
-**2.0 Mock MPT cho bộ so.** Không được gọi MPT thật khi kiểm tra.
-- Viết `rust/app-cases/mock_mpt.mjs`: máy chủ HTTP giả lập trang đăng nhập, `/calldata/filter` (danh sách tài khoản), xuất CSV CDR, `/routing/monitoring`, `/routing/cids/<id>` (xlsx), `/routing/reports`.
-- Lấy mẫu HTML/xlsx từ `tests/fixtures/` (`routing_monitoring.html`, `routing_export_6151.xlsx`) và từ các test Python có sẵn: `tests/test_dashboard.py` có nhiều trang giả của MptClient, `tests/test_gateway_map.py`.
-- Trong `make_fixture.py`, cho profile mẫu trỏ domain vào mock (`http://127.0.0.1:<port>`). So **trạng thái DB sau đồng bộ** (dump các bảng `call_records`, `sync_partitions`, `call_daily_stats`, `data_revisions`, `ingestion_runs`, bỏ cột thời gian) giữa bản Python và bản Rust.
-
-**2.1 Profile + mã hóa** (`mpt_dashboard_server.py`: `SecretProtector` dòng 70–171, `ProfileStore` dòng 344–482).
-- `config/profiles.json` = `{"profiles": [...]}`. Mật khẩu ở trường `passwordEncrypted`, dạng `"portable-gcm:" + base64(nonce 12 byte || ciphertext+tag)`, AES-256-GCM, khóa = base64 32 byte trong `config/secret.key`.
-- Blob cũ `dpapi:` / `dpapi-machine:`: chỉ đọc, bằng `CryptUnprotectData`, rồi tự chuyển sang dạng mới. Có migrate mật khẩu dạng chữ thường.
-- Ghi file theo kiểu atomic (`_atomic_write_text`).
-- File hỏng: báo đúng hai câu lỗi tiếng Việt (xem `_read_raw`), không ghi đè.
-- Route: GET/POST/DELETE `/api/profiles`, GET/POST `/api/accounts` (`cached=1` đọc từ profile). POST profile **phải xác thực với MPT trước rồi mới lưu**.
-- Crate: `aes-gcm`, `base64`, `getrandom`, `windows-sys` (DPAPI).
-
-**2.2 MptClient** (dòng 639–797, `mpt_connection_error_message` dòng 326).
-- Phiên cookie, đăng nhập lại khi gặp trang login, `post_multipart`, `get_accounts` (đọc HTML), `export_csv`.
-- Giữ nguyên các câu lỗi tiếng Việt và cách phân loại lỗi trong `error_response` (dòng 986).
-- reqwest cần bật tính năng `rustls`, `cookies`, `multipart` (reqwest 0.13 đã đổi tên tính năng TLS).
-
-**2.3 Đồng bộ CDR**: `_sync_calldata` (1710–1841), `export_direction_aware` (1929), `merge_account_exports` (1952), `csv_has_native_direction` / `tag_csv_direction` / `merge_csv_exports` (1863–1928).
-- Phía `call_store.py`: `mark_sync_started` / `mark_sync_failed` (452–481), `sync_plan` / `stale_days` / `needs_sync` (535–585), `ingest_csv` (613–759, gồm `normalize_row` và `ALIASES` ở đầu file), `_refresh_daily_stats` (397), tăng `data_revisions`, ghi `ingestion_runs`.
-- Khóa đồng bộ theo profile (MPT giữ bộ lọc trong phiên nên phải chạy tuần tự), gộp các yêu cầu force trùng nhau, tiến độ export-progress (gộp với bản đồ tiến độ hiện có trong `app/src/api.rs`).
-- Khi xong: report-bundle và calldata.csv với `sync=auto/update/force` chạy bằng Rust. Truyền `refreshFrom` / `refreshTo` vào phần phân tích để vá dataset (đã hỗ trợ trong `dataset::load`).
-- **Chú ý:** đồng bộ ghi DB, nên phải giữ khóa đọc của `maintenance::gate` (không ghi trong lúc đang sắp lại DB).
-
-**2.4 Gateway** (`scripts/gateway_map.py`, 559 dòng: đọc xlsx tự viết ở `read_xlsx_rows`, `GatewayMapStore`, `match_routings_to_accounts`, `rebuild_index`).
-- Route: GET/POST `/api/gateway-map`, `/api/gateway-cids`, `/api/gateway-sync`, `/api/gateway-automap` (handler ở dòng 1217–1314).
-- Bảng: `gateway_mappings`, `gateway_cids`. `built_at` thay đổi sẽ làm đổi `analytics_revision`.
-- Crate: `zip` + `quick-xml`, hoặc `calamine`.
-
-**2.5 Sự kiện CID** (`scripts/routing_events.py`, 314 dòng).
-- Cache ở `.cache/cid-events/<profile>/<ngày>.json`, `_routings.json`, cửa sổ `WINDOW_DAYS`.
-- Route: `/api/cid-events` (có và không có `sync=1`).
-
-**2.6 Phần nhỏ còn lại**: GET/POST `/api/account-names` (`call_store` load/save_account_names), POST `/api/clientlog` (in ra stderr, trả 204).
+## Đợt 2 — kết nối MPT (xong, chờ duyệt)
+- Bộ so: `app-cases/mock_mpt.mjs` (MPT giả lập: đăng nhập, tài khoản, xuất CSV có/không cột chiều gọi, monitoring,
+  exportCid .xlsx, routing reports), `make_fixture.py` thêm 3 profile trỏ vào mock, `dump_state.py` so trạng thái DB + cache
+  sau mọi ca. `replay.mjs` 87/87 (41 ca mới), 20 000 dòng. `REPLAY_DUMP=<thư mục>` ghi thân hai bên của ca lệch.
+- Sửa kèm: bundle cache đọc lại số thực lệch 1 ulp (ADR-017); `call_store.query_csv` của Python khóa cache theo revision
+  (Rust ghi DB mà Python không biết; risk-analysis vẫn ở Python).
+- Khác biệt còn lại so với Python (đã biết, chưa có ca):
+  - `profiles.json` hỏng: Python không trả lời (lỗi trong handler); Rust trả 502 kèm câu lỗi.
+  - Gateway: lỗi mạng giữa chừng một routing ghi chữ `str(exc)` gần giống urllib, không giống từng chữ; zip hỏng khác chữ.
+  - Các shortcut có ghi `shortcut:` trong mã: chữ số Unicode trong giờ/routing_id, số nguyên > 2^63 trong chữ ký UUID.
+  - Python (risk-analysis) và Rust có thể đồng bộ cùng profile cùng lúc (hai khóa khác tiến trình). Hiếm; hết khi đợt 3 xong.
+- Chưa kiểm tra với MPT thật: người dùng thử trên cửa sổ thật (thêm kết nối, Cập nhật báo cáo, Đồng bộ Gateway, sự kiện CID).
+  `parity.js` không cần chạy lại (phân tích không đổi ngoài ADR-017).
 
 ## Đợt 3 — AI và phân tích rủi ro
 **3.1 Cấu hình AI**: `LlmConfigStore` (dòng 484–634).
@@ -154,4 +136,7 @@ Thứ tự đề xuất; mỗi phần chuyển xong thì bỏ chuyển tiếp ch
   - `localeCompare` = ICU en-US;
   - `sum()` số thực của Rust bắt đầu từ -0.0;
   - V8 cộng dồn ngày 30/02 sang tháng sau.
+- serde_json phải bật `float_roundtrip` (ADR-017), nếu không số đọc lại từ JSON có thể lệch 1 ulp.
+- CSV của MPT phải đọc bằng `app/src/pycsv.rs` (giống module csv của Python: `"b"c` -> `bc`, `
+` lẻ là lỗi), không dùng crate csv.
 - CSV xuất ra phải giống từng byte với `csv.writer` của Python: đặt ngoặc khi có `,` `"` `\n` `\r`; số thực in theo `repr` (xem `app/src/store.rs`).

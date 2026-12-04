@@ -74,3 +74,15 @@ Decision: Làm trên nhánh `feat/rust-port`; sau mỗi đợt được duyệt 
 Status: accepted (2026-12-04)
 Decision: Windows x64; Rust stable (1.100); máy chủ HTTP axum + tokio; SQLite qua rusqlite (bundled); HTTP ra ngoài qua reqwest (rustls); mã hóa bằng crate `aes-gcm`; Excel qua calamine (đọc) và rust_xlsxwriter (ghi); Windows API qua crate `windows`. Đặt `CARGO_TARGET_DIR` ngoài repo khi build.
 Consequences: Các lựa chọn này là mặc định thông dụng; đổi thì ghi ADR mới.
+
+## ADR-016: Đọc .xlsx gateway bằng zip + quick-xml (không dùng calamine)
+Status: accepted (2026-12-04)
+Context: ADR-015 chọn calamine để đọc Excel. Nhưng `gateway_map.read_xlsx_rows` trả nguyên chữ thô của ô (`<v>` của ô số, kể cả CID dạng số dài), còn calamine đổi ô số thành f64 nên chữ in ra khác (vd "8.4912345678E10").
+Decision: Đọc .xlsx như ElementTree của bản Python: crate `zip` (chỉ tính năng deflate, không kéo zstd/C) + `quick-xml` (NsReader, đúng namespace SpreadsheetML), lấy `.text` thô, shared string và inlineStr.
+Consequences: Thay thế phần "Excel qua calamine (đọc)" của ADR-015 cho file CID gateway. Câu lỗi khi file zip hỏng khác chữ bản Python (chỉ hiện trong danh sách lỗi từng routing).
+
+## ADR-017: serde_json phải bật `float_roundtrip`
+Status: accepted (2026-12-04)
+Context: Bộ phân tích đọc lại kết quả bundle đã lưu trên đĩa bằng serde_json. Bộ đọc số thực mặc định của serde_json không luôn làm tròn đúng, nên số đọc lại có thể lệch 1 ulp (vd 0.23076923076923078 thành 0.2307692307692308). Bộ so đợt 2 bắt được khi mở lại báo cáo lần hai.
+Decision: Mọi crate trong workspace dùng serde_json với `features = ["preserve_order", "float_roundtrip"]`.
+Consequences: Số đọc từ JSON giống hệt số đã ghi (ADR-004).
