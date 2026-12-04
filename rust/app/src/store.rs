@@ -8,7 +8,7 @@ use std::time::Duration;
 
 pub const RETENTION_DAYS: i64 = 60;
 /// COLUMNS của call_store.py (thứ tự cột trong CSV xuất ra).
-const COLUMNS: [&str; 26] = [
+pub const COLUMNS: [&str; 26] = [
     "uuid",
     "account_id",
     "account_name",
@@ -43,7 +43,7 @@ pub struct Store {
 
 /// Thời điểm theo datetime.fromisoformat của Python: có múi giờ hoặc không.
 #[derive(Clone, Copy)]
-enum When {
+pub enum When {
     Aware(DateTime<FixedOffset>),
     Naive(NaiveDateTime),
 }
@@ -68,6 +68,19 @@ fn parse_iso(s: &str) -> Option<When> {
         }
     }
     None
+}
+impl When {
+    /// Thời điểm tuyệt đối (giây); không múi giờ thì hiểu theo giờ máy như astimezone() của Python.
+    pub fn timestamp(self) -> Option<i64> {
+        use chrono::TimeZone;
+        match self {
+            When::Aware(d) => Some(d.timestamp()),
+            When::Naive(d) => chrono::Local
+                .from_local_datetime(&d)
+                .earliest()
+                .map(|x| x.timestamp()),
+        }
+    }
 }
 /// isoformat(timespec="seconds")
 fn iso_seconds(w: When) -> String {
@@ -178,7 +191,7 @@ impl Store {
     }
 
     /// = _sync_times_by_day: mỗi ngày, thời điểm đồng bộ của từng phạm vi (None = chưa đồng bộ trọn).
-    fn sync_times(
+    pub(crate) fn sync_times(
         db: &Connection,
         profile: &str,
         scopes: &[String],
@@ -304,7 +317,7 @@ impl Store {
         )
     }
 
-    fn daily_stats_ready(db: &Connection, profile: &str) -> rusqlite::Result<bool> {
+    pub(crate) fn daily_stats_ready(db: &Connection, profile: &str) -> rusqlite::Result<bool> {
         db.query_row("SELECT 1 FROM daily_stats_state s WHERE s.profile_id=? AND s.revision=COALESCE((SELECT revision FROM data_revisions \
             WHERE profile_id=s.profile_id),0)", [profile], |_| Ok(())).optional().map(|r| r.is_some())
     }

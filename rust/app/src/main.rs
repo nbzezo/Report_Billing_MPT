@@ -4,13 +4,22 @@
 //! cổng riêng, nên ứng dụng dùng được ở mọi bước của đợt chuyển đổi.
 //!
 //! Dùng: mpt-dashboard [--root <thư mục>] [--host 127.0.0.1] [--port 8787] [--python <python.exe>]
-//! Biến môi trường MPT_RUST_OFF=route1,route2: buộc các phần đã chuyển quay về bản Python.
+//! Biến môi trường MPT_RUST_OFF=route1,route2: buộc các phần đã chuyển quay về bản Python
+//! ("mpt" = mọi phần kết nối MPT của đợt 2: profile, tài khoản, đồng bộ, gateway, sự kiện CID).
 
 mod api;
 mod backend;
+mod cid_events;
+mod gateway;
+mod ingest;
 mod maintenance;
+mod mpt;
+mod mpt_api;
+mod profiles;
+mod pycsv;
 mod static_files;
 mod store;
+mod sync;
 
 use axum::Router;
 use axum::extract::{Request, State};
@@ -38,6 +47,10 @@ pub struct AppState {
     /// Khóa bảo trì: yêu cầu giữ khóa đọc, sắp lại DB giữ khóa ghi (ADR-013).
     pub maintenance: tokio::sync::RwLock<()>,
     pub compact_status: std::sync::Mutex<serde_json::Value>,
+    /// Kết nối MPT đã lưu (config/profiles.json, mật khẩu mã hóa).
+    pub profiles: profiles::ProfileStore,
+    /// Máy khách MPT, chế độ chiều gọi, khóa đồng bộ theo profile.
+    pub mpt: sync::MptState,
 }
 
 /// = reject_cross_site_request của bản Python: yêu cầu khác site để Python trả trang 403.
@@ -67,6 +80,15 @@ async fn same_site_only(
             || (!header("origin").is_empty() && origin_host != header("host"))
     };
     if cross {
+        backend::forward(&state.backend, request).await
+    } else {
+        next.run(request).await
+    }
+}
+
+/// MPT_RUST_OFF=mpt: các route đợt 2 quay về bản Python.
+async fn mpt_switch(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
+    if state.off.contains("mpt") {
         backend::forward(&state.backend, request).await
     } else {
         next.run(request).await
@@ -125,7 +147,8 @@ fn parse_args() -> Result<Config, String> {
     }
     // Đường dẫn tuyệt đối: máy chủ Python và worker Node của nó ghép đường dẫn từ root
     // (require(path.join(root, 'dashboard-core.js')) với root "." thành tên gói -> Node thoát ngay).
-    config.root = std::path::absolute(&config.root).map_err(|e| format!("--root không hợp lệ: {e}"))?;
+    config.root =
+        std::path::absolute(&config.root).map_err(|e| format!("--root không hợp lệ: {e}"))?;
     // Như create_server của bản Python: chỉ nghe trên localhost.
     if !matches!(config.host.as_str(), "127.0.0.1" | "localhost" | "::1") {
         return Err("Dashboard chỉ được phép lắng nghe trên localhost.".into());
@@ -159,6 +182,8 @@ async fn main() {
         last_cleanup: std::sync::Mutex::new(Instant::now()),
         maintenance: tokio::sync::RwLock::new(()),
         compact_status: std::sync::Mutex::new(serde_json::json!({ "running": false })),
+        profiles: profiles::ProfileStore::new(&config.root),
+        mpt: sync::MptState::default(),
         off: std::env::var("MPT_RUST_OFF")
             .unwrap_or_default()
             .split(',')
@@ -173,7 +198,38 @@ async fn main() {
     for path in static_files::ALLOWED {
         rust_routes = rust_routes.route(path, native(get(static_files::serve)));
     }
+    let mpt_routes = Router::new()
+        .route(
+            "/api/profiles",
+            native(
+                get(mpt_api::profiles_get)
+                    .post(mpt_api::profiles_post)
+                    .delete(mpt_api::profiles_delete),
+            ),
+        )
+        .route(
+            "/api/accounts",
+            native(get(mpt_api::accounts_get).post(mpt_api::accounts_post)),
+        )
+        .route(
+            "/api/account-names",
+            native(get(mpt_api::account_names_get).post(mpt_api::account_names_post)),
+        )
+        .route("/api/clientlog", native(post(mpt_api::clientlog)))
+        .route("/api/cid-events", native(get(mpt_api::cid_events)))
+        .route(
+            "/api/gateway-map",
+            native(get(mpt_api::gateway_map_get).post(mpt_api::gateway_map_post)),
+        )
+        .route("/api/gateway-cids", native(get(mpt_api::gateway_cids)))
+        .route("/api/gateway-sync", native(get(mpt_api::gateway_sync)))
+        .route(
+            "/api/gateway-automap",
+            native(get(mpt_api::gateway_automap)),
+        )
+        .route_layer(middleware::from_fn_with_state(state.clone(), mpt_switch));
     let rust_routes = rust_routes
+        .merge(mpt_routes)
         .route("/api/report-bundle", native(get(api::report_bundle)))
         .route("/api/report-cube", native(get(api::report_cube)))
         .route("/api/call-details", native(get(api::call_details)))
@@ -196,6 +252,10 @@ async fn main() {
             maintenance::gate,
         ))
         .with_state(state.clone());
+    // Python đã tự chuyển đổi mật khẩu cũ khi khởi động; bước này dành cho lúc không còn Python.
+    if let Err(e) = state.profiles.migrate() {
+        eprintln!("Không chuyển đổi được config/profiles.json: {e}");
+    }
     maintenance::spawn_auto(state.clone());
     let addr: SocketAddr = match format!(
         "{}:{}",

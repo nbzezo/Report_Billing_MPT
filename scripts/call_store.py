@@ -759,7 +759,9 @@ class CallStore:
                 "revision": revision}
 
     def query_csv(self, params):
-        key = tuple(str(params.get(name, "") or "") for name in QUERY_KEYS)
+        # Revision trong khóa: máy chủ Rust có thể ghi DB (đồng bộ) mà không qua _invalidate() của tiến trình này.
+        key = tuple(str(params.get(name, "") or "") for name in QUERY_KEYS) + (
+            self.data_revision(params.get("profile_id", "")),)
         with self._cache_lock:
             generation = self.generation
             cached = self._cache.get(key)

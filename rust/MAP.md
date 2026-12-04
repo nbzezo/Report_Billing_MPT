@@ -6,7 +6,8 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 ## ADR
 001 chuyển toàn bộ · 002 giữ HTML/JS · 003 phạm vi · 004 tiêu chuẩn giống · 005 tương thích dữ liệu · 006 cửa trước + chuyển tiếp ·
 007 bốn điểm dừng · 008 AI gọi HTTP · 009 mã cũ vào legacy/ · 010 sắp lại SQLite · 011 lưu sẵn theo cột · 012 phân tích chung tiến trình ·
-013 dọn DB tự động · 014 nhánh feat/rust-port · 015 nền tảng kỹ thuật
+013 dọn DB tự động · 014 nhánh feat/rust-port · 015 nền tảng kỹ thuật ·
+016 đọc xlsx bằng zip + quick-xml · 017 serde_json float_roundtrip
 
 ## Các phần (trạng thái: open / claimed by <phiên> <ngày> / done)
 
@@ -21,15 +22,15 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 | Lưu trữ: analytics_revision, scope_summary, status, CSV, cleanup | `scripts/call_store.py` | **done** — `app/src/store.rs` |
 | Sắp lại DB (ADR-010) + tự động có thông báo (ADR-013) | `call_store.compact` | **done** — `app/src/maintenance.rs`; DB thật: 606 s, 3,48 → 2,47 GB, thứ tự dòng không đổi |
 | API dữ liệu khi không đồng bộ: report-bundle, report-cube, call-details, billing-*, calldata.csv, data-status, export-progress, db-compact | server | **done** — `app/src/api.rs` |
-| Ingest CSV, sync_partitions, daily stats | `call_store.ingest_csv` | open — chuyển cùng đồng bộ MPT (đợt 2) |
+| Ingest CSV, sync_partitions, daily stats | `call_store.ingest_csv` | **done** (2026-12-04) — `app/src/ingest.rs`, `pycsv.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
 
-### Đợt 2 — kết nối MPT
+### Đợt 2 — kết nối MPT (xong trên `feat/rust-port`, chờ duyệt; route ở `app/src/mpt_api.rs`)
 | Phần | Nguồn cũ | Trạng thái |
 |---|---|---|
-| Profile + mã hóa mật khẩu (AES-GCM keyfile, đọc blob cũ) | server `ProfileStore`, `SecretProtector` | open |
-| MPT client: đăng nhập, xuất CDR theo tài khoản/chiều gọi, đồng bộ | server | open |
-| Gateway map + gateway-cids/sync/automap | `scripts/gateway_map.py` | open |
-| Sự kiện CID (routing reports) | `scripts/routing_events.py` | open |
+| Profile + mã hóa mật khẩu (AES-GCM keyfile, đọc blob cũ) | server `ProfileStore`, `SecretProtector` | **done** (2026-12-04) — `app/src/profiles.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
+| MPT client: đăng nhập, xuất CDR theo tài khoản/chiều gọi, đồng bộ | server | **done** (2026-12-04) — `app/src/mpt.rs`, `sync.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
+| Gateway map + gateway-cids/sync/automap | `scripts/gateway_map.py` | **done** (2026-12-04) — `app/src/gateway.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
+| Sự kiện CID (routing reports) | `scripts/routing_events.py` | **done** (2026-12-04) — `app/src/cid_events.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
 
 ### Đợt 3 — AI, rủi ro
 | Phần | Nguồn cũ | Trạng thái |

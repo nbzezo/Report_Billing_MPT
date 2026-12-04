@@ -1,6 +1,6 @@
 """Dựng thư mục dữ liệu mẫu TỔNG HỢP (không có số thật) cho bộ so máy chủ Python <-> Rust.
 
-Dùng: python make_fixture.py <thư mục gốc> [số dòng]
+Dùng: python make_fixture.py <thư mục gốc> [số dòng] [URL MPT giả lập]
 Chạy qua chính ProfileStore/CallStore của bản Python để dữ liệu đi đúng đường nạp thật.
 Ngày tính lùi từ hôm nay nên dữ liệu luôn nằm trong cửa sổ lưu 60 ngày.
 """
@@ -21,7 +21,7 @@ PROFILE = "fixture-profile"
 DAYS = 20
 
 
-def build(root: Path, rows: int):
+def build(root: Path, rows: int, mock_url: str = ""):
     rng = random.Random(20261204)
     root.mkdir(parents=True, exist_ok=True)
     # Tài khoản: id dạng số (thứ tự khóa object JS) lẫn chữ, tên tiếng Việt.
@@ -96,8 +96,14 @@ def build(root: Path, rows: int):
                    "telco": "VT", "notes": "mẫu"} for r in range(4)]
         cache.write_day(day, events)
     cache.write_routings([{"id": str(100 + r), "name": f"Routing {r}"} for r in range(4)])
+    # Profile trỏ vào MPT giả lập (mock_mpt.mjs) cho các ca đồng bộ của đợt 2. Chưa có tài khoản:
+    # bộ so tải danh sách qua /api/accounts như người dùng.
+    if mock_url:
+        for pid, user, password in (("mock-profile", "mock", "mock-pass"), ("mock-nodir", "nodir", "mock-pass"),
+                                    ("mock-badpass", "mock", "sai-mật-khẩu")):
+            profiles.upsert({"id": pid, "name": f"Giả lập {user}", "domain": mock_url, "username": user, "password": password})
     print(json.dumps({"root": str(root), "profile": PROFILE, "rows": rows, "from": first.isoformat(), "to": today.isoformat()}))
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 30000)
+    build(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 30000, sys.argv[3] if len(sys.argv) > 3 else "")

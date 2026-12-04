@@ -13,4 +13,5 @@ mod time;
 mod worker;
 
 pub use dataset::{param, where_of};
+pub use snapshot::remove as remove_snapshot;
 pub use worker::Worker;

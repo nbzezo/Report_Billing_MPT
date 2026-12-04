@@ -110,6 +110,11 @@ fn file_for(dir: &Path, profile: &str) -> PathBuf {
     dir.join(format!("{safe}.snap"))
 }
 
+/// Xóa bản lưu sẵn của một profile (khi profile bị xóa, ADR-011).
+pub fn remove(dir: &Path, profile: &str) {
+    let _ = std::fs::remove_file(file_for(dir, profile));
+}
+
 /// Ghi bản lưu sẵn của `t` (chỉ các cột thô); lỗi thì bỏ qua (chỉ là bộ đệm).
 pub fn save(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str, t: &Table) {
     let _ = (|| -> std::io::Result<()> {
