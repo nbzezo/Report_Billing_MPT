@@ -1,8 +1,7 @@
 //! API dữ liệu trả lời tại chỗ bằng Rust (đợt 1). Mỗi handler làm đúng như handler cùng tên
-//! trong scripts/mpt_dashboard_server.py; MPT_RUST_OFF đưa từng phần về bản Python.
+//! trong legacy/scripts/mpt_dashboard_server.py.
 
 use crate::AppState;
-use crate::backend::forward;
 use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -136,11 +135,6 @@ fn cube_params(p: &Map<String, Value>) -> Value {
     c
 }
 
-/// "Không đồng bộ": sync none/0/false (MPT_RUST_OFF=mpt chỉ cho Python các yêu cầu có đồng bộ).
-fn no_sync(mode: &str) -> bool {
-    matches!(mode.to_lowercase().as_str(), "none" | "0" | "false")
-}
-
 /// GET /api/report-bundle
 pub async fn report_bundle(State(s): State<Arc<AppState>>, req: Request) -> Response {
     let mut p = parse_qs(req.uri().query());
@@ -152,9 +146,6 @@ pub async fn report_bundle(State(s): State<Arc<AppState>>, req: Request) -> Resp
         .remove("sync")
         .and_then(|v| v.as_str().map(String::from))
         .unwrap_or_else(|| "auto".into());
-    if s.off.contains("report-bundle") || (s.off.contains("mpt") && !no_sync(&sync)) {
-        return forward(&s.backend, req).await;
-    }
     s.progress(&job, 0, 1, "", Some("prepare"), Some(5));
     let mut sync_params = p.clone();
     if let Some(v) = sync_params.remove("sync_account_id") {
@@ -200,9 +191,6 @@ pub async fn report_bundle(State(s): State<Arc<AppState>>, req: Request) -> Resp
 
 /// GET /api/report-cube
 pub async fn report_cube(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    if s.off.contains("report-cube") {
-        return forward(&s.backend, req).await;
-    }
     let mut p = parse_qs(req.uri().query());
     p.remove("job_id");
     p.remove("sync");
@@ -237,7 +225,6 @@ pub async fn call_details(State(s): State<Arc<AppState>>, req: Request) -> Respo
             py_int(get(&p, "limit"))
         },
     ) {
-        _ if s.off.contains("call-details") => return forward(&s.backend, req).await,
         (Some(o), Some(l)) => (o.max(0), (if l == 0 { 25 } else { l }).clamp(1, 200)),
         // ADR-020: câu lỗi riêng thay cho chữ ValueError của int() bên Python.
         _ => {
@@ -324,9 +311,6 @@ fn body_int(payload: &Map<String, Value>, k: &str, default: i64) -> Option<i64> 
 
 /// POST /api/billing-report
 pub async fn billing_report(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    if s.off.contains("billing") {
-        return forward(&s.backend, req).await;
-    }
     let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -342,9 +326,6 @@ pub async fn billing_report(State(s): State<Arc<AppState>>, req: Request) -> Res
 
 /// POST /api/billing-detail
 pub async fn billing_detail(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    if s.off.contains("billing") {
-        return forward(&s.backend, req).await;
-    }
     let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -371,9 +352,6 @@ pub async fn billing_detail(State(s): State<Arc<AppState>>, req: Request) -> Res
 
 /// GET /api/data-status
 pub async fn data_status(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    if s.off.contains("data-status") {
-        return forward(&s.backend, req).await;
-    }
     let p = parse_qs(req.uri().query());
     let (profile, light) = (get(&p, "profile_id").to_string(), get(&p, "light") == "1");
     let st = s.clone();
@@ -384,7 +362,7 @@ pub async fn data_status(State(s): State<Arc<AppState>>, req: Request) -> Respon
     }
 }
 
-/// GET /api/calldata.csv (không đồng bộ: đọc DB; có đồng bộ: Python).
+/// GET /api/calldata.csv
 pub async fn calldata_csv(State(s): State<Arc<AppState>>, req: Request) -> Response {
     let mut p = parse_qs(req.uri().query());
     let job = p
@@ -395,9 +373,6 @@ pub async fn calldata_csv(State(s): State<Arc<AppState>>, req: Request) -> Respo
         .remove("sync")
         .and_then(|v| v.as_str().map(String::from))
         .unwrap_or_else(|| "auto".into());
-    if s.off.contains("calldata") || (s.off.contains("mpt") && !no_sync(&sync)) {
-        return forward(&s.backend, req).await;
-    }
     let mut sync_params = p.clone();
     if let Some(v) = sync_params.remove("sync_account_id") {
         sync_params.insert("account_id".into(), v);

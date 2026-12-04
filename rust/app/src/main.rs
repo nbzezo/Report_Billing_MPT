@@ -4,18 +4,13 @@
 //! thư mục gốc là thư mục chứa exe, máy chủ nghe trên cổng ngẫu nhiên, mở cửa sổ Edge/Chrome
 //! `--app` rồi thoát khi cửa sổ đóng. Có `--port`: chỉ chạy máy chủ (bộ so, dùng thử).
 //!
-//! Dùng: mpt-dashboard [--root <thư mục>] [--host 127.0.0.1] [--port 8787] [--python <python.exe>]
-//! Biến môi trường MPT_RUST_OFF=route1,route2 (cần `--python` hoặc MPT_PYTHON, ADR-006): buộc
-//! các phần đã chuyển quay về máy chủ Python chạy nền
-//! ("mpt" = mọi phần kết nối MPT của đợt 2: profile, tài khoản, đồng bộ, gateway, sự kiện CID;
-//! "ai" = cấu hình AI, hỏi AI, phân tích rủi ro của đợt 3).
+//! Dùng: mpt-dashboard [--root <thư mục>] [--host 127.0.0.1] [--port 8787]
 //! `mpt-dashboard --risk-json <file>`: chỉ chạy phân tích rủi ro trên một file đầu vào rồi in JSON (bộ so).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod ai_api;
 mod api;
-mod backend;
 mod cid_events;
 mod gateway;
 mod ingest;
@@ -34,11 +29,11 @@ mod sync;
 mod update;
 
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{MethodRouter, get, post};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -46,8 +41,6 @@ use std::time::Instant;
 
 /// Trạng thái dùng chung của cửa trước.
 pub struct AppState {
-    /// Máy chủ Python chạy nền, chỉ khi có `--python`/MPT_PYTHON (cho MPT_RUST_OFF).
-    pub backend: Option<backend::Backend>,
     /// Chế độ ứng dụng (exe bấm đúp): mới được tự cập nhật.
     pub packaged: bool,
     pub root: PathBuf,
@@ -57,8 +50,6 @@ pub struct AppState {
     /// Tiến độ các job do Rust xử lý (export-progress).
     pub progress: std::sync::Mutex<HashMap<String, (serde_json::Value, Instant)>>,
     pub last_cleanup: std::sync::Mutex<Instant>,
-    /// MPT_RUST_OFF: các phần buộc quay về bản Python.
-    pub off: HashSet<String>,
     /// Khóa bảo trì: yêu cầu giữ khóa đọc, sắp lại DB giữ khóa ghi (ADR-013).
     pub maintenance: tokio::sync::RwLock<()>,
     pub compact_status: std::sync::Mutex<serde_json::Value>,
@@ -101,24 +92,6 @@ async fn same_site_only(request: Request, next: Next) -> Response {
     }
 }
 
-/// MPT_RUST_OFF=mpt: các route đợt 2 quay về bản Python.
-async fn mpt_switch(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
-    if state.off.contains("mpt") {
-        backend::forward(&state.backend, request).await
-    } else {
-        next.run(request).await
-    }
-}
-
-/// MPT_RUST_OFF=ai: cấu hình AI, hỏi AI, phân tích rủi ro quay về bản Python.
-async fn ai_switch(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
-    if state.off.contains("ai") {
-        backend::forward(&state.backend, request).await
-    } else {
-        next.run(request).await
-    }
-}
-
 /// = end_headers() của bản Python: mọi phản hồi đều có ba header này.
 async fn security_headers(mut response: Response) -> Response {
     use axum::http::HeaderValue;
@@ -141,7 +114,6 @@ pub struct Config {
     pub root: PathBuf,
     pub host: String,
     pub port: u16,
-    pub python: Option<String>,
     /// Không có `--port`: chế độ ứng dụng.
     pub app: bool,
 }
@@ -151,7 +123,6 @@ fn parse_args() -> Result<Config, String> {
         root: PathBuf::new(),
         host: "127.0.0.1".into(),
         port: 0,
-        python: std::env::var("MPT_PYTHON").ok(),
         app: true,
     };
     let mut root = None;
@@ -167,13 +138,10 @@ fn parse_args() -> Result<Config, String> {
                     .parse()
                     .map_err(|_| "cổng không hợp lệ".to_string())?
             }
-            "--python" => config.python = Some(value()?),
             other => return Err(format!("tham số lạ: {other}")),
         }
     }
-    // Đường dẫn tuyệt đối: máy chủ Python và worker Node của nó ghép đường dẫn từ root
-    // (require(path.join(root, 'dashboard-core.js')) với root "." thành tên gói -> Node thoát ngay).
-    // Chế độ ứng dụng: thư mục chứa exe (= app_root() của bản đóng gói); dùng thử: thư mục hiện tại.
+    // Đường dẫn tuyệt đối cho thư mục gốc. Chế độ ứng dụng: thư mục chứa exe (= app_root() của bản đóng gói); dùng thử: thư mục hiện tại.
     let root = match root {
         Some(r) => r,
         None if config.app => std::env::current_exe()
@@ -215,19 +183,8 @@ async fn main() {
         launcher::message(&format!("{} đang chạy rồi.", launcher::APP_TITLE), false);
         return;
     }
-    let backend = match &config.python {
-        None => None,
-        Some(python) => match backend::Backend::start(&config, python).await {
-            Ok(b) => Some(b),
-            Err(e) => {
-                eprintln!("Không khởi động được máy chủ Python: {e}");
-                std::process::exit(1);
-            }
-        },
-    };
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
     let state = Arc::new(AppState {
-        backend,
         packaged: config.app,
         store: store::Store::new(&config.root),
         root: config.root.clone(),
@@ -240,12 +197,6 @@ async fn main() {
         mpt: sync::MptState::default(),
         llm: llm::LlmConfig::new(&config.root),
         risk_cache: std::sync::Mutex::new(Vec::new()),
-        off: std::env::var("MPT_RUST_OFF")
-            .unwrap_or_default()
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect(),
     });
     let mut rust_routes = Router::new()
         .route("/", native(get(static_files::serve)))
@@ -282,8 +233,7 @@ async fn main() {
         .route(
             "/api/gateway-automap",
             native(get(mpt_api::gateway_automap)),
-        )
-        .route_layer(middleware::from_fn_with_state(state.clone(), mpt_switch));
+        );
     let ai_routes = Router::new()
         .route(
             "/api/llm-config",
@@ -294,8 +244,7 @@ async fn main() {
             native(post(ai_api::llm_config_test)),
         )
         .route("/api/llm-ask", native(post(ai_api::llm_ask)))
-        .route("/api/risk-analysis", native(post(ai_api::risk_analysis)))
-        .route_layer(middleware::from_fn_with_state(state.clone(), ai_switch));
+        .route("/api/risk-analysis", native(post(ai_api::risk_analysis)));
     let rust_routes = rust_routes
         .merge(mpt_routes)
         .merge(ai_routes)
@@ -322,7 +271,7 @@ async fn main() {
         .layer(middleware::from_fn(same_site_only))
         .layer(middleware::map_response(security_headers))
         .with_state(state.clone());
-    // Python đã tự chuyển đổi mật khẩu cũ khi khởi động; bước này dành cho lúc không còn Python.
+    // Chuyển mật khẩu dạng cũ (như ProfileStore của bản Python lúc khởi động).
     if let Err(e) = state.profiles.migrate() {
         eprintln!("Không chuyển đổi được config/profiles.json: {e}");
     }
@@ -401,8 +350,5 @@ async fn main() {
         if let Err(e) = served.await {
             eprintln!("{e}");
         }
-    }
-    if let Some(b) = &state.backend {
-        b.stop().await;
     }
 }
