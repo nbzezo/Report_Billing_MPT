@@ -9,9 +9,9 @@ Bắt đầu phiên mới:
 
 ## Trạng thái (04/12/2026, tối)
 - **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, đã lên `main` và push (04/12).
-  **Việc kế tiếp:** (1) người dùng thử gói 2.0.0 trên cửa sổ thật; (2) **4.0 Phân tích theo lần gọi**
-  ([PLAN-attempt-analysis.md](PLAN-attempt-analysis.md)); (3) 4.4 (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`,
-  dời mã cũ vào `legacy/`).
+  **4.0 Phân tích theo lần gọi xong** trên nhánh `feat/attempt-analysis` (chưa gộp, chưa push; chờ người dùng duyệt).
+  **Việc kế tiếp:** (1) người dùng duyệt 4.0 và thử gói 2.0.0 trên cửa sổ thật; (2) gộp `feat/attempt-analysis` vào `main`;
+  (3) 4.4 (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`, dời mã cũ vào `legacy/`).
 - Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle, `clock`) và chương trình stdin/stdout cùng tên.
@@ -116,6 +116,25 @@ thành công; phiên bản 2.0.0; **dừng trước 4.4** để người dùng t
 - Cube đổi nên bộ ca cố định phải **ghi lại** (`REPLAY_RECORD=rust/app-cases/golden-20000.json.gz`, khi mọi ca khớp Python),
   rồi chạy `REPLAY_GOLDEN` 120/120 trước khi sang 4.4.
 - Ba câu hỏi mở cuối PLAN: hỏi người dùng (hộp chọn) trước khi làm phần liên quan.
+
+**4.0 đã làm (04/12, nhánh `feat/attempt-analysis`, mỗi bước PLAN một commit):**
+- Người dùng chọn (số đo DB thật trong PLAN): lần gọi **đánh số lại mỗi ngày** (khác PLAN gốc), gộp 5+, "gọi lại số không tồn
+  tại" chỉ tính **cùng ngày**, RECOVERY_ON_TIMER_EXPIRE **giữ `Fail`** (đổi sau, việc riêng có ADR).
+- `computeAttemptStats` (JS) và `cube/attempt.rs` (Rust), chỉ tính khi có section `time`. `stamp_cmp` tách khỏi
+  `callback_stats` để dùng chung. Bản Rust có đường nhanh: dòng đã theo thứ tự giờ (ADR-010) thì đếm một lượt, còn lại gom +
+  sắp như JS; test so hai đường. Đo 2,04 triệu dòng: 0,19–0,24 s (`callbackStats` 0,32–0,36 s); trước đường nhanh 0,84–1,63 s.
+- Giao diện tab Vận hành: `chart_attempt_outcome`, `panel_wasted_retry`, `table_caller_first_attempt` (nhóm "hành vi gọi lại",
+  không thuộc xem nhanh); đường "% gọi lại" trục phải trên biểu đồ ASR (lấy từ cube, không từ mẫu 5.000 dòng).
+  Bảng số liệu dưới biểu đồ ASR là bảng tự sinh từ các đường vẽ nên "% gọi lại" thành series riêng, không thành cột.
+- Bảng lý do Fail và bảng nguyên nhân theo nhà mạng có cột SIP + Ý nghĩa (`HANGUP_CAUSE_INFO`). SIP lấy đúng cột SIP của
+  "Hangup Cause Code Table" FreeSWITCH (chiều FreeSWITCH gửi đi; vd RECOVERY_ON_TIMER_EXPIRE = 504, không phải 408); để trống
+  khi bảng ghi "480*" hoặc không có mã. Cột `status_code` của DB thật luôn rỗng nên không đối chiếu được mã nhà mạng trả.
+- AI: `attemptStats` vào ngữ cảnh tab `time` (bỏ `byHour`, `byDay` 50 ngày cuối, `byCaller` top 20, CID bị che như định danh khác).
+- `BUNDLE_CACHE_VERSION` = 3 trong `analytics-worker.js`.
+- Đã xem trên trình duyệt (dữ liệu mẫu tổng hợp, bản Rust): 3 thẻ có số liệu, đường "% gọi lại" theo ngày và theo giờ,
+  cột SIP/Ý nghĩa, không lỗi console. **Chưa xem trên cửa sổ thật với DB thật.**
+- Nhãn phạm vi chung của thẻ ("… · 5.000 cuộc gọi") vẫn ghi số dòng mẫu dù 3 thẻ mới tính trên cả dữ liệu (giống các thẻ
+  dùng cube khác, chưa sửa).
 
 **Người dùng thử** (trước 4.4): chạy `dist\MPT Call Dashboard\MPT Call Dashboard.exe` với `config/`, `data/` thật chép vào
 cạnh exe (hoặc phát hành 2.0.0 rồi cập nhật từ bản 1.0.1). Lần đầu bản Rust tự sắp lại DB (ADR-013, ~10 phút DB thật).
