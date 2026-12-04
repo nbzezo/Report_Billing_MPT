@@ -33,8 +33,17 @@ Bắt đầu phiên mới:
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- `main` và `feat/rust-port` đã push tới commit gộp đợt 1 `9e835be`.
-- Sau đó có bản sửa `--root` tuyệt đối (`94a0a69`, gộp vào main ở `9cf2072`) **chưa push**. Hỏi người dùng trước khi push.
+- Đã push toàn bộ ngày 04/12 (gồm bản sửa `--root` tuyệt đối `94a0a69`). Từ nay hỏi người dùng trước mỗi lần push.
+
+## Làm việc trên cloud rồi đồng bộ về máy local
+- **Cloud (Linux, không có `data/` và `config/` thật):**
+  - Build và test bình thường: `cargo test --workspace`, `replay.mjs` (dùng dữ liệu mẫu tổng hợp, cần `python` có `cryptography` và `node`).
+  - Không chạy được `parity.js` (cần DB thật).
+  - Không kiểm tra được phần chỉ có trên Windows: Job Object, DPAPI, cửa sổ Edge, trình khởi chạy, đóng gói `.exe` (đợt 4).
+    Phần Windows phải để trong `#[cfg(windows)]` và kiểm tra lại trên máy local.
+- **Đồng bộ về máy local** (thư mục `C:\X1 Gen7 _ Document\Update Call Data - Copy`):
+  `git fetch && git checkout feat/rust-port && git pull`. Sau đó build lại `mpt-dashboard`, chép vào `dist/rust/`,
+  chạy `replay.mjs` và `parity.js` trên DB thật trước khi gộp vào `main`.
 
 ## Cách kiểm tra (luôn chạy trước khi commit)
 | Lệnh | Kiểm tra gì |
