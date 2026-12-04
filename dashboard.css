@@ -2479,3 +2479,7 @@ body.adw .ops-report-modes label{display:flex;gap:10px;align-items:flex-start;pa
 body.adw .ops-report-modes label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
 body.adw .ops-report-modes input{margin-top:3px}
 body.adw .ops-report-modes small{display:block;color:var(--text-2);margin-top:2px}
+
+/* Thông báo khi bản Rust đang sắp lại DB (rust/DECISIONS.md ADR-013). */
+.maintenance-banner{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;max-width:min(640px,calc(100vw - 32px));
+  background:var(--ux-color-fff8e8);color:var(--ux-color-92400e);border:1px solid var(--ux-color-ac8552);border-radius:8px;padding:8px 14px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:13px;line-height:1.45}

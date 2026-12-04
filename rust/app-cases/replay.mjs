@@ -41,7 +41,8 @@ fs.cpSync(rootA, rootB, { recursive: true });
 const [portA, portB] = [await freePort(), await freePort()];
 const procs = [
   spawn(python, [path.join(rootA, 'scripts', 'mpt_dashboard_server.py'), '--root', rootA, '--port', String(portA)], { cwd: rootA, stdio: 'ignore' }),
-  spawn(rustExe, ['--root', rootB, '--port', String(portB), '--python', python], { cwd: rootB, stdio: ['ignore', 'ignore', 'inherit'] }),
+  spawn(rustExe, ['--root', rootB, '--port', String(portB), '--python', python], { cwd: rootB, stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, MPT_AUTO_COMPACT: '0' } }),
 ];
 const stop = () => procs.forEach(p => { try { p.kill(); } catch (_) {} });
 process.on('exit', stop);
@@ -88,7 +89,12 @@ const cases = [
   ['đến ngày tương lai', `/api/report-bundle?${q({ ...base, to_day: '2099-01-01', sync: 'none' })}`],
   ['clientlog', '/api/clientlog', json({ kind: 'test', message: 'xin chào' })],
   ['POST 404', '/api/khong-co', json({})], ['DELETE profile lạ', `/api/profiles?id=khong-co`, { method: 'DELETE' }],
-  ['db-compact', '/api/db-compact', json({})],
+  // Bản Rust sắp lại bảng thật (ADR-010) nên số byte khác: chỉ so cấu trúc kết quả.
+  ['db-compact', '/api/db-compact', { ...json({}), normalize: v => ({ keys: Object.keys(v).sort(), numbers: Object.values(v).every(Number.isFinite) }) }],
+  // Sau khi sắp lại: dữ liệu và thứ tự dòng phải y như trước.
+  ['bundle sau sắp lại', `/api/report-bundle?${q({ ...base, sync: 'none' })}`],
+  ['csv sau sắp lại', `/api/calldata.csv?${q({ ...base, sync: 'none' })}`],
+  ['chi tiết sau sắp lại', `/api/call-details?${q({ ...base, detail: JSON.stringify({ startDate: from, endDate: to }), offset: '100', limit: '50' })}`],
 ].filter(([name]) => !filter || name.includes(filter));
 
 // Header so sánh: những header người dùng/giao diện phụ thuộc vào.
@@ -96,13 +102,14 @@ const HEADERS = ['content-type', 'content-disposition', 'location', 'cache-contr
   'x-mpt-cache', 'x-mpt-last-call', 'x-mpt-synced-at', 'x-mpt-missing-days'];
 async function call(port, url, opt = {}) {
   const t = performance.now();
-  const res = await fetch(`http://127.0.0.1:${port}${url}`, { redirect: 'manual', ...opt });
+  const { normalize, ...init } = opt;
+  const res = await fetch(`http://127.0.0.1:${port}${url}`, { redirect: 'manual', ...init });
   const body = Buffer.from(await res.arrayBuffer());
   return { status: res.status, headers: Object.fromEntries(HEADERS.map(h => [h, res.headers.get(h)])), body, ms: performance.now() - t };
 }
-function compareBodies(a, b, type) {
+function compareBodies(a, b, type, normalize = v => v) {
   if (/json/.test(type || '')) {
-    try { assert.deepStrictEqual(JSON.parse(b.toString('utf8')), JSON.parse(a.toString('utf8'))); return null; }
+    try { assert.deepStrictEqual(normalize(JSON.parse(b.toString('utf8'))), normalize(JSON.parse(a.toString('utf8')))); return null; }
     catch (e) { return 'JSON khác: ' + String(e.message).split('\n').slice(0, 12).join('\n      '); }
   }
   return a.equals(b) ? null : `thân khác (${a.length} vs ${b.length} byte)`;
@@ -117,7 +124,7 @@ for (const [name, url, opt] of cases) {
   const problems = [];
   if (a.status !== b.status) problems.push(`status ${a.status} vs ${b.status}`);
   for (const h of HEADERS) if (!VOLATILE.includes(h) && a.headers[h] !== b.headers[h]) problems.push(`header ${h}: ${a.headers[h]} vs ${b.headers[h]}`);
-  const d = compareBodies(a.body, b.body, a.headers['content-type']);
+  const d = compareBodies(a.body, b.body, a.headers['content-type'], opt && opt.normalize);
   if (d) problems.push(d);
   if (problems.length) failed++;
   console.log(`${problems.length ? 'KHÁC ' : 'KHỚP '} ${name}: python ${Math.round(a.ms)} ms, rust ${Math.round(b.ms)} ms${problems.length ? '\n    ' + problems.join('\n    ') : ''}`);

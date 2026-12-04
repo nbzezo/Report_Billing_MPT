@@ -8,6 +8,7 @@
 
 mod api;
 mod backend;
+mod maintenance;
 mod static_files;
 mod store;
 
@@ -34,6 +35,9 @@ pub struct AppState {
     pub last_cleanup: std::sync::Mutex<Instant>,
     /// MPT_RUST_OFF: các phần buộc quay về bản Python.
     pub off: HashSet<String>,
+    /// Khóa bảo trì: yêu cầu giữ khóa đọc, sắp lại DB giữ khóa ghi (ADR-013).
+    pub maintenance: tokio::sync::RwLock<()>,
+    pub compact_status: std::sync::Mutex<serde_json::Value>,
 }
 
 /// = reject_cross_site_request của bản Python: yêu cầu khác site để Python trả trang 403.
@@ -118,6 +122,8 @@ async fn main() {
         analytics: tokio::sync::Mutex::new(analytics::Worker::new(threads)),
         progress: std::sync::Mutex::new(HashMap::new()),
         last_cleanup: std::sync::Mutex::new(Instant::now()),
+        maintenance: tokio::sync::RwLock::new(()),
+        compact_status: std::sync::Mutex::new(serde_json::json!({ "running": false })),
         off: std::env::var("MPT_RUST_OFF").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
     });
     let mut rust_routes = Router::new()
@@ -136,9 +142,15 @@ async fn main() {
         .route("/api/export-progress", native(get(api::export_progress)))
         .route("/api/billing-report", native(post(api::billing_report)))
         .route("/api/billing-detail", native(post(api::billing_detail)))
+        .route("/api/db-compact", native(post(maintenance::compact_now)))
+        .route("/api/maintenance", native(get(maintenance::status)))
         .route_layer(middleware::map_response(security_headers))
         .route_layer(middleware::from_fn_with_state(state.clone(), same_site_only));
-    let app = rust_routes.fallback(backend::proxy).with_state(state.clone());
+    let app = rust_routes
+        .fallback(backend::proxy)
+        .layer(middleware::from_fn_with_state(state.clone(), maintenance::gate))
+        .with_state(state.clone());
+    maintenance::spawn_auto(state.clone());
     let addr: SocketAddr = match format!("{}:{}", if config.host == "localhost" { "127.0.0.1" } else { &config.host }, config.port).parse() {
         Ok(a) => a,
         Err(e) => {

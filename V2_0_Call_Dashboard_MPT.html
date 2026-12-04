@@ -12899,5 +12899,29 @@ initLlmChrome();
 loadDataFromUrlParam().then(loaded=>{ if(!loaded) offerLastSnapshot(); });
 </script>
 
+<script>
+// Bản Rust tự sắp lại DB định kỳ (ADR-013): báo cho người dùng biết vì sao thao tác dữ liệu đang chờ.
+// Máy chủ Python không có /api/maintenance -> bỏ qua lặng lẽ.
+(function(){
+  const STEPS={start:'chuẩn bị',copy:'sắp xếp dữ liệu',index:'tạo lại chỉ mục',vacuum:'thu gọn file'};
+  let banner=null;
+  async function check(){
+    let st=null;
+    try{ const r=await fetch('/api/maintenance',{cache:'no-store'}); if(r.ok) st=await r.json(); }catch(_){}
+    if(st&&st.running){
+      if(!banner){ banner=document.createElement('div'); banner.className='maintenance-banner'; banner.setAttribute('role','status'); document.body.appendChild(banner); }
+      banner.textContent=`Đang sắp xếp lại dữ liệu để mở báo cáo nhanh hơn (${STEPS[st.step]||st.step||''}). Các thao tác dữ liệu sẽ chờ tới khi xong, thường vài phút.`;
+      setTimeout(check,2000);
+      return;
+    }
+    if(banner){
+      banner.remove(); banner=null;
+      if(st&&st.error) toast('Sắp xếp lại dữ liệu bị lỗi: '+st.error,true); else toast('Đã sắp xếp lại dữ liệu xong.');
+    }
+    if(st) setTimeout(check,60000);
+  }
+  check();
+})();
+</script>
 </body>
 </html>

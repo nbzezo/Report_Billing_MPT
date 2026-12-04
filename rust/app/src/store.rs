@@ -232,6 +232,44 @@ impl Store {
         Ok(out)
     }
 
+    /// Sắp lại bảng (ADR-010): chép `call_records` theo (profile_id, start_stamp, rowid) để dữ liệu
+    /// một profile nằm liền nhau trên đĩa, tạo lại index (bỏ index telco không dùng) và trigger,
+    /// rồi VACUUM. Dữ liệu và thứ tự đọc không đổi nên revision/cache vẫn hợp lệ.
+    /// `step` nhận tên bước đang chạy để báo tiến độ. Trả {beforeBytes, afterBytes} như bản Python.
+    pub fn compact(&self, step: &dyn Fn(&str)) -> rusqlite::Result<Value> {
+        let before = self.file_bytes();
+        let mut db = Connection::open(&self.path)?;
+        db.busy_timeout(Duration::from_secs(120))?;
+        db.execute_batch("PRAGMA foreign_keys=OFF;")?;
+        let table_sql: String = db.query_row("SELECT sql FROM sqlite_master WHERE type='table' AND name='call_records'", [], |r| r.get(0))?;
+        let extras: Vec<String> = {
+            let mut s = db.prepare("SELECT sql FROM sqlite_master WHERE tbl_name='call_records' AND type IN ('index','trigger') \
+                AND sql IS NOT NULL AND name<>'idx_calls_profile_telco_time' ORDER BY type, name")?;
+            s.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        step("copy");
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute_batch("DROP TABLE IF EXISTS call_records_new;")?;
+        tx.execute_batch(&table_sql.replacen("call_records", "call_records_new", 1))?;
+        tx.execute_batch("INSERT INTO call_records_new SELECT * FROM call_records ORDER BY profile_id, start_stamp, rowid;")?;
+        tx.execute_batch("DROP TABLE call_records; ALTER TABLE call_records_new RENAME TO call_records;")?;
+        step("index");
+        for sql in &extras { tx.execute_batch(sql)?; }
+        tx.commit()?;
+        step("vacuum");
+        db.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(json!({ "beforeBytes": before, "afterBytes": self.file_bytes() }))
+    }
+
+    /// Có cần sắp lại không (ADR-013): còn index telco (chưa sắp lần nào), hoặc trang trống > 10%.
+    pub fn needs_compact(&self) -> rusqlite::Result<bool> {
+        let db = self.connect()?;
+        let telco: i64 = db.query_row("SELECT COUNT(*) FROM sqlite_master WHERE name='idx_calls_profile_telco_time'", [], |r| r.get(0))?;
+        let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0))?;
+        let free: i64 = db.query_row("PRAGMA freelist_count", [], |r| r.get(0))?;
+        Ok(telco > 0 || (pages > 0 && free * 10 > pages))
+    }
+
     /// = cleanup(): xóa dữ liệu ngoài cửa sổ 60 ngày, tăng revision các profile bị xóa.
     pub fn cleanup(&self) -> rusqlite::Result<usize> {
         let today = chrono::Local::now().date_naive();

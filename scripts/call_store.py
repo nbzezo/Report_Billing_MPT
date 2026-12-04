@@ -260,8 +260,9 @@ class CallStore:
                     ON call_records(profile_id,start_stamp,hangup_cause,duration,billsec);
                 CREATE INDEX IF NOT EXISTS idx_calls_profile_account_time
                     ON call_records(profile_id, account_id, start_stamp);
-                CREATE INDEX IF NOT EXISTS idx_calls_profile_telco_time
-                    ON call_records(profile_id, telco, start_stamp);
+                -- Không truy vấn nào dùng được index này (lọc telco là LOWER(TRIM(telco))=?):
+                -- bỏ để DB nhỏ hơn 257 MB và ghi nhanh hơn (ADR-010, rust/DECISIONS.md).
+                DROP INDEX IF EXISTS idx_calls_profile_telco_time;
                 CREATE INDEX IF NOT EXISTS idx_calls_profile_caller_time
                     ON call_records(profile_id, caller_id_number, start_stamp);
                 CREATE TABLE IF NOT EXISTS sync_days (
