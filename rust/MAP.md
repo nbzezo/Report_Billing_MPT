@@ -49,7 +49,7 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 | Gỡ chuyển tiếp Python khỏi đường chạy thường (ADR-020) | `backend.rs` | **done** (2026-12-04) — replay 120/120 với bản Rust chạy không có Python |
 | Bộ ca cố định (ADR-022) | — | **done** (2026-12-04) — `app-cases/golden-20000.json.gz`, REPLAY_GOLDEN 120/120 |
 | 4.0 Phân tích theo lần gọi `attemptStats` (JS + Rust + giao diện), xong rồi ghi lại bộ ca cố định — [PLAN-attempt-analysis.md](PLAN-attempt-analysis.md) | tính năng mới | **done** (2026-12-04, nhánh `feat/attempt-analysis`, đã gộp vào `main` và push) — node test 111/111, pytest 250, cargo test/clippy/fmt sạch; parity.js DB thật 15/15; replay 120/120 so với Python; ghi lại `golden-20000.json.gz`, REPLAY_GOLDEN 120/120 |
-| Tag `last-python`, gỡ `backend.rs`/MPT_RUST_OFF, dời mã cũ vào `legacy/` (ADR-009) | — | open — chờ người dùng thử gói 2.0.0 trên cửa sổ thật và 4.0 xong |
+| Tag `last-python`, gỡ `backend.rs`/MPT_RUST_OFF, dời mã cũ vào `legacy/` (ADR-009) | — | claimed by feat/lift-python 2026-12-04 |
 
 ## Câu hỏi mở
 - `dashboard-csv-worker.js`: ADR-003 bỏ, nhưng giao diện vẫn gọi (đường tính dự phòng trong trình duyệt) nên vẫn đóng gói. Quyết định ở 4.4.
