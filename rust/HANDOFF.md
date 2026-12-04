@@ -3,25 +3,24 @@
 Đọc trước: [MAP.md](MAP.md) (kế hoạch + trạng thái), [DECISIONS.md](DECISIONS.md) (ADR-001…015).
 Skill nạp tiếp: `rust-anything` (quy trình whole-app).
 
-## Đang ở đâu (đợt 1)
-- Nhánh `feat/rust-port`. Workspace `rust/`: `analytics-proto` (thư viện `analytics` + chương trình stdin/stdout),
-  `app` (chương trình `mpt-dashboard`, cửa trước axum).
-- Cửa trước hiện **chuyển tiếp mọi yêu cầu** sang `scripts/mpt_dashboard_server.py` (chạy nền, gắn Job Object).
-- Bộ so hai máy chủ: `node rust/app-cases/replay.mjs <mpt-dashboard.exe> [số dòng]` — dựng dữ liệu mẫu tổng hợp
-  (`make_fixture.py`, không có dữ liệu thật), chạy Python gốc và cửa trước trên hai bản chép, so 39 yêu cầu theo ADR-004.
-  Kết quả gần nhất: 39/39 khớp (toàn bộ còn chuyển tiếp).
-- Bộ so phần phân tích với worker Node: `node rust/analytics-proto/bench/parity.js <repo> <analytics-proto.exe> <profile> <from> <to>`
-  (dùng DB thật; chỉ chạy trên máy người dùng, không commit kết quả).
+## Đang ở đâu
+- Đợt 1 xong, chờ người dùng duyệt rồi gộp `feat/rust-port` vào `main` (ADR-014). Tiếp theo: đợt 2 (MPT).
+- Cửa trước `mpt-dashboard` trả lời tại chỗ: file giao diện, API dữ liệu khi không đồng bộ, data-status, db-compact,
+  maintenance. Còn chuyển tiếp sang Python: mọi thứ cần MPT (đồng bộ, profile, accounts, gateway, cid-events có sync), AI, rủi ro, cập nhật.
+- Kiểm tra: `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` (46/46 gần nhất);
+  phần phân tích với worker Node: `node rust/analytics-proto/bench/parity.js <thư mục có data/> <analytics-proto.exe> <profile> <from> <to>`.
+- Biến môi trường: `MPT_RUST_OFF=report-bundle,report-cube,call-details,billing,data-status,calldata` (quay về Python),
+  `MPT_AUTO_COMPACT=0`, `ANALYTICS_SNAPSHOTS=0`, `ANALYTICS_BUNDLE_CACHE=0`, `MPT_PYTHON`.
 
-## Việc kế tiếp của đợt 1 (theo thứ tự)
-1. Phục vụ file giao diện tại chỗ (/, file tĩnh cho phép, 308, trang lỗi 404/403 giống từng byte của http.server).
-2. Lớp lưu trữ Rust (đọc): analytics_revision, scope_summary, status, stream_csv (CSV giống từng byte), cleanup, compact (ADR-010/013).
-3. API dữ liệu tại chỗ khi `sync` là none/0/false: report-bundle, report-cube, call-details, billing-report, billing-detail,
-   calldata.csv, data-status, db-compact; export-progress cho job của Rust, job lạ thì chuyển tiếp. Có đồng bộ thì chuyển tiếp nguyên yêu cầu sang Python.
-4. Phân tích gọi trong tiến trình qua `analytics::Worker` (ADR-012) + cache bundle trên đĩa + lưu sẵn theo cột (ADR-011).
-5. `ORDER BY start_stamp, rowid` ở mọi truy vấn nạp (Python, JS worker, Rust) để thứ tự dòng trùng giờ cố định.
+## Đợt 2 — việc kế tiếp
+1. Profile store (đọc/ghi `config/profiles.json`, mã hóa `portable-gcm:` AES-256-GCM với `config/secret.key`, đọc blob cũ).
+2. MptClient (đăng nhập, phiên, xuất CSV theo tài khoản/chiều gọi) + `_sync_calldata` + `ingest_csv` (giữ nguyên ghi
+   sync_partitions/daily stats/revision).
+3. Gateway map (`scripts/gateway_map.py`), sự kiện CID (`scripts/routing_events.py`).
 
 ## Lưu ý đã gặp
-- Build: đặt `CARGO_TARGET_DIR` ngoài repo.
+- Build: đặt `CARGO_TARGET_DIR` ngoài repo; exe đang chạy thì build vào thư mục target khác.
 - Python `http.server` trả HTTP/1.0; bộ so dùng `redirect: 'manual'`.
-- Tiến trình con phải gắn Job Object, nếu không bị kill đột ngột sẽ để lại Python mồ côi.
+- Tiến trình con phải gắn Job Object, nếu không bị kill đột ngột sẽ để lại Python mồ côi giữ pipe/cổng.
+- Sắp lại DB ở chế độ WAL ghi hai lần (WAL + file): DB thật mất ~10 phút.
+- Thông báo sắp lại DB: route `/api/maintenance` và `/api/db-compact` không qua khóa bảo trì (tránh khóa chết).

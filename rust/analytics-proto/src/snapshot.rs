@@ -17,18 +17,38 @@ const FORMAT: u32 = 1;
 /// Tổng dung lượng tối đa của thư mục snapshots (ADR-011).
 const LIMIT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
-struct Hashing<W> { inner: W, hash: u64 }
+struct Hashing<W> {
+    inner: W,
+    hash: u64,
+}
 impl<W> Hashing<W> {
-    fn new(inner: W) -> Self { Hashing { inner, hash: 0xcbf2_9ce4_8422_2325 } }
+    fn new(inner: W) -> Self {
+        Hashing {
+            inner,
+            hash: 0xcbf2_9ce4_8422_2325,
+        }
+    }
     fn feed(&mut self, bytes: &[u8]) {
-        for &b in bytes { self.hash = (self.hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3); }
+        for &b in bytes {
+            self.hash = (self.hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
     }
 }
 impl<W: Write> Hashing<W> {
-    fn put(&mut self, bytes: &[u8]) -> std::io::Result<()> { self.feed(bytes); self.inner.write_all(bytes) }
-    fn put_u32(&mut self, v: u32) -> std::io::Result<()> { self.put(&v.to_le_bytes()) }
-    fn put_u64(&mut self, v: u64) -> std::io::Result<()> { self.put(&v.to_le_bytes()) }
-    fn put_text(&mut self, s: &str) -> std::io::Result<()> { self.put_u32(s.len() as u32)?; self.put(s.as_bytes()) }
+    fn put(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        self.feed(bytes);
+        self.inner.write_all(bytes)
+    }
+    fn put_u32(&mut self, v: u32) -> std::io::Result<()> {
+        self.put(&v.to_le_bytes())
+    }
+    fn put_u64(&mut self, v: u64) -> std::io::Result<()> {
+        self.put(&v.to_le_bytes())
+    }
+    fn put_text(&mut self, s: &str) -> std::io::Result<()> {
+        self.put_u32(s.len() as u32)?;
+        self.put(s.as_bytes())
+    }
 }
 impl<R: Read> Hashing<R> {
     fn take(&mut self, n: usize) -> std::io::Result<Vec<u8>> {
@@ -37,14 +57,27 @@ impl<R: Read> Hashing<R> {
         self.feed(&buf);
         Ok(buf)
     }
-    fn u32(&mut self) -> std::io::Result<u32> { Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap_or_default())) }
-    fn u64(&mut self) -> std::io::Result<u64> { Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap_or_default())) }
+    fn u32(&mut self) -> std::io::Result<u32> {
+        Ok(u32::from_le_bytes(
+            self.take(4)?.try_into().unwrap_or_default(),
+        ))
+    }
+    fn u64(&mut self) -> std::io::Result<u64> {
+        Ok(u64::from_le_bytes(
+            self.take(8)?.try_into().unwrap_or_default(),
+        ))
+    }
     fn text(&mut self) -> std::io::Result<String> {
         let n = self.u32()? as usize;
-        String::from_utf8(self.take(n)?).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+        String::from_utf8(self.take(n)?)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
     }
     /// Đọc một cột `n` phần tử rộng `W` byte, giải mã thẳng vào Vec (không giữ bản byte).
-    fn column<T, const W: usize>(&mut self, n: usize, decode: impl Fn([u8; W]) -> T) -> std::io::Result<Vec<T>> {
+    fn column<T, const W: usize>(
+        &mut self,
+        n: usize,
+        decode: impl Fn([u8; W]) -> T,
+    ) -> std::io::Result<Vec<T>> {
         let mut out = Vec::with_capacity(n);
         let mut chunk = vec![0u8; (1 << 20) / W * W];
         let mut done = 0;
@@ -52,8 +85,11 @@ impl<R: Read> Hashing<R> {
             let count = ((n - done) * W).min(chunk.len()) / W;
             let bytes = &mut chunk[..count * W];
             self.inner.read_exact(bytes)?;
-            for &x in bytes.iter() { self.hash = (self.hash ^ u64::from(x)).wrapping_mul(0x0100_0000_01b3); }
-            out.extend(bytes.chunks_exact(W).map(|c| decode(c.try_into().unwrap_or([0; W]))));
+            for &x in bytes.iter() {
+                self.hash = (self.hash ^ u64::from(x)).wrapping_mul(0x0100_0000_01b3);
+            }
+            let (chunks, _) = bytes.as_chunks::<W>();
+            out.extend(chunks.iter().map(|c| decode(*c)));
             done += count;
         }
         Ok(out)
@@ -61,7 +97,16 @@ impl<R: Read> Hashing<R> {
 }
 
 fn file_for(dir: &Path, profile: &str) -> PathBuf {
-    let safe: String = profile.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    let safe: String = profile
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     dir.join(format!("{safe}.snap"))
 }
 
@@ -81,19 +126,42 @@ pub fn save(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str, t: &Ta
             w.put_text(hi)?;
             w.put_u64(t.len() as u64)?;
             w.put_u64(t.s.len() as u64)?;
-            for s in &t.s.0 { w.put_text(s)?; }
-            for v in &t.uuid { w.put(&v.to_le_bytes())?; }
-            for col in &t.text { for v in col { w.put_u32(*v)?; } }
-            for col in &t.stamps { for v in col { w.put(&v.to_le_bytes())?; } }
-            for col in &t.reals { for v in col { w.put_u64(v.to_bits())?; } }
+            for s in &t.s.0 {
+                w.put_text(s)?;
+            }
+            for v in &t.uuid {
+                w.put(&v.to_le_bytes())?;
+            }
+            for col in &t.text {
+                for v in col {
+                    w.put_u32(*v)?;
+                }
+            }
+            for col in &t.stamps {
+                for v in col {
+                    w.put(&v.to_le_bytes())?;
+                }
+            }
+            for col in &t.reals {
+                for v in col {
+                    w.put_u64(v.to_bits())?;
+                }
+            }
             let mut uo: Vec<_> = t.uuid_other.iter().collect();
             uo.sort();
             w.put_u64(uo.len() as u64)?;
-            for (r, id) in uo { w.put_u32(*r)?; w.put_u32(*id)?; }
+            for (r, id) in uo {
+                w.put_u32(*r)?;
+                w.put_u32(*id)?;
+            }
             let mut so: Vec<_> = t.stamp_other.iter().collect();
             so.sort();
             w.put_u64(so.len() as u64)?;
-            for ((r, k), id) in so { w.put_u32(*r)?; w.put(&[*k])?; w.put_u32(*id)?; }
+            for ((r, k), id) in so {
+                w.put_u32(*r)?;
+                w.put(&[*k])?;
+                w.put_u32(*id)?;
+            }
             let hash = w.hash;
             w.inner.write_all(&hash.to_le_bytes())?;
             w.inner.flush()?;
@@ -106,15 +174,24 @@ pub fn save(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str, t: &Ta
 
 /// Giữ tổng dung lượng thư mục dưới LIMIT_BYTES: xóa bản dùng lâu nhất trước.
 fn prune(dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = entries.flatten()
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = entries
+        .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == "snap"))
-        .filter_map(|e| { let m = e.metadata().ok()?; Some((m.modified().ok()?, m.len(), e.path())) }).collect();
-    files.sort_by(|a, b| b.0.cmp(&a.0));
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            Some((m.modified().ok()?, m.len(), e.path()))
+        })
+        .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
     let mut total = 0;
     for (_, len, path) in files {
         total += len;
-        if total > LIMIT_BYTES { let _ = std::fs::remove_file(path); }
+        if total > LIMIT_BYTES {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
@@ -124,34 +201,67 @@ pub fn load(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str) -> Opt
     let file = File::open(&path).ok()?;
     let mut r = Hashing::new(BufReader::with_capacity(1 << 20, file));
     (|| -> std::io::Result<Option<Table>> {
-        if r.take(8)? != MAGIC || r.u32()? != FORMAT || r.text()? != profile || r.u64()? as i64 != revision { return Ok(None); }
+        if r.take(8)? != MAGIC
+            || r.u32()? != FORMAT
+            || r.text()? != profile
+            || r.u64()? as i64 != revision
+        {
+            return Ok(None);
+        }
         let (snap_lo, snap_hi) = (r.text()?, r.text()?);
-        if crate::js::utf16_cmp(lo, &snap_lo).is_lt() || crate::js::utf16_cmp(hi, &snap_hi).is_gt() { return Ok(None); }
+        if crate::js::utf16_cmp(lo, &snap_lo).is_lt() || crate::js::utf16_cmp(hi, &snap_hi).is_gt()
+        {
+            return Ok(None);
+        }
         let n = r.u64()? as usize;
         let mut s = Strings::default();
-        for _ in 0..r.u64()? { let text = r.text()?; s.id(&text); }
+        for _ in 0..r.u64()? {
+            let text = r.text()?;
+            s.id(&text);
+        }
         let mut t = Table::default();
         t.s = s;
         t.uuid = r.column(n, u128::from_le_bytes)?;
-        for k in 0..9 { t.text[k] = r.column(n, u32::from_le_bytes)?; }
-        for k in 0..3 { t.stamps[k] = r.column(n, i64::from_le_bytes)?; }
-        for k in 0..12 { t.reals[k] = r.column(n, |b: [u8; 8]| f64::from_bits(u64::from_le_bytes(b)))?; }
+        for col in &mut t.text {
+            *col = r.column(n, u32::from_le_bytes)?;
+        }
+        for col in &mut t.stamps {
+            *col = r.column(n, i64::from_le_bytes)?;
+        }
+        for col in &mut t.reals {
+            *col = r.column(n, |b: [u8; 8]| f64::from_bits(u64::from_le_bytes(b)))?;
+        }
         let mut uuid_other = Vec::new();
-        for _ in 0..r.u64()? { uuid_other.push((r.u32()?, r.u32()?)); }
+        for _ in 0..r.u64()? {
+            uuid_other.push((r.u32()?, r.u32()?));
+        }
         let mut stamp_other = Vec::new();
-        for _ in 0..r.u64()? { let (row, k, id) = (r.u32()?, r.take(1)?[0], r.u32()?); stamp_other.push(((row, k), id)); }
+        for _ in 0..r.u64()? {
+            let (row, k, id) = (r.u32()?, r.take(1)?[0], r.u32()?);
+            stamp_other.push(((row, k), id));
+        }
         let expected = r.hash;
         let mut tail = [0u8; 8];
         r.inner.read_exact(&mut tail)?;
-        if u64::from_le_bytes(tail) != expected { return Ok(None); }
+        if u64::from_le_bytes(tail) != expected {
+            return Ok(None);
+        }
         t.uuid_other = uuid_other.into_iter().collect();
         t.stamp_other = stamp_other.into_iter().collect();
         // Đoạn [lo, hi] (start_stamp so theo chuỗi như SQL; bảng đã sắp nên đoạn liền nhau).
         let idx: Vec<usize> = (0..n).collect();
         let a = idx.partition_point(|&i| crate::js::utf16_cmp(&t.start_str(i), lo).is_lt());
-        let b = idx.partition_point(|&i| !crate::js::utf16_cmp(&t.start_str(i), hi).is_gt()).max(a);
-        Ok(Some(if a == 0 && b == n { t } else { t.keep_range(a..b) }))
-    })().ok().flatten()
+        let b = idx
+            .partition_point(|&i| !crate::js::utf16_cmp(&t.start_str(i), hi).is_gt())
+            .max(a);
+        Ok(Some(if a == 0 && b == n {
+            t
+        } else {
+            t.keep_range(a..b)
+        }))
+    })()
+    .ok()
+    .flatten()
 }
 
 #[cfg(test)]
@@ -183,14 +293,23 @@ mod tests {
     fn round_trip_whole_and_sub_range() {
         let dir = std::env::temp_dir().join(format!("snap-test-{}", std::process::id()));
         let t = sample();
-        save(&dir, "p", 7, "2026-11-01 00:00:00", "2026-11-30 23:59:59", &t);
+        save(
+            &dir,
+            "p",
+            7,
+            "2026-11-01 00:00:00",
+            "2026-11-30 23:59:59",
+            &t,
+        );
         let gateways = Vec::new();
-        let mut whole = load(&dir, "p", 7, "2026-11-01 00:00:00", "2026-11-30 23:59:59").unwrap_or_else(|| panic!("không đọc được"));
+        let mut whole = load(&dir, "p", 7, "2026-11-01 00:00:00", "2026-11-30 23:59:59")
+            .unwrap_or_else(|| panic!("không đọc được"));
         let mut expected = sample();
         whole.enrich(&gateways);
         expected.enrich(&gateways);
         same(&whole, &expected);
-        let mut part = load(&dir, "p", 7, "2026-11-02 00:00:00", "2026-11-03 23:59:59").unwrap_or_else(|| panic!("không đọc được khoảng con"));
+        let mut part = load(&dir, "p", 7, "2026-11-02 00:00:00", "2026-11-03 23:59:59")
+            .unwrap_or_else(|| panic!("không đọc được khoảng con"));
         part.enrich(&gateways);
         assert_eq!(part.len(), 2);
         assert_eq!(part.row_json(0), expected.row_json(1));

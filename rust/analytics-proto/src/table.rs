@@ -449,13 +449,29 @@ impl Table {
     pub fn keep_range(mut self, range: Range<usize>) -> Table {
         let (a, b) = (range.start, range.end);
         let shift = |row: u32| ((row as usize) >= a && (row as usize) < b).then(|| row - a as u32);
-        self.uuid_other = std::mem::take(&mut self.uuid_other).into_iter().filter_map(|(r, v)| shift(r).map(|r| (r, v))).collect();
-        self.stamp_other = std::mem::take(&mut self.stamp_other).into_iter().filter_map(|((r, k), v)| shift(r).map(|r| ((r, k), v))).collect();
-        fn cut<T>(v: &mut Vec<T>, a: usize, b: usize) { v.truncate(b); v.drain(..a); v.shrink_to_fit(); }
+        self.uuid_other = std::mem::take(&mut self.uuid_other)
+            .into_iter()
+            .filter_map(|(r, v)| shift(r).map(|r| (r, v)))
+            .collect();
+        self.stamp_other = std::mem::take(&mut self.stamp_other)
+            .into_iter()
+            .filter_map(|((r, k), v)| shift(r).map(|r| ((r, k), v)))
+            .collect();
+        fn cut<T>(v: &mut Vec<T>, a: usize, b: usize) {
+            v.truncate(b);
+            v.drain(..a);
+            v.shrink_to_fit();
+        }
         cut(&mut self.uuid, a, b);
-        for c in &mut self.text { cut(c, a, b); }
-        for c in &mut self.stamps { cut(c, a, b); }
-        for c in &mut self.reals { cut(c, a, b); }
+        for c in &mut self.text {
+            cut(c, a, b);
+        }
+        for c in &mut self.stamps {
+            cut(c, a, b);
+        }
+        for c in &mut self.reals {
+            cut(c, a, b);
+        }
         self
     }
 

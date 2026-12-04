@@ -41,14 +41,36 @@ pub struct AppState {
 }
 
 /// = reject_cross_site_request của bản Python: yêu cầu khác site để Python trả trang 403.
-async fn same_site_only(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
+async fn same_site_only(
+    State(state): State<Arc<AppState>>,
+    request: Request,
+    next: Next,
+) -> Response {
     let cross = {
         let headers = request.headers();
-        let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-        let origin_host = header("origin").split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("").to_string();
-        header("sec-fetch-site").eq_ignore_ascii_case("cross-site") || (!header("origin").is_empty() && origin_host != header("host"))
+        let header = |name: &str| {
+            headers
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string()
+        };
+        let origin_host = header("origin")
+            .split("://")
+            .nth(1)
+            .unwrap_or("")
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .to_string();
+        header("sec-fetch-site").eq_ignore_ascii_case("cross-site")
+            || (!header("origin").is_empty() && origin_host != header("host"))
     };
-    if cross { backend::forward(&state.backend, request).await } else { next.run(request).await }
+    if cross {
+        backend::forward(&state.backend, request).await
+    } else {
+        next.run(request).await
+    }
 }
 
 /// = end_headers() của bản Python: mọi phản hồi đều có ba header này.
@@ -56,14 +78,20 @@ async fn security_headers(mut response: Response) -> Response {
     use axum::http::HeaderValue;
     let h = response.headers_mut();
     h.insert("cache-control", HeaderValue::from_static("no-store"));
-    h.insert("content-security-policy", HeaderValue::from_static("frame-ancestors 'none'"));
+    h.insert(
+        "content-security-policy",
+        HeaderValue::from_static("frame-ancestors 'none'"),
+    );
     h.insert("x-frame-options", HeaderValue::from_static("DENY"));
     response
 }
 
 /// Route Rust cho một phương thức; HEAD và phương thức khác đi sang Python như bản cũ.
 fn native(handler: MethodRouter<Arc<AppState>>) -> MethodRouter<Arc<AppState>> {
-    MethodRouter::new().head(backend::proxy).merge(handler).fallback(backend::proxy)
+    MethodRouter::new()
+        .head(backend::proxy)
+        .merge(handler)
+        .fallback(backend::proxy)
 }
 
 pub struct Config {
@@ -86,7 +114,11 @@ fn parse_args() -> Result<Config, String> {
         match flag.as_str() {
             "--root" => config.root = PathBuf::from(value()?),
             "--host" => config.host = value()?,
-            "--port" => config.port = value()?.parse().map_err(|_| "cổng không hợp lệ".to_string())?,
+            "--port" => {
+                config.port = value()?
+                    .parse()
+                    .map_err(|_| "cổng không hợp lệ".to_string())?
+            }
             "--python" => config.python = value()?,
             other => return Err(format!("tham số lạ: {other}")),
         }
@@ -124,7 +156,12 @@ async fn main() {
         last_cleanup: std::sync::Mutex::new(Instant::now()),
         maintenance: tokio::sync::RwLock::new(()),
         compact_status: std::sync::Mutex::new(serde_json::json!({ "running": false })),
-        off: std::env::var("MPT_RUST_OFF").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        off: std::env::var("MPT_RUST_OFF")
+            .unwrap_or_default()
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect(),
     });
     let mut rust_routes = Router::new()
         .route("/", native(get(static_files::serve)))
@@ -145,13 +182,29 @@ async fn main() {
         .route("/api/db-compact", native(post(maintenance::compact_now)))
         .route("/api/maintenance", native(get(maintenance::status)))
         .route_layer(middleware::map_response(security_headers))
-        .route_layer(middleware::from_fn_with_state(state.clone(), same_site_only));
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            same_site_only,
+        ));
     let app = rust_routes
         .fallback(backend::proxy)
-        .layer(middleware::from_fn_with_state(state.clone(), maintenance::gate))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            maintenance::gate,
+        ))
         .with_state(state.clone());
     maintenance::spawn_auto(state.clone());
-    let addr: SocketAddr = match format!("{}:{}", if config.host == "localhost" { "127.0.0.1" } else { &config.host }, config.port).parse() {
+    let addr: SocketAddr = match format!(
+        "{}:{}",
+        if config.host == "localhost" {
+            "127.0.0.1"
+        } else {
+            &config.host
+        },
+        config.port
+    )
+    .parse()
+    {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{e}");

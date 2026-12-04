@@ -10,15 +10,18 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 
 ## Các phần (trạng thái: open / claimed by <phiên> <ngày> / done)
 
-### Đợt 1 — cửa trước, lưu trữ, phân tích
+### Đợt 1 — cửa trước, lưu trữ, phân tích (xong 2026-12-04, chờ duyệt)
 | Phần | Nguồn cũ | Trạng thái |
 |---|---|---|
-| Ghi hành vi máy chủ (ca kiểm tra theo API) | `scripts/mpt_dashboard_server.py` | open |
-| Cửa trước axum: phục vụ file giao diện, chuyển tiếp sang Python | — | open |
-| Phân tích: cube/bundle/detail/billing (worker Node) | `analytics-worker.js`, `dashboard-core.js` | **done** — `rust/analytics-proto`, parity 15/15 trên 3 profile (2026-12-04); còn: chuyển thành thư viện (ADR-012), cache bundle trên đĩa |
-| Lưu sẵn theo cột (ADR-011) | — | open |
-| Lưu trữ SQLite: schema, ingest, cleanup, compact (ADR-010, ADR-013), daily stats, revision, scope_summary, query_csv | `scripts/call_store.py` | open |
-| API dữ liệu: report-bundle, report-cube, call-details, billing-*, calldata.csv, data-status, db-compact, export-progress | server | open |
+| Ghi hành vi máy chủ | `scripts/mpt_dashboard_server.py` | **done** — `app-cases/replay.mjs` so trực tiếp Python ↔ Rust trên dữ liệu mẫu tổng hợp (46 ca) |
+| Cửa trước axum, chuyển tiếp phần chưa chuyển, Job Object | — | **done** — `app/src/main.rs`, `backend.rs` |
+| File giao diện (/, file tĩnh, 302/308/304, trang lỗi) | http.server | **done** — `app/src/static_files.rs` |
+| Phân tích trong tiến trình (ADR-012) + cache bundle trên đĩa | `analytics-worker.js` | **done** — parity với Node: xem `bench/parity.js` |
+| Lưu sẵn theo cột (ADR-011) | — | **done** — `analytics-proto/src/snapshot.rs` |
+| Lưu trữ: analytics_revision, scope_summary, status, CSV, cleanup | `scripts/call_store.py` | **done** — `app/src/store.rs` |
+| Sắp lại DB (ADR-010) + tự động có thông báo (ADR-013) | `call_store.compact` | **done** — `app/src/maintenance.rs`; DB thật: 606 s, 3,48 → 2,47 GB, thứ tự dòng không đổi |
+| API dữ liệu khi không đồng bộ: report-bundle, report-cube, call-details, billing-*, calldata.csv, data-status, export-progress, db-compact | server | **done** — `app/src/api.rs` |
+| Ingest CSV, sync_partitions, daily stats | `call_store.ingest_csv` | open — chuyển cùng đồng bộ MPT (đợt 2) |
 
 ### Đợt 2 — kết nối MPT
 | Phần | Nguồn cũ | Trạng thái |
@@ -43,7 +46,8 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 | Tag `last-python`, dời mã cũ vào `legacy/` (ADR-009) | — | open |
 
 ## Câu hỏi mở
-- (chưa có)
+- Sau khi bỏ Python, bộ so `replay.mjs` mất bản tham chiếu: cần ghi lại đầu ra (cố định "hôm nay") thành ca kiểm tra trước đợt 4.
+- Thông báo sắp lại DB trên giao diện mới kiểm tra bằng mã, chưa xem trên trình duyệt.
 
 ## Ngoài phạm vi
 - Viết lại giao diện bằng Rust (ADR-002).

@@ -8,10 +8,34 @@ use std::time::Duration;
 
 pub const RETENTION_DAYS: i64 = 60;
 /// COLUMNS của call_store.py (thứ tự cột trong CSV xuất ra).
-const COLUMNS: [&str; 26] = ["uuid", "account_id", "account_name", "caller_id_number", "destination_number", "ani", "direction",
-    "calltype", "start_stamp", "answer_stamp", "end_stamp", "duration", "billsec", "hangup_cause", "status_code", "telco", "mos",
-    "quality_pct", "jitter_min", "jitter_max", "jitter_loss_rate", "packet_count", "skip_packet_count", "rtcp_packet_count",
-    "rtcp_rtt", "gateway"];
+const COLUMNS: [&str; 26] = [
+    "uuid",
+    "account_id",
+    "account_name",
+    "caller_id_number",
+    "destination_number",
+    "ani",
+    "direction",
+    "calltype",
+    "start_stamp",
+    "answer_stamp",
+    "end_stamp",
+    "duration",
+    "billsec",
+    "hangup_cause",
+    "status_code",
+    "telco",
+    "mos",
+    "quality_pct",
+    "jitter_min",
+    "jitter_max",
+    "jitter_loss_rate",
+    "packet_count",
+    "skip_packet_count",
+    "rtcp_packet_count",
+    "rtcp_rtt",
+    "gateway",
+];
 
 pub struct Store {
     pub path: PathBuf,
@@ -19,13 +43,29 @@ pub struct Store {
 
 /// Thời điểm theo datetime.fromisoformat của Python: có múi giờ hoặc không.
 #[derive(Clone, Copy)]
-enum When { Aware(DateTime<FixedOffset>), Naive(NaiveDateTime) }
+enum When {
+    Aware(DateTime<FixedOffset>),
+    Naive(NaiveDateTime),
+}
 fn parse_iso(s: &str) -> Option<When> {
-    for f in ["%Y-%m-%dT%H:%M:%S%:z", "%Y-%m-%dT%H:%M:%S%.f%:z", "%Y-%m-%d %H:%M:%S%:z"] {
-        if let Ok(d) = DateTime::parse_from_str(s, f) { return Some(When::Aware(d)); }
+    for f in [
+        "%Y-%m-%dT%H:%M:%S%:z",
+        "%Y-%m-%dT%H:%M:%S%.f%:z",
+        "%Y-%m-%d %H:%M:%S%:z",
+    ] {
+        if let Ok(d) = DateTime::parse_from_str(s, f) {
+            return Some(When::Aware(d));
+        }
     }
-    for f in ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M"] {
-        if let Ok(d) = NaiveDateTime::parse_from_str(s, f) { return Some(When::Naive(d)); }
+    for f in [
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+    ] {
+        if let Ok(d) = NaiveDateTime::parse_from_str(s, f) {
+            return Some(When::Naive(d));
+        }
     }
     None
 }
@@ -39,9 +79,19 @@ fn iso_seconds(w: When) -> String {
 
 /// repr(float) của Python: số ngắn nhất đọc lại đúng; dạng mũ khi mũ < -4 hoặc >= 16.
 pub fn py_float(f: f64) -> String {
-    if f.is_nan() { return "nan".into(); }
-    if f.is_infinite() { return if f > 0.0 { "inf".into() } else { "-inf".into() }; }
-    if f == 0.0 { return if f.is_sign_negative() { "-0.0".into() } else { "0.0".into() }; }
+    if f.is_nan() {
+        return "nan".into();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "inf".into() } else { "-inf".into() };
+    }
+    if f == 0.0 {
+        return if f.is_sign_negative() {
+            "-0.0".into()
+        } else {
+            "0.0".into()
+        };
+    }
     let sci = format!("{:e}", f.abs()); // "d.ddde±x", ngắn nhất đọc lại đúng
     let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
@@ -54,12 +104,24 @@ pub fn py_float(f: f64) -> String {
         } else if point as usize >= digits.len() {
             format!("{}{}.0", digits, "0".repeat(point as usize - digits.len()))
         } else {
-            format!("{}.{}", &digits[..point as usize], &digits[point as usize..])
+            format!(
+                "{}.{}",
+                &digits[..point as usize],
+                &digits[point as usize..]
+            )
         };
         format!("{sign}{s}")
     } else {
-        let m = if digits.len() > 1 { format!("{}.{}", &digits[..1], &digits[1..]) } else { digits };
-        format!("{sign}{m}e{}{:02}", if exp < 0 { "-" } else { "+" }, exp.abs())
+        let m = if digits.len() > 1 {
+            format!("{}.{}", &digits[..1], &digits[1..])
+        } else {
+            digits
+        };
+        format!(
+            "{sign}{m}e{}{:02}",
+            if exp < 0 { "-" } else { "+" },
+            exp.abs()
+        )
     }
 }
 /// Một trường CSV như csv.writer của Python (QUOTE_MINIMAL, lineterminator "\n").
@@ -81,88 +143,165 @@ fn csv_field(out: &mut Vec<u8>, v: ValueRef) {
 
 impl Store {
     pub fn new(root: &Path) -> Store {
-        Store { path: root.join("data").join("calls.sqlite3") }
+        Store {
+            path: root.join("data").join("calls.sqlite3"),
+        }
     }
 
     /// = CallStore.connect(): WAL, busy_timeout 30 s.
     pub fn connect(&self) -> rusqlite::Result<Connection> {
         let db = Connection::open(&self.path)?;
         db.busy_timeout(Duration::from_secs(30))?;
-        db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
+        db.execute_batch(
+            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;",
+        )?;
         Ok(db)
     }
 
     /// = analytics_revision(profile_id): "{revision}:{gateway built_at}:{tên tài khoản updated_at}"
     pub fn analytics_revision(&self, profile: &str) -> rusqlite::Result<String> {
         let db = self.connect()?;
-        let rev: Option<i64> = db.query_row("SELECT revision FROM data_revisions WHERE profile_id=?", [profile], |r| r.get(0)).optional()?;
-        let gw: String = db.query_row("SELECT COALESCE(MAX(built_at),'') FROM gateway_cids WHERE profile_id=?", [profile], |r| r.get(0))?;
+        let rev: Option<i64> = db
+            .query_row(
+                "SELECT revision FROM data_revisions WHERE profile_id=?",
+                [profile],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let gw: String = db.query_row(
+            "SELECT COALESCE(MAX(built_at),'') FROM gateway_cids WHERE profile_id=?",
+            [profile],
+            |r| r.get(0),
+        )?;
         let names: String = db.query_row("SELECT COALESCE(MAX(updated_at),'') FROM account_name_maps WHERE profile_id IN (?, '')", [profile], |r| r.get(0))?;
         Ok(format!("{}:{gw}:{names}", rev.unwrap_or(0)))
     }
 
     /// = _sync_times_by_day: mỗi ngày, thời điểm đồng bộ của từng phạm vi (None = chưa đồng bộ trọn).
-    fn sync_times(db: &Connection, profile: &str, scopes: &[String], from: &str, to: &str) -> rusqlite::Result<Vec<(String, Vec<Option<When>>)>> {
+    fn sync_times(
+        db: &Connection,
+        profile: &str,
+        scopes: &[String],
+        from: &str,
+        to: &str,
+    ) -> rusqlite::Result<Vec<(String, Vec<Option<When>>)>> {
         let mut candidates: Vec<String> = Vec::new();
-        for s in scopes.iter().cloned().chain(["*".to_string()]) { if !candidates.contains(&s) { candidates.push(s); } }
+        for s in scopes.iter().cloned().chain(["*".to_string()]) {
+            if !candidates.contains(&s) {
+                candidates.push(s);
+            }
+        }
         let ph = vec!["?"; candidates.len()].join(",");
         let mut values = vec![profile.to_string(), from.to_string(), to.to_string()];
         values.extend(candidates.iter().cloned());
-        let all: Vec<String> = values.iter().cloned().chain(values.iter().cloned()).collect();
-        let sql = format!("SELECT account_scope,day,CASE WHEN status='complete' THEN completed_at ELSE NULL END AS synced_at \
+        let all: Vec<String> = values
+            .iter()
+            .cloned()
+            .chain(values.iter().cloned())
+            .collect();
+        let sql = format!(
+            "SELECT account_scope,day,CASE WHEN status='complete' THEN completed_at ELSE NULL END AS synced_at \
             FROM sync_partitions WHERE profile_id=? AND day>=? AND day<=? AND account_scope IN ({ph}) UNION ALL \
             SELECT d.account_scope,d.day,d.synced_at FROM sync_days d WHERE d.profile_id=? AND d.day>=? AND d.day<=? \
             AND d.account_scope IN ({ph}) AND NOT EXISTS (SELECT 1 FROM sync_partitions p WHERE p.profile_id=d.profile_id \
-            AND p.account_scope=d.account_scope AND p.day=d.day)");
-        let mut indexed: std::collections::HashMap<(String, String), Option<String>> = std::collections::HashMap::new();
+            AND p.account_scope=d.account_scope AND p.day=d.day)"
+        );
+        let mut indexed: std::collections::HashMap<(String, String), Option<String>> =
+            std::collections::HashMap::new();
         let mut stmt = db.prepare(&sql)?;
         let mut rows = stmt.query(params_from_iter(&all))?;
         while let Some(r) = rows.next()? {
             indexed.insert((r.get(0)?, r.get(1)?), r.get(2)?);
         }
-        let (Ok(start), Ok(end)) = (chrono::NaiveDate::parse_from_str(from, "%Y-%m-%d"), chrono::NaiveDate::parse_from_str(to, "%Y-%m-%d")) else {
+        let (Ok(start), Ok(end)) = (
+            chrono::NaiveDate::parse_from_str(from, "%Y-%m-%d"),
+            chrono::NaiveDate::parse_from_str(to, "%Y-%m-%d"),
+        ) else {
             return Ok(Vec::new());
         };
         let mut out = Vec::new();
         let mut day = start;
         while day <= end {
             let key = day.format("%Y-%m-%d").to_string();
-            let times = scopes.iter().map(|scope| {
-                let raw = match indexed.get(&(scope.clone(), key.clone())) {
-                    None if scope != "*" => indexed.get(&("*".to_string(), key.clone())).cloned().flatten(),
-                    other => other.cloned().flatten(),
-                };
-                raw.and_then(|s| parse_iso(&s))
-            }).collect();
+            let times = scopes
+                .iter()
+                .map(|scope| {
+                    let raw = match indexed.get(&(scope.clone(), key.clone())) {
+                        None if scope != "*" => indexed
+                            .get(&("*".to_string(), key.clone()))
+                            .cloned()
+                            .flatten(),
+                        other => other.cloned().flatten(),
+                    };
+                    raw.and_then(|s| parse_iso(&s))
+                })
+                .collect();
             out.push((key, times));
-            match day.succ_opt() { Some(next) => day = next, None => break }
+            match day.succ_opt() {
+                Some(next) => day = next,
+                None => break,
+            }
         }
         Ok(out)
     }
 
     /// = scope_summary(params, account_scopes)
-    pub fn scope_summary(&self, params: &Map<String, Value>, scopes: &[String]) -> Result<Value, String> {
-        let s = |k: &str| params.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        let scopes: Vec<String> = if scopes.is_empty() { vec!["*".into()] } else { scopes.to_vec() };
+    pub fn scope_summary(
+        &self,
+        params: &Map<String, Value>,
+        scopes: &[String],
+    ) -> Result<Value, String> {
+        let s = |k: &str| {
+            params
+                .get(k)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        let scopes: Vec<String> = if scopes.is_empty() {
+            vec!["*".into()]
+        } else {
+            scopes.to_vec()
+        };
         let (where_sql, values) = analytics::where_of(params);
         let db = self.connect().map_err(|e| e.to_string())?;
-        let (rows, last): (i64, Option<String>) = db.query_row(&format!("SELECT COUNT(*), MAX(start_stamp) FROM call_records WHERE {where_sql}"),
-            params_from_iter(&values), |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
-        let coverage = Self::sync_times(&db, &s("profile_id"), &scopes, &s("from_day"), &s("to_day")).map_err(|e| e.to_string())?;
+        let (rows, last): (i64, Option<String>) = db
+            .query_row(
+                &format!("SELECT COUNT(*), MAX(start_stamp) FROM call_records WHERE {where_sql}"),
+                params_from_iter(&values),
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|e| e.to_string())?;
+        let coverage =
+            Self::sync_times(&db, &s("profile_id"), &scopes, &s("from_day"), &s("to_day"))
+                .map_err(|e| e.to_string())?;
         let mut missing = Vec::new();
         let mut synced: Vec<When> = Vec::new();
         for (day, times) in coverage {
-            if times.iter().any(Option::is_none) { missing.push(day); }
+            if times.iter().any(Option::is_none) {
+                missing.push(day);
+            }
             synced.extend(times.into_iter().flatten());
         }
         // min() của Python: so thời điểm thật; trộn có/không múi giờ thì Python báo lỗi.
-        let oldest = match (synced.iter().all(|w| matches!(w, When::Aware(_))), synced.iter().all(|w| matches!(w, When::Naive(_)))) {
+        let oldest = match (
+            synced.iter().all(|w| matches!(w, When::Aware(_))),
+            synced.iter().all(|w| matches!(w, When::Naive(_))),
+        ) {
             _ if synced.is_empty() => None,
-            (true, _) => synced.iter().copied().min_by_key(|w| match w { When::Aware(d) => d.timestamp(), When::Naive(_) => 0 }),
-            (_, true) => synced.iter().copied().min_by_key(|w| match w { When::Naive(d) => d.and_utc().timestamp(), When::Aware(_) => 0 }),
+            (true, _) => synced.iter().copied().min_by_key(|w| match w {
+                When::Aware(d) => d.timestamp(),
+                When::Naive(_) => 0,
+            }),
+            (_, true) => synced.iter().copied().min_by_key(|w| match w {
+                When::Naive(d) => d.and_utc().timestamp(),
+                When::Aware(_) => 0,
+            }),
             _ => return Err("can't compare offset-naive and offset-aware datetimes".into()),
         };
-        Ok(json!({ "rows": rows, "lastCall": last.unwrap_or_default(), "syncedAt": oldest.map(iso_seconds).unwrap_or_default(), "missingDays": missing }))
+        Ok(
+            json!({ "rows": rows, "lastCall": last.unwrap_or_default(), "syncedAt": oldest.map(iso_seconds).unwrap_or_default(), "missingDays": missing }),
+        )
     }
 
     fn daily_stats_ready(db: &Connection, profile: &str) -> rusqlite::Result<bool> {
@@ -171,28 +310,48 @@ impl Store {
     }
 
     pub fn file_bytes(&self) -> u64 {
-        ["", "-wal"].iter().filter_map(|suffix| std::fs::metadata(format!("{}{suffix}", self.path.display())).ok()).map(|m| m.len()).sum()
+        ["", "-wal"]
+            .iter()
+            .filter_map(|suffix| std::fs::metadata(format!("{}{suffix}", self.path.display())).ok())
+            .map(|m| m.len())
+            .sum()
     }
 
     /// = status(profile_id, light) (không cache: luôn đọc mới).
     pub fn status(&self, profile: &str, light: bool) -> rusqlite::Result<Value> {
         let db = self.connect()?;
         let value = |r: &rusqlite::Row, i: usize| -> rusqlite::Result<Value> {
-            Ok(match r.get_ref(i)? { ValueRef::Null => Value::Null, ValueRef::Integer(n) => json!(n), ValueRef::Real(f) => json!(f),
-                ValueRef::Text(t) | ValueRef::Blob(t) => json!(String::from_utf8_lossy(t)) })
+            Ok(match r.get_ref(i)? {
+                ValueRef::Null => Value::Null,
+                ValueRef::Integer(n) => json!(n),
+                ValueRef::Real(f) => json!(f),
+                ValueRef::Text(t) | ValueRef::Blob(t) => json!(String::from_utf8_lossy(t)),
+            })
         };
         let (rows, min_day, max_day, updated) = if Self::daily_stats_ready(&db, profile)? {
             db.query_row("SELECT COALESCE(SUM(row_count),0),MIN(day),MAX(day),MAX(updated_at) FROM call_daily_stats WHERE profile_id=?",
                 [profile], |r| Ok((value(r, 0)?, value(r, 1)?, value(r, 2)?, value(r, 3)?)))?
         } else {
-            let rows: i64 = db.query_row("SELECT COUNT(*) FROM call_records WHERE profile_id=?", [profile], |r| r.get(0))?;
+            let rows: i64 = db.query_row(
+                "SELECT COUNT(*) FROM call_records WHERE profile_id=?",
+                [profile],
+                |r| r.get(0),
+            )?;
             let edge = |order: &str| -> rusqlite::Result<Value> {
                 let s: Option<String> = db.query_row(&format!("SELECT start_stamp FROM call_records WHERE profile_id=? ORDER BY start_stamp {order} LIMIT 1"),
                     [profile], |r| r.get(0)).optional()?;
-                Ok(s.map_or(Value::Null, |s| json!(s.chars().take(10).collect::<String>())))
+                Ok(s.map_or(Value::Null, |s| {
+                    json!(s.chars().take(10).collect::<String>())
+                }))
             };
-            let updated = if light { Value::Null } else {
-                db.query_row("SELECT MAX(ingested_at) FROM call_records WHERE profile_id=?", [profile], |r| value(r, 0))?
+            let updated = if light {
+                Value::Null
+            } else {
+                db.query_row(
+                    "SELECT MAX(ingested_at) FROM call_records WHERE profile_id=?",
+                    [profile],
+                    |r| value(r, 0),
+                )?
             };
             (json!(rows), edge("ASC")?, edge("DESC")?, updated)
         };
@@ -208,9 +367,11 @@ impl Store {
             Ok(Value::Object(o))
         }).optional()?;
         drop(db);
-        Ok(json!({ "rows": rows, "dateMin": min_day, "dateMax": max_day, "updatedAt": updated, "retentionDays": RETENTION_DAYS,
+        Ok(
+            json!({ "rows": rows, "dateMin": min_day, "dateMax": max_day, "updatedAt": updated, "retentionDays": RETENTION_DAYS,
             "totalRows": total, "databaseBytes": self.file_bytes(), "freeBytes": free_pages * page_size, "autoVacuum": auto_vacuum,
-            "lastSync": run.unwrap_or(Value::Null) }))
+            "lastSync": run.unwrap_or(Value::Null) }),
+        )
     }
 
     /// = stream_csv(params): BOM + header + mọi dòng theo start_stamp, đúng từng byte như csv.writer.
@@ -220,11 +381,16 @@ impl Store {
         out.extend_from_slice(COLUMNS.join(",").as_bytes());
         out.push(b'\n');
         let db = self.connect()?;
-        let mut stmt = db.prepare(&format!("SELECT {} FROM call_records WHERE {where_sql} ORDER BY start_stamp, rowid", COLUMNS.join(",")))?;
+        let mut stmt = db.prepare(&format!(
+            "SELECT {} FROM call_records WHERE {where_sql} ORDER BY start_stamp, rowid",
+            COLUMNS.join(",")
+        ))?;
         let mut rows = stmt.query(params_from_iter(&values))?;
         while let Some(r) = rows.next()? {
             for i in 0..COLUMNS.len() {
-                if i > 0 { out.push(b','); }
+                if i > 0 {
+                    out.push(b',');
+                }
                 csv_field(&mut out, r.get_ref(i)?);
             }
             out.push(b'\n');
@@ -241,30 +407,45 @@ impl Store {
         let mut db = Connection::open(&self.path)?;
         db.busy_timeout(Duration::from_secs(120))?;
         db.execute_batch("PRAGMA foreign_keys=OFF;")?;
-        let table_sql: String = db.query_row("SELECT sql FROM sqlite_master WHERE type='table' AND name='call_records'", [], |r| r.get(0))?;
+        let table_sql: String = db.query_row(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='call_records'",
+            [],
+            |r| r.get(0),
+        )?;
         let extras: Vec<String> = {
             let mut s = db.prepare("SELECT sql FROM sqlite_master WHERE tbl_name='call_records' AND type IN ('index','trigger') \
                 AND sql IS NOT NULL AND name<>'idx_calls_profile_telco_time' ORDER BY type, name")?;
-            s.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+            s.query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
         };
         step("copy");
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute_batch("DROP TABLE IF EXISTS call_records_new;")?;
         tx.execute_batch(&table_sql.replacen("call_records", "call_records_new", 1))?;
         tx.execute_batch("INSERT INTO call_records_new SELECT * FROM call_records ORDER BY profile_id, start_stamp, rowid;")?;
-        tx.execute_batch("DROP TABLE call_records; ALTER TABLE call_records_new RENAME TO call_records;")?;
+        tx.execute_batch(
+            "DROP TABLE call_records; ALTER TABLE call_records_new RENAME TO call_records;",
+        )?;
         step("index");
-        for sql in &extras { tx.execute_batch(sql)?; }
+        for sql in &extras {
+            tx.execute_batch(sql)?;
+        }
         tx.commit()?;
         step("vacuum");
-        db.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        db.execute_batch(
+            "PRAGMA auto_vacuum=INCREMENTAL; VACUUM; PRAGMA wal_checkpoint(TRUNCATE);",
+        )?;
         Ok(json!({ "beforeBytes": before, "afterBytes": self.file_bytes() }))
     }
 
     /// Có cần sắp lại không (ADR-013): còn index telco (chưa sắp lần nào), hoặc trang trống > 10%.
     pub fn needs_compact(&self) -> rusqlite::Result<bool> {
         let db = self.connect()?;
-        let telco: i64 = db.query_row("SELECT COUNT(*) FROM sqlite_master WHERE name='idx_calls_profile_telco_time'", [], |r| r.get(0))?;
+        let telco: i64 = db.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name='idx_calls_profile_telco_time'",
+            [],
+            |r| r.get(0),
+        )?;
         let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0))?;
         let free: i64 = db.query_row("PRAGMA freelist_count", [], |r| r.get(0))?;
         Ok(telco > 0 || (pages > 0 && free * 10 > pages))
@@ -273,19 +454,28 @@ impl Store {
     /// = cleanup(): xóa dữ liệu ngoài cửa sổ 60 ngày, tăng revision các profile bị xóa.
     pub fn cleanup(&self) -> rusqlite::Result<usize> {
         let today = chrono::Local::now().date_naive();
-        let cutoff = (today - chrono::Days::new((RETENTION_DAYS - 1).max(0) as u64)).format("%Y-%m-%d").to_string();
+        let cutoff = (today - chrono::Days::new((RETENTION_DAYS - 1).max(0) as u64))
+            .format("%Y-%m-%d")
+            .to_string();
         let stamp = format!("{cutoff} 00:00:00");
         let mut db = self.connect()?;
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let affected: Vec<String> = {
             let mut s = tx.prepare("SELECT DISTINCT profile_id FROM call_records INDEXED BY idx_calls_time WHERE start_stamp < ?")?;
-            s.query_map([&stamp], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+            s.query_map([&stamp], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
         };
         let mut ready = Vec::new();
-        for p in &affected { if Self::daily_stats_ready(&tx, p)? { ready.push(p.clone()); } }
+        for p in &affected {
+            if Self::daily_stats_ready(&tx, p)? {
+                ready.push(p.clone());
+            }
+        }
         let calls = tx.execute("DELETE FROM call_records WHERE start_stamp < ?", [&stamp])?;
         tx.execute("DELETE FROM call_daily_stats WHERE day < ?", [&cutoff])?;
-        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%:z").to_string();
+        let now = chrono::Local::now()
+            .format("%Y-%m-%dT%H:%M:%S%:z")
+            .to_string();
         for p in &affected {
             tx.execute("INSERT INTO data_revisions(profile_id,revision,updated_at) VALUES(?,1,?) \
                 ON CONFLICT(profile_id) DO UPDATE SET revision=revision+1,updated_at=excluded.updated_at", [p, &now])?;
@@ -295,9 +485,13 @@ impl Store {
         }
         tx.execute("DELETE FROM sync_days WHERE day < ?", [&cutoff])?;
         tx.execute("DELETE FROM sync_partitions WHERE day < ?", [&cutoff])?;
-        let old = (chrono::Local::now() - chrono::Duration::days(90)).format("%Y-%m-%dT%H:%M:%S%:z").to_string();
+        let old = (chrono::Local::now() - chrono::Duration::days(90))
+            .format("%Y-%m-%dT%H:%M:%S%:z")
+            .to_string();
         tx.execute("DELETE FROM ingestion_runs WHERE finished_at < ?", [&old])?;
-        if calls > 0 { tx.execute_batch("PRAGMA incremental_vacuum(1024)")?; }
+        if calls > 0 {
+            tx.execute_batch("PRAGMA incremental_vacuum(1024)")?;
+        }
         tx.commit()?;
         Ok(calls)
     }
@@ -309,9 +503,20 @@ mod tests {
 
     #[test]
     fn float_repr_like_python() {
-        for (f, s) in [(38.0, "38.0"), (1e-5, "1e-05"), (1e-4, "0.0001"), (1e16, "1e+16"), (1e15, "1000000000000000.0"),
-            (123_456_789_012_345_680.0, "1.2345678901234568e+17"), (2.5e-7, "2.5e-07"), (123_456_789.25, "123456789.25"), (0.1, "0.1"),
-            (-0.0, "-0.0"), (1.5e300, "1.5e+300"), (-3.75, "-3.75")] {
+        for (f, s) in [
+            (38.0, "38.0"),
+            (1e-5, "1e-05"),
+            (1e-4, "0.0001"),
+            (1e16, "1e+16"),
+            (1e15, "1000000000000000.0"),
+            (123_456_789_012_345_680.0, "1.2345678901234568e+17"),
+            (2.5e-7, "2.5e-07"),
+            (123_456_789.25, "123456789.25"),
+            (0.1, "0.1"),
+            (-0.0, "-0.0"),
+            (1.5e300, "1.5e+300"),
+            (-3.75, "-3.75"),
+        ] {
             assert_eq!(py_float(f), s, "{f}");
         }
     }

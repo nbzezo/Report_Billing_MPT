@@ -18,20 +18,36 @@ pub struct Backend {
 
 /// Header chỉ có nghĩa trên một chặng kết nối, không chuyển tiếp.
 fn hop_by_hop(name: &HeaderName) -> bool {
-    matches!(name.as_str(), "connection" | "keep-alive" | "proxy-connection" | "proxy-authenticate"
-        | "proxy-authorization" | "te" | "trailer" | "transfer-encoding" | "upgrade")
+    matches!(
+        name.as_str(),
+        "connection"
+            | "keep-alive"
+            | "proxy-connection"
+            | "proxy-authenticate"
+            | "proxy-authorization"
+            | "te"
+            | "trailer"
+            | "transfer-encoding"
+            | "upgrade"
+    )
 }
 
 impl Backend {
     pub async fn start(config: &Config) -> Result<Backend, String> {
         // Cổng trống ngẫu nhiên cho máy chủ Python.
-        let port = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .map_err(|e| e.to_string())?
+            .port();
         let script = config.root.join("scripts").join("mpt_dashboard_server.py");
         let child = Command::new(&config.python)
             .arg(&script)
-            .arg("--root").arg(&config.root)
-            .arg("--host").arg("127.0.0.1")
-            .arg("--port").arg(port.to_string())
+            .arg("--root")
+            .arg(&config.root)
+            .arg("--host")
+            .arg("127.0.0.1")
+            .arg("--port")
+            .arg(port.to_string())
             .current_dir(&config.root)
             .stdout(std::process::Stdio::null())
             .kill_on_drop(true)
@@ -40,14 +56,22 @@ impl Backend {
         kill_with_parent(&child);
         let backend = Backend {
             port,
-            client: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().map_err(|e| e.to_string())?,
+            client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(|e| e.to_string())?,
             child: Mutex::new(Some(child)),
         };
         for _ in 0..600 {
-            if tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+            if tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .is_ok()
+            {
                 return Ok(backend);
             }
-            if let Some(child) = backend.child.lock().await.as_mut() && let Ok(Some(status)) = child.try_wait() {
+            if let Some(child) = backend.child.lock().await.as_mut()
+                && let Ok(Some(status)) = child.try_wait()
+            {
                 return Err(format!("máy chủ Python đã thoát ({status})"));
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -68,10 +92,13 @@ impl Backend {
 #[cfg(windows)]
 fn kill_with_parent(child: &Child) {
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-        JobObjectExtendedLimitInformation, SetInformationJobObject,
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
     };
-    let Some(handle) = child.raw_handle() else { return };
+    let Some(handle) = child.raw_handle() else {
+        return;
+    };
     // SAFETY: các con trỏ null hợp lệ cho CreateJobObjectW (không tên, bảo mật mặc định);
     // `info` là struct POD khởi tạo về 0 rồi gán cờ, truyền đúng kích thước; `handle` là handle
     // tiến trình con còn sống do tokio giữ. Handle job cố ý không đóng: nó phải sống tới khi
@@ -83,8 +110,12 @@ fn kill_with_parent(child: &Child) {
         }
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&raw const info).cast(),
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32);
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            (&raw const info).cast(),
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
         AssignProcessToJobObject(job, handle as _);
     }
 }
@@ -105,7 +136,13 @@ pub async fn forward(backend: &Backend, request: Request) -> Response {
         Ok(b) => b,
         Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
     };
-    let mut upstream = backend.client.request(parts.method, format!("http://127.0.0.1:{}{path}", backend.port)).body(body);
+    let mut upstream = backend
+        .client
+        .request(
+            parts.method,
+            format!("http://127.0.0.1:{}{path}", backend.port),
+        )
+        .body(body);
     for (name, value) in &parts.headers {
         if !hop_by_hop(name) {
             upstream = upstream.header(name, value);
@@ -120,8 +157,15 @@ pub async fn forward(backend: &Backend, request: Request) -> Response {
                 }
             }
             out.body(Body::from_stream(response.bytes_stream()))
-                .unwrap_or_else(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response())
+                .unwrap_or_else(|e| {
+                    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+                })
         }
-        Err(e) => (StatusCode::BAD_GATEWAY, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], format!("Máy chủ Python không trả lời: {e}")).into_response(),
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            format!("Máy chủ Python không trả lời: {e}"),
+        )
+            .into_response(),
     }
 }
