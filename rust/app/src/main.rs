@@ -8,6 +8,7 @@
 
 mod api;
 mod backend;
+mod static_files;
 mod store;
 
 use axum::Router;
@@ -119,7 +120,14 @@ async fn main() {
         last_cleanup: std::sync::Mutex::new(Instant::now()),
         off: std::env::var("MPT_RUST_OFF").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
     });
-    let rust_routes = Router::new()
+    let mut rust_routes = Router::new()
+        .route("/", native(get(static_files::serve)))
+        .route("/mpt_filter.html", native(get(static_files::legacy_page)))
+        .route("/dashboard", native(get(static_files::dashboard)));
+    for path in static_files::ALLOWED {
+        rust_routes = rust_routes.route(path, native(get(static_files::serve)));
+    }
+    let rust_routes = rust_routes
         .route("/api/report-bundle", native(get(api::report_bundle)))
         .route("/api/report-cube", native(get(api::report_cube)))
         .route("/api/call-details", native(get(api::call_details)))
