@@ -2056,7 +2056,7 @@ function slimCubeForTransfer(cube) {
 const LLM_CONTEXT_TAB_FIELDS = {
   overview: ['meta', 'overview', 'byPrefix', 'minutesPerDay'],
   quality: ['meta', 'overview', 'byPrefix', 'destTelcoShare', 'telcoConnBreakdown', 'dailyPrefixStats', 'topDest'],
-  time: ['meta', 'overview', 'timeHeatmap', 'goldenHours', 'answerRateByAccountPerDay', 'concurrency', 'retryPattern'],
+  time: ['meta', 'overview', 'timeHeatmap', 'goldenHours', 'answerRateByAccountPerDay', 'concurrency', 'retryPattern', 'attemptStats'],
   advanced: ['meta', 'overview', 'accountKPIs', 'agentPerf', 'gatewayByAccount', 'gatewayFail', 'gatewayMinutes', 'gatewayHangupCause', 'gatewayBlockReconcile', 'columnHealth', 'timeAnomaly'],
   cid: ['meta', 'overview'],
   billing: ['meta', 'overview', 'billing']
@@ -2162,6 +2162,14 @@ function llmTrimCubeField(key, value) {
     return Object.assign({}, value, {
       events: value.events.slice(0, LLM_CONTEXT_TOP_N),
       eventsTotalCount: value.events.length
+    });
+  }
+  if (key === 'attemptStats' && value && typeof value === 'object') {
+    // Bỏ byHour (mỗi ngày 24 dòng); byDay giữ 50 ngày gần nhất; byCaller đã sắp theo số cuộc.
+    const { byHour, ...rest } = value;
+    return Object.assign(rest, {
+      byDay: (value.byDay || []).slice(-50),
+      byCaller: (value.byCaller || []).slice(0, LLM_CONTEXT_TOP_N)
     });
   }
   if (Array.isArray(value) && value.length > 50) {

@@ -1606,6 +1606,16 @@ test('buildLlmContext — chỉ giữ trường liên quan tab, cắt top-N mả
   assert.equal(time.retryPattern.eventsTotalCount, 100);
   assert.equal(time.topDest, undefined); // topDest không thuộc tab time
 
+  const attemptStats = core.computeAttemptStats(core.enrichData(Array.from({ length: 70 }, (_, i) => ({
+    destination_number: '091', caller_id_number: `02${i}`, start_stamp: `2026-${i < 35 ? 10 : 11}-${String(i % 30 + 1).padStart(2, '0')} 10:00:00`
+  })), {}));
+  const withAttempt = core.buildLlmContext({ ...cube, attemptStats }, 'time').attemptStats;
+  assert.equal(withAttempt.byHour, undefined);
+  assert.equal(withAttempt.byDay.length, 50);
+  assert.deepEqual(withAttempt.byDay[49], attemptStats.byDay[59]);
+  assert.equal(withAttempt.byCaller.length, 20);
+  assert.equal(withAttempt.byCaller[0].cid, '[redacted]');
+
   assert.equal(core.buildLlmContext(null, 'overview'), null);
 });
 
