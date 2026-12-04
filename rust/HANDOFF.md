@@ -22,6 +22,20 @@ Bắt đầu phiên mới:
   Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`.
 - Bản sao lưu DB trước lần sắp lại đầu tiên: `data/calls.sqlite3.truoc-rust.bak` (3,48 GB). Xóa khi người dùng xác nhận ổn.
 
+## Mục tiêu theo đợt: bỏ dần tiến trình Python/Node (người dùng hỏi ngày 04/12)
+| Sau đợt | Python còn làm | Worker Node |
+|---|---|---|
+| 1 (hiện tại) | đồng bộ MPT, profile, gateway, CID, AI, rủi ro, cập nhật | còn (Python gọi khi `sync=update/force/auto`), tốn vài GB RAM |
+| 2 | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
+| 3 | cập nhật | — |
+| 4 | **không còn**: gỡ `backend.rs`, exe duy nhất ~15 MB | — |
+
+Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
+
+## Trạng thái git lúc bàn giao
+- `main` và `feat/rust-port` đã push tới commit gộp đợt 1 `9e835be`.
+- Sau đó có bản sửa `--root` tuyệt đối (`94a0a69`, gộp vào main ở `9cf2072`) **chưa push**. Hỏi người dùng trước khi push.
+
 ## Cách kiểm tra (luôn chạy trước khi commit)
 | Lệnh | Kiểm tra gì |
 |---|---|
