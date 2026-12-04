@@ -5,18 +5,24 @@
 //!
 //! Dùng: mpt-dashboard [--root <thư mục>] [--host 127.0.0.1] [--port 8787] [--python <python.exe>]
 //! Biến môi trường MPT_RUST_OFF=route1,route2: buộc các phần đã chuyển quay về bản Python
-//! ("mpt" = mọi phần kết nối MPT của đợt 2: profile, tài khoản, đồng bộ, gateway, sự kiện CID).
+//! ("mpt" = mọi phần kết nối MPT của đợt 2: profile, tài khoản, đồng bộ, gateway, sự kiện CID;
+//! "ai" = cấu hình AI, hỏi AI, phân tích rủi ro của đợt 3).
+//! `mpt-dashboard --risk-json <file>`: chỉ chạy phân tích rủi ro trên một file đầu vào rồi in JSON (bộ so).
 
+mod ai_api;
 mod api;
 mod backend;
 mod cid_events;
 mod gateway;
 mod ingest;
+mod llm;
 mod maintenance;
 mod mpt;
 mod mpt_api;
 mod profiles;
+mod prompts;
 mod pycsv;
+mod risk;
 mod static_files;
 mod store;
 mod sync;
@@ -51,6 +57,10 @@ pub struct AppState {
     pub profiles: profiles::ProfileStore,
     /// Máy khách MPT, chế độ chiều gọi, khóa đồng bộ theo profile.
     pub mpt: sync::MptState,
+    /// Cấu hình AI (config/llm_config.json).
+    pub llm: llm::LlmConfig,
+    /// Kết quả phân tích rủi ro gần đây: (khóa, lúc tính, kết quả), cũ nhất đứng đầu.
+    pub risk_cache: std::sync::Mutex<Vec<(String, Instant, serde_json::Value)>>,
 }
 
 /// = reject_cross_site_request của bản Python: yêu cầu khác site để Python trả trang 403.
@@ -89,6 +99,15 @@ async fn same_site_only(
 /// MPT_RUST_OFF=mpt: các route đợt 2 quay về bản Python.
 async fn mpt_switch(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
     if state.off.contains("mpt") {
+        backend::forward(&state.backend, request).await
+    } else {
+        next.run(request).await
+    }
+}
+
+/// MPT_RUST_OFF=ai: cấu hình AI, hỏi AI, phân tích rủi ro quay về bản Python.
+async fn ai_switch(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
+    if state.off.contains("ai") {
         backend::forward(&state.backend, request).await
     } else {
         next.run(request).await
@@ -158,6 +177,17 @@ fn parse_args() -> Result<Config, String> {
 
 #[tokio::main]
 async fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() == 3 && args[1] == "--risk-json" {
+        match ai_api::risk_cli(&args[2]) {
+            Ok(out) => println!("{out}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     let config = match parse_args() {
         Ok(c) => c,
         Err(e) => {
@@ -184,6 +214,8 @@ async fn main() {
         compact_status: std::sync::Mutex::new(serde_json::json!({ "running": false })),
         profiles: profiles::ProfileStore::new(&config.root),
         mpt: sync::MptState::default(),
+        llm: llm::LlmConfig::new(&config.root),
+        risk_cache: std::sync::Mutex::new(Vec::new()),
         off: std::env::var("MPT_RUST_OFF")
             .unwrap_or_default()
             .split(',')
@@ -228,8 +260,21 @@ async fn main() {
             native(get(mpt_api::gateway_automap)),
         )
         .route_layer(middleware::from_fn_with_state(state.clone(), mpt_switch));
+    let ai_routes = Router::new()
+        .route(
+            "/api/llm-config",
+            native(get(ai_api::llm_config_get).post(ai_api::llm_config_post)),
+        )
+        .route(
+            "/api/llm-config/test",
+            native(post(ai_api::llm_config_test)),
+        )
+        .route("/api/llm-ask", native(post(ai_api::llm_ask)))
+        .route("/api/risk-analysis", native(post(ai_api::risk_analysis)))
+        .route_layer(middleware::from_fn_with_state(state.clone(), ai_switch));
     let rust_routes = rust_routes
         .merge(mpt_routes)
+        .merge(ai_routes)
         .route("/api/report-bundle", native(get(api::report_bundle)))
         .route("/api/report-cube", native(get(api::report_cube)))
         .route("/api/call-details", native(get(api::call_details)))

@@ -24,3 +24,7 @@
 | direction mode | `native` (CSV có cột chiều gọi) hoặc `split` (tải riêng outbound=1/2 rồi gắn nhãn) | `MptState::direction_modes` |
 | gateway map | routing_id <-> account_id do người dùng gán (`gateway_mappings`) | `gateway::GatewayStore` |
 | CID event | Một dòng Block/Reactive từ `routing/reports`, cache theo ngày | `cid_events::EventCache` |
+| feature (AI) | summary / explain / chat / riskReport: bật tắt riêng, chọn provider riêng | `llm::LlmConfig::resolve` |
+| presentation | Câu trả lời AI dựng thành khối (section/table/kpis...) cho giao diện | `llm::structured_presentation` |
+| analysis_result | Kết quả tính sẵn của phân tích rủi ro (gửi AI viết nhận xét) | `risk::run_analysis` |
+| backtest call_fail | Thử cảnh báo "x lỗi liên tiếp" có báo trước khóa số trong W phút không | `risk::backtest` |
