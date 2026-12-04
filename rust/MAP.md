@@ -10,7 +10,7 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 
 ## Các phần (trạng thái: open / claimed by <phiên> <ngày> / done)
 
-### Đợt 1 — cửa trước, lưu trữ, phân tích (xong 2026-12-04, chờ duyệt)
+### Đợt 1 — cửa trước, lưu trữ, phân tích (xong, đã gộp vào main 2026-12-04)
 | Phần | Nguồn cũ | Trạng thái |
 |---|---|---|
 | Ghi hành vi máy chủ | `scripts/mpt_dashboard_server.py` | **done** — `app-cases/replay.mjs` so trực tiếp Python ↔ Rust trên dữ liệu mẫu tổng hợp (46 ca) |
