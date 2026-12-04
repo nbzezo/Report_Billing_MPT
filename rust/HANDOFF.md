@@ -2,13 +2,14 @@
 
 Bắt đầu phiên mới:
 1. Nạp skill `rust-anything`. Quy trình viết lại toàn ứng dụng nằm ở `C:\Users\tuand\.claude\skills\rust-anything\whole-app.md`.
-2. Đọc [MAP.md](MAP.md) (trạng thái từng phần), [DECISIONS.md](DECISIONS.md) (ADR-001…015, không được làm trái) và [GLOSSARY.md](GLOSSARY.md).
+2. Đọc [MAP.md](MAP.md) (trạng thái từng phần), [DECISIONS.md](DECISIONS.md) (ADR-001…019, không được làm trái) và [GLOSSARY.md](GLOSSARY.md).
 3. Nhận một phần trong MAP.md (ghi `claimed by <phiên> <ngày>`), làm xong thì đổi thành `done` kèm kết quả kiểm tra.
 4. Dừng báo cáo người dùng sau mỗi đợt (ADR-007). Được duyệt thì gộp `feat/rust-port` vào `main` (ADR-014).
 5. Người dùng muốn trả lời từng câu hỏi qua hộp chọn (AskUserQuestion), không thích đọc một khối chữ dài.
 
 ## Trạng thái (04/12/2026, cuối ngày)
-- **Đợt 1, 2 xong**, đã gộp vào `main` (đợt 2 gộp tại chỗ, chưa push). **Đợt 3 xong trên `feat/rust-port`, chờ người dùng duyệt** (ADR-007).
+- **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Việc kế tiếp: đợt 4** (mục "Đợt 4" bên dưới), làm trên `feat/rust-port`.
+- Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle) và chương trình stdin/stdout cùng tên.
   - `app`: chương trình `mpt-dashboard`, là cửa trước axum.
@@ -23,7 +24,8 @@ Bắt đầu phiên mới:
   Python vẫn tự chuyển đổi mật khẩu cũ lúc khởi động.
 - Công tắc: `MPT_RUST_OFF=mpt` đưa toàn bộ phần đợt 2 (kể cả bundle/csv có đồng bộ) về Python; `MPT_RUST_OFF=ai` đưa phần đợt 3 về Python.
 - Bản chạy thử: `dist/rust/mpt-dashboard.exe --root . --port 8787` (thư mục `dist/` bị git bỏ qua). Log ở `logs/rust-front-door.log`.
-  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. Đã chép bản build đợt 2 vào `dist/rust/`.
+  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. `dist/rust/` đang là bản build đợt 3.
+  Phiên Claude chạy bản thử ở chế độ nền bị giới hạn 2 giờ, hết giờ thì tiến trình tự tắt (không phải lỗi ứng dụng).
 - Bản sao lưu DB trước lần sắp lại đầu tiên: `data/calls.sqlite3.truoc-rust.bak` (3,48 GB). Xóa khi người dùng xác nhận ổn.
 
 ## Mục tiêu theo đợt: bỏ dần tiến trình Python/Node (người dùng hỏi ngày 04/12)
@@ -37,7 +39,8 @@ Bắt đầu phiên mới:
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đợt 1 đã push. Đợt 2 đã gộp vào `main` tại chỗ, đợt 3 đã commit trên `feat/rust-port`; **chưa push** cả hai. Hỏi người dùng trước mỗi lần push.
+- Đợt 1 đã push. Đợt 2 và 3 đã gộp vào `main` trên máy local, **chưa push** (`main` và `feat/rust-port` đều đi trước `origin`).
+  Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
@@ -79,7 +82,7 @@ Bắt đầu phiên mới:
 - Chưa kiểm tra với MPT thật: người dùng thử trên cửa sổ thật (thêm kết nối, Cập nhật báo cáo, Đồng bộ Gateway, sự kiện CID).
   `parity.js` không cần chạy lại (phân tích không đổi ngoài ADR-017).
 
-## Đợt 3 — AI và phân tích rủi ro (xong, chờ duyệt)
+## Đợt 3 — AI và phân tích rủi ro (xong, đã gộp vào main)
 - `llm.rs`: cấu hình (cùng `config/secret.key`), 4 provider gọi thẳng HTTP; Claude/Gemini đọc `ANTHROPIC_BASE_URL` /
   `GOOGLE_GEMINI_BASE_URL` như SDK; lỗi theo ADR-019. `prompts.rs` sinh bằng `python rust/app-cases/gen_prompts.py`
   (sửa prompt thì sửa `llm_client.py` rồi sinh lại).
@@ -92,7 +95,7 @@ Bắt đầu phiên mới:
   hình (Python không trả lời); giờ trong CSV/sự kiện chỉ nhận dạng `YYYY-MM-DD HH:MM:SS` (pandas tự đoán thêm dạng khác).
 - Chưa thử với AI thật: người dùng thử "Kiểm tra kết nối", hỏi AI, phân tích rủi ro trên cửa sổ thật.
 
-## Đợt 4 — trình khởi chạy, đóng gói, bỏ Python
+## Đợt 4 — trình khởi chạy, đóng gói, bỏ Python (VIỆC KẾ TIẾP)
 **4.1 Trình khởi chạy**: `scripts/mpt_dashboard_app.py`, 274 dòng.
 - Mutex chống mở hai lần; tìm Edge/Chrome; mở cửa sổ `--app` với `--user-data-dir data/edge`; kill cửa sổ cũ của cùng profile; phát hiện cửa sổ đóng rồi tắt máy chủ.
 - `MPT_DASHBOARD_DEBUG=1` mở `?diag` và DevTools.

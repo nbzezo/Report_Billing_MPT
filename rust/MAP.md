@@ -33,7 +33,7 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 | Gateway map + gateway-cids/sync/automap | `scripts/gateway_map.py` | **done** (2026-12-04) — `app/src/gateway.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
 | Sự kiện CID (routing reports) | `scripts/routing_events.py` | **done** (2026-12-04) — `app/src/cid_events.rs`; replay 87/87 + trạng thái DB/cache giống hệt (mock MPT); cargo test/clippy sạch |
 
-### Đợt 3 — AI, rủi ro (xong trên `feat/rust-port`, chờ duyệt)
+### Đợt 3 — AI, rủi ro (xong, đã gộp vào main 2026-12-04; route ở `app/src/ai_api.rs`)
 | Phần | Nguồn cũ | Trạng thái |
 |---|---|---|
 | LLM: cấu hình, test, hỏi (Claude, Gemini, DeepSeek, OpenAI-compatible) | `scripts/llm_client.py`, `scripts/llm_providers/` | **done** (2026-12-04) — `app/src/llm.rs`, `prompts.rs` (sinh từ Python), `ai_api.rs`; replay 111/111 (mock AI), cargo test/clippy sạch |
