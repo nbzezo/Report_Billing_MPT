@@ -9,9 +9,9 @@ Bắt đầu phiên mới:
 
 ## Trạng thái (04/12/2026, tối)
 - **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, đã lên `main` và push (04/12).
-  **4.0 Phân tích theo lần gọi xong** trên nhánh `feat/attempt-analysis` (chưa gộp, chưa push; chờ người dùng duyệt).
-  **Việc kế tiếp:** (1) người dùng duyệt 4.0 và thử gói 2.0.0 trên cửa sổ thật; (2) gộp `feat/attempt-analysis` vào `main`;
-  (3) 4.4 (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`, dời mã cũ vào `legacy/`).
+  **4.0 Phân tích theo lần gọi xong** trên nhánh `feat/attempt-analysis`, đã gộp vào `main` và push (04/12).
+  **Việc kế tiếp:** (1) người dùng thử 4.0 và gói 2.0.0 trên cửa sổ thật với DB thật;
+  (2) 4.4 (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`, dời mã cũ vào `legacy/`).
 - Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle, `clock`) và chương trình stdin/stdout cùng tên.
