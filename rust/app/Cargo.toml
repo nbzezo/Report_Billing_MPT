@@ -1,0 +1,13 @@
+[package]
+name = "mpt-dashboard"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+analytics-proto = { version = "0.1.0", path = "../analytics-proto" }
+axum = "0.8.9"
+futures-util = "0.3.34"
+reqwest = { version = "0.13.5", default-features = false, features = ["stream"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+tokio = { version = "1.54.1", features = ["full"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

@@ -1,0 +1,14 @@
+//! Phần phân tích (= analytics-worker.js + dashboard-core.js): dùng như thư viện trong
+//! máy chủ Rust (ADR-012), hoặc qua chương trình `analytics-proto` nói giao thức stdin/stdout.
+
+mod billing;
+mod cube;
+mod dataset;
+mod details;
+mod js;
+mod rules;
+mod table;
+mod time;
+mod worker;
+
+pub use worker::Worker;

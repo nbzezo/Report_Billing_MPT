@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["analytics-proto", "app"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

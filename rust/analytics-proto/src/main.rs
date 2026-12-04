@@ -5,16 +5,6 @@
 //! Dùng: analytics-proto [root]   (root bị bỏ qua, giữ chỗ cho tham số của bản Node)
 //! Biến môi trường ANALYTICS_THREADS: số luồng đọc SQLite (mặc định = số nhân, tối đa 8).
 
-mod billing;
-mod cube;
-mod dataset;
-mod details;
-mod js;
-mod rules;
-mod table;
-mod time;
-mod worker;
-
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
@@ -23,7 +13,7 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get().min(8)));
-    let mut worker = worker::Worker::new(threads);
+    let mut worker = analytics::Worker::new(threads);
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
     for line in stdin.lock().lines() {
