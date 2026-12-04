@@ -3,7 +3,6 @@
 
 use crate::AppState;
 use crate::api::{error_response, get, json_body, json_response, parse_qs};
-use crate::backend::forward;
 use crate::gateway::{GatewayStore, index_summary};
 use crate::mpt::MptClient;
 use crate::profiles::{DEFAULT_DOMAINS, normalize_domain, py_str, str_field, truthy};
@@ -35,9 +34,9 @@ pub async fn profiles_get(State(s): State<Arc<AppState>>) -> Response {
 
 /// POST /api/profiles: chỉ lưu sau khi MPT xác thực và trả đúng trang danh sách tài khoản.
 pub async fn profiles_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let result = async {
         let id = payload.get("id").and_then(Value::as_str).unwrap_or("");
@@ -103,9 +102,9 @@ pub async fn accounts_get(State(s): State<Arc<AppState>>, req: Request) -> Respo
 
 /// POST /api/accounts: theo profile đã lưu, hoặc theo domain/tên/mật khẩu chưa lưu.
 pub async fn accounts_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_GATEWAY).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let result = async {
         let profile = if truthy(payload.get("profile_id")) {
@@ -149,14 +148,15 @@ pub async fn account_names_get(State(s): State<Arc<AppState>>) -> Response {
 
 /// POST /api/account-names {names: {account_id: tên}}
 pub async fn account_names_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let names = match payload.as_ref().map(|p| p.get("names")) {
-        Some(v) if !truthy(v) => Map::new(),
-        Some(Some(Value::Object(o))) if o.values().all(|v| !v.is_array() && !v.is_object()) => {
-            o.clone()
-        }
-        // Kiểu lạ (list, chuỗi, tên dạng object): để bản Python báo đúng câu lỗi của nó.
-        _ => return forward(&s.backend, req).await,
+    let payload = match json_body(req, BAD).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let names = match payload.get("names") {
+        v if !truthy(v) => Map::new(),
+        Some(Value::Object(o)) if o.values().all(|v| !v.is_array() && !v.is_object()) => o.clone(),
+        // ADR-020: kiểu lạ (list, chuỗi, tên dạng object) có câu lỗi riêng của bản Rust.
+        _ => return error_response("names phải là object {account_id: tên}.", BAD),
     };
     reply(
         s.store
@@ -168,8 +168,7 @@ pub async fn account_names_post(State(s): State<Arc<AppState>>, req: Request) ->
 
 /// POST /api/clientlog: lỗi JS từ cửa sổ ứng dụng -> stderr, trả 204.
 pub async fn clientlog(req: Request) -> Response {
-    let (payload, _) = json_body(req).await;
-    let body = payload.unwrap_or_default();
+    let body = json_body(req, BAD).await.unwrap_or_default();
     let cut = |k: &str, n: usize, d: &str| -> String {
         let v = match body.get(k) {
             None => d.to_string(),
@@ -209,7 +208,7 @@ pub async fn cid_events(State(s): State<Arc<AppState>>, req: Request) -> Respons
             };
             synced = crate::cid_events::sync(&mut client, &cache, days, &progress).await?;
         }
-        let (events, mut meta) = cache.load_window(days, chrono::Local::now().date_naive());
+        let (events, mut meta) = cache.load_window(days, analytics::clock::now().date_naive());
         meta.insert("synced".into(), synced);
         Ok(json!({ "events": events, "meta": meta, "routings": cache.read_routings() }))
     }
@@ -228,9 +227,9 @@ pub async fn gateway_map_get(State(s): State<Arc<AppState>>, req: Request) -> Re
 
 /// POST /api/gateway-map {profile_id, map}: lưu mapping rồi dựng lại chỉ mục từ cache sẵn có.
 pub async fn gateway_map_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_GATEWAY).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let profile = if truthy(payload.get("profile_id")) {
         py_str(payload.get("profile_id"))

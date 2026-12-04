@@ -51,13 +51,15 @@ pub fn atomic_write(path: &Path, text: &str) -> std::io::Result<()> {
 
 /// datetime.now().astimezone().isoformat(timespec="seconds")
 pub fn now_aware() -> String {
-    chrono::Local::now()
+    analytics::clock::now()
         .format("%Y-%m-%dT%H:%M:%S%:z")
         .to_string()
 }
 /// datetime.now().isoformat(timespec="seconds") (giờ máy, không múi giờ)
 pub fn now_naive() -> String {
-    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
+    analytics::clock::now()
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string()
 }
 
 /// json.dumps(value, ensure_ascii=False, indent=2)

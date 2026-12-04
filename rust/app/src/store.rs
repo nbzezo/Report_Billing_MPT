@@ -466,7 +466,7 @@ impl Store {
 
     /// = cleanup(): xóa dữ liệu ngoài cửa sổ 60 ngày, tăng revision các profile bị xóa.
     pub fn cleanup(&self) -> rusqlite::Result<usize> {
-        let today = chrono::Local::now().date_naive();
+        let today = analytics::clock::now().date_naive();
         let cutoff = (today - chrono::Days::new((RETENTION_DAYS - 1).max(0) as u64))
             .format("%Y-%m-%d")
             .to_string();
@@ -486,7 +486,7 @@ impl Store {
         }
         let calls = tx.execute("DELETE FROM call_records WHERE start_stamp < ?", [&stamp])?;
         tx.execute("DELETE FROM call_daily_stats WHERE day < ?", [&cutoff])?;
-        let now = chrono::Local::now()
+        let now = analytics::clock::now()
             .format("%Y-%m-%dT%H:%M:%S%:z")
             .to_string();
         for p in &affected {
@@ -498,7 +498,7 @@ impl Store {
         }
         tx.execute("DELETE FROM sync_days WHERE day < ?", [&cutoff])?;
         tx.execute("DELETE FROM sync_partitions WHERE day < ?", [&cutoff])?;
-        let old = (chrono::Local::now() - chrono::Duration::days(90))
+        let old = (analytics::clock::now() - chrono::Duration::days(90))
             .format("%Y-%m-%dT%H:%M:%S%:z")
             .to_string();
         tx.execute("DELETE FROM ingestion_runs WHERE finished_at < ?", [&old])?;

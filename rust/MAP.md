@@ -8,7 +8,8 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 007 bốn điểm dừng · 008 AI gọi HTTP · 009 mã cũ vào legacy/ · 010 sắp lại SQLite · 011 lưu sẵn theo cột · 012 phân tích chung tiến trình ·
 013 dọn DB tự động · 014 nhánh feat/rust-port · 015 nền tảng kỹ thuật ·
 016 đọc xlsx bằng zip + quick-xml · 017 serde_json float_roundtrip ·
-018 rủi ro: thứ tự cố định khi trùng giây · 019 lỗi Claude/Gemini tiếng Việt
+018 rủi ro: thứ tự cố định khi trùng giây · 019 lỗi Claude/Gemini tiếng Việt ·
+020 đầu vào sai, không chuyển tiếp Python · 021 trình khởi chạy + Job Object · 022 ca cố định MPT_NOW
 
 ## Các phần (trạng thái: open / claimed by <phiên> <ngày> / done)
 
@@ -42,13 +43,16 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 ### Đợt 4 — trình khởi chạy, đóng gói, dọn mã cũ
 | Phần | Nguồn cũ | Trạng thái |
 |---|---|---|
-| Trình khởi chạy: mutex, cửa sổ Edge `--app`, phát hiện đóng | `scripts/mpt_dashboard_app.py` | open |
-| Tự cập nhật: update-check/apply, tương thích gói phát hành | server + `build/apply-update.ps1` | open |
-| Đóng gói, phát hành (thay `build/build.ps1`, `release.ps1`) | `build/` | open |
-| Tag `last-python`, dời mã cũ vào `legacy/` (ADR-009) | — | open |
+| Trình khởi chạy: mutex, cửa sổ Edge `--app`, phát hiện đóng | `scripts/mpt_dashboard_app.py` | **done** (2026-12-04) — `app/src/launcher.rs` (ADR-021); thử exe thật: mở cửa sổ, lần hai không mở thêm, đóng cửa sổ thì exe thoát, kill exe thì Edge đóng |
+| Tự cập nhật: update-check/apply, tương thích gói phát hành | server + `build/apply-update.ps1` | **done** (2026-12-04) — `app/src/update.rs`; update-check gọi GitHub thật; `apply-update.ps1` thử chuyển thư mục bản Python sang bản Rust (xóa `_internal`, `node.exe`; giữ `config`; mở lại). Chưa thử tải gói thật (chưa có bản phát hành 2.0.0) |
+| Đóng gói, phát hành (thay `build/build.ps1`, `release.ps1`) | `build/` | **done** (2026-12-04) — `build.ps1` dùng cargo, gói 18 MB (exe 13,8 MB có icon); `release.ps1` không đổi |
+| Gỡ chuyển tiếp Python khỏi đường chạy thường (ADR-020) | `backend.rs` | **done** (2026-12-04) — replay 120/120 với bản Rust chạy không có Python |
+| Bộ ca cố định (ADR-022) | — | **done** (2026-12-04) — `app-cases/golden-20000.json.gz`, REPLAY_GOLDEN 120/120 |
+| Tag `last-python`, gỡ `backend.rs`/MPT_RUST_OFF, dời mã cũ vào `legacy/` (ADR-009) | — | open — chờ người dùng thử gói 2.0.0 trên cửa sổ thật |
 
 ## Câu hỏi mở
-- Sau khi bỏ Python, bộ so `replay.mjs` mất bản tham chiếu: cần ghi lại đầu ra (cố định "hôm nay") thành ca kiểm tra trước đợt 4.
+- `dashboard-csv-worker.js`: ADR-003 bỏ, nhưng giao diện vẫn gọi (đường tính dự phòng trong trình duyệt) nên vẫn đóng gói. Quyết định ở 4.4.
+- Bộ ca cố định chưa chạy lại vào một ngày khác ngày ghi.
 - Thông báo sắp lại DB trên giao diện mới kiểm tra bằng mã, chưa xem trên trình duyệt.
 
 ## Ngoài phạm vi

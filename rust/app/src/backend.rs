@@ -1,11 +1,10 @@
-//! Máy chủ Python chạy nền và việc chuyển tiếp yêu cầu sang nó.
+//! Máy chủ Python chạy nền và việc chuyển tiếp yêu cầu sang nó (chỉ cho MPT_RUST_OFF, ADR-006).
 
 use crate::Config;
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{HeaderName, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use std::sync::Arc;
 use std::time::Duration;
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
@@ -33,14 +32,14 @@ fn hop_by_hop(name: &HeaderName) -> bool {
 }
 
 impl Backend {
-    pub async fn start(config: &Config) -> Result<Backend, String> {
+    pub async fn start(config: &Config, python: &str) -> Result<Backend, String> {
         // Cổng trống ngẫu nhiên cho máy chủ Python.
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())
             .map_err(|e| e.to_string())?
             .port();
         let script = config.root.join("scripts").join("mpt_dashboard_server.py");
-        let child = Command::new(&config.python)
+        let child = Command::new(python)
             .arg(&script)
             .arg("--root")
             .arg(&config.root)
@@ -52,7 +51,7 @@ impl Backend {
             .stdout(std::process::Stdio::null())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| format!("{}: {e}", config.python))?;
+            .map_err(|e| format!("{python}: {e}"))?;
         kill_with_parent(&child);
         let backend = Backend {
             port,
@@ -122,14 +121,17 @@ fn kill_with_parent(child: &Child) {
 #[cfg(not(windows))]
 fn kill_with_parent(_: &Child) {}
 
-/// Handler mặc định: mọi đường dẫn chưa chuyển sang Rust.
-pub async fn proxy(State(state): State<Arc<crate::AppState>>, request: Request) -> Response {
-    forward(&state.backend, request).await
-}
-
 /// Chuyển nguyên yêu cầu (phương thức, đường dẫn, header kể cả Host, thân) sang Python
 /// và trả nguyên phản hồi (không theo chuyển hướng, không giải nén).
-pub async fn forward(backend: &Backend, request: Request) -> Response {
+pub async fn forward(backend: &Option<Backend>, request: Request) -> Response {
+    let Some(backend) = backend else {
+        return (
+            StatusCode::BAD_GATEWAY,
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            "MPT_RUST_OFF cần máy chủ Python: chạy kèm --python <python.exe> hoặc đặt MPT_PYTHON.",
+        )
+            .into_response();
+    };
     let (parts, body) = request.into_parts();
     let path = parts.uri.path_and_query().map_or("/", |p| p.as_str());
     let body = match axum::body::to_bytes(body, usize::MAX).await {

@@ -233,7 +233,7 @@ pub async fn sync(
     progress: &(dyn Fn(usize, usize, &str) + Sync),
 ) -> Result<Value, String> {
     client.login(false).await?;
-    let today = chrono::Local::now().date_naive();
+    let today = analytics::clock::now().date_naive();
     let wanted = day_range(days, today);
     let force_from = (today - chrono::Days::new((ALWAYS_REFETCH_DAYS - 1) as u64))
         .format("%Y-%m-%d")

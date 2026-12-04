@@ -2,44 +2,40 @@
 
 Bắt đầu phiên mới:
 1. Nạp skill `rust-anything`. Quy trình viết lại toàn ứng dụng nằm ở `C:\Users\tuand\.claude\skills\rust-anything\whole-app.md`.
-2. Đọc [MAP.md](MAP.md) (trạng thái từng phần), [DECISIONS.md](DECISIONS.md) (ADR-001…019, không được làm trái) và [GLOSSARY.md](GLOSSARY.md).
+2. Đọc [MAP.md](MAP.md) (trạng thái từng phần), [DECISIONS.md](DECISIONS.md) (ADR-001…022, không được làm trái) và [GLOSSARY.md](GLOSSARY.md).
 3. Nhận một phần trong MAP.md (ghi `claimed by <phiên> <ngày>`), làm xong thì đổi thành `done` kèm kết quả kiểm tra.
 4. Dừng báo cáo người dùng sau mỗi đợt (ADR-007). Được duyệt thì gộp `feat/rust-port` vào `main` (ADR-014).
 5. Người dùng muốn trả lời từng câu hỏi qua hộp chọn (AskUserQuestion), không thích đọc một khối chữ dài.
 
-## Trạng thái (04/12/2026, cuối ngày)
-- **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Việc kế tiếp: đợt 4** (mục "Đợt 4" bên dưới), làm trên `feat/rust-port`.
+## Trạng thái (04/12/2026, tối)
+- **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, trên nhánh
+  `claude/rust-handoff-dot-4-596ea9` (chưa gộp). **Việc kế tiếp: người dùng thử gói 2.0.0 trên cửa sổ thật, rồi 4.4**
+  (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`, dời mã cũ vào `legacy/`).
 - Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
-  - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle) và chương trình stdin/stdout cùng tên.
-  - `app`: chương trình `mpt-dashboard`, là cửa trước axum.
-- Cửa trước trả lời tại chỗ:
-  - file giao diện;
-  - report-bundle và calldata.csv **mọi chế độ sync** (none/auto/update/force): Rust tự tải MPT, ghi DB, tính;
-  - report-cube, call-details, billing-report, billing-detail, data-status, export-progress, db-compact, maintenance;
-  - đợt 2 (`app/src/mpt_api.rs`): profiles (GET/POST/DELETE), accounts (GET/POST), account-names, clientlog, cid-events,
-    gateway-map (GET/POST), gateway-cids, gateway-sync, gateway-automap;
-  - đợt 3 (`app/src/ai_api.rs`): llm-config (GET/POST), llm-config/test, llm-ask, risk-analysis.
-- **Python chỉ còn**: update-check, update-apply, và JSON hỏng/kiểu lạ (để giữ đúng câu lỗi của Python). Worker Node không còn chạy.
-  Python vẫn tự chuyển đổi mật khẩu cũ lúc khởi động.
-- Công tắc: `MPT_RUST_OFF=mpt` đưa toàn bộ phần đợt 2 (kể cả bundle/csv có đồng bộ) về Python; `MPT_RUST_OFF=ai` đưa phần đợt 3 về Python.
-- Bản chạy thử: `dist/rust/mpt-dashboard.exe --root . --port 8787` (thư mục `dist/` bị git bỏ qua). Log ở `logs/rust-front-door.log`.
-  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. `dist/rust/` đang là bản build đợt 3.
+  - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle, `clock`) và chương trình stdin/stdout cùng tên.
+  - `app`: chương trình `mpt-dashboard` = cả ứng dụng. Không có `--port` (bấm đúp `MPT Call Dashboard.exe`):
+    chế độ ứng dụng (`launcher.rs`, ADR-021). Có `--port`: chỉ máy chủ.
+- **Rust tự trả lời mọi yêu cầu** (ADR-020), kể cả update-check/apply (`update.rs`). Máy chủ Python chỉ chạy khi có
+  `--python`/MPT_PYTHON, chỉ để dùng công tắc MPT_RUST_OFF (`mpt`, `ai`, `report-bundle`, ...).
+- Gói thử: `.\build\build.ps1` -> `dist\MPT Call Dashboard\` (18 MB, không Python/Node). Thư mục `dist/` bị git bỏ qua.
   Phiên Claude chạy bản thử ở chế độ nền bị giới hạn 2 giờ, hết giờ thì tiến trình tự tắt (không phải lỗi ứng dụng).
-- Bản sao lưu DB trước lần sắp lại đầu tiên (`data/calls.sqlite3.truoc-rust.bak`) đã xóa theo yêu cầu người dùng ngày 04/12.
+- Exe là ứng dụng cửa sổ (`windows_subsystem`): chạy từ terminal thì không in gì ra màn hình.
 
 ## Mục tiêu theo đợt: bỏ dần tiến trình Python/Node (người dùng hỏi ngày 04/12)
 | Sau đợt | Python còn làm | Worker Node |
 |---|---|---|
 | 1 | đồng bộ MPT, profile, gateway, CID, AI, rủi ro, cập nhật | còn (Python gọi khi `sync=update/force/auto`), tốn vài GB RAM |
 | 2 | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
-| 3 (hiện tại) | cập nhật | — |
-| 4 | **không còn**: gỡ `backend.rs`, exe duy nhất ~15 MB | — |
+| 3 | cập nhật | — |
+| 4.1–4.3 (hiện tại) | không còn trong gói; chỉ chạy khi có `--python` (MPT_RUST_OFF) | — |
+| 4.4 | **không còn**: gỡ `backend.rs`, exe duy nhất 13,8 MB | — |
 
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đợt 1-3 đã gộp vào `main` và đã push (04/12). Hỏi người dùng trước mỗi lần push.
+- Đợt 1-3 đã gộp vào `main` và đã push (04/12). Đợt 4.1–4.3 nằm trên `claude/rust-handoff-dot-4-596ea9`, chưa gộp, chưa push.
+  Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
@@ -54,7 +50,8 @@ Bắt đầu phiên mới:
 ## Cách kiểm tra (luôn chạy trước khi commit)
 | Lệnh | Kiểm tra gì |
 |---|---|
-| `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` | Dựng dữ liệu mẫu tổng hợp (`make_fixture.py`, không có dữ liệu thật), chạy máy chủ Python, cửa trước Rust và MPT giả lập (`mock_mpt.mjs`), so 87 ca theo ADR-004 rồi so trạng thái DB/cache (`dump_state.py`). Phải 100%. |
+| `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` | Dựng dữ liệu mẫu tổng hợp (`make_fixture.py`, không có dữ liệu thật), chạy máy chủ Python, bản Rust (không có Python) và MPT/AI giả lập, so 119 ca theo ADR-004 rồi so trạng thái DB/cache (`dump_state.py`). Phải 100%. |
+| `REPLAY_GOLDEN=rust/app-cases/golden-20000.json.gz node rust/app-cases/replay.mjs <exe>` | Chỉ chạy bản Rust, so với bộ ca cố định (ADR-022). Dùng sau khi bỏ Python. `REPLAY_RECORD=<file>` ghi lại bộ ca (khi mọi ca khớp Python). |
 | `node rust/analytics-proto/bench/parity.js <thư mục có data/> <analytics-proto.exe> <profile> <from> <to>` | Phần phân tích Rust so với `analytics-worker.js` thật (15 kịch bản). Chạy trên DB thật, chỉ trên máy người dùng. |
 | `cargo test --release --workspace`, `cargo clippy --release --workspace` | Test Rust, không cảnh báo. |
 | `python -m pytest -q tests`, `node --test tests/core.test.mjs` | Bản Python/JS vẫn đúng. |
@@ -94,25 +91,34 @@ Bắt đầu phiên mới:
   hình (Python không trả lời); giờ trong CSV/sự kiện chỉ nhận dạng `YYYY-MM-DD HH:MM:SS` (pandas tự đoán thêm dạng khác).
 - Chưa thử với AI thật: người dùng thử "Kiểm tra kết nối", hỏi AI, phân tích rủi ro trên cửa sổ thật.
 
-## Đợt 4 — trình khởi chạy, đóng gói, bỏ Python (VIỆC KẾ TIẾP)
-**4.1 Trình khởi chạy**: `scripts/mpt_dashboard_app.py`, 274 dòng.
-- Mutex chống mở hai lần; tìm Edge/Chrome; mở cửa sổ `--app` với `--user-data-dir data/edge`; kill cửa sổ cũ của cùng profile; phát hiện cửa sổ đóng rồi tắt máy chủ.
-- `MPT_DASHBOARD_DEBUG=1` mở `?diag` và DevTools.
-- Ứng dụng không có cửa sổ console (`#![windows_subsystem = "windows"]`), và không được làm nháy cửa sổ terminal khi gọi tiến trình con.
+## Đợt 4 — trình khởi chạy, đóng gói, bỏ Python
+Người dùng chọn (04/12): câu lỗi riêng cho đầu vào sai (ADR-020); `apply-update.ps1` xóa file bản Python sau khi chép
+thành công; phiên bản 2.0.0; **dừng trước 4.4** để người dùng thử exe thật.
 
-**4.2 Tự cập nhật**: `check_update` / `apply_update` (dòng 2062–2128), `build/apply-update.ps1`, `RELEASES_API` (GitHub releases).
-- Bản Python đang chạy sẽ tải bản Rust đầu tiên qua chính cơ chế này.
-- Gói zip phải chứa `MPT Call Dashboard/MPT Call Dashboard.exe` và `apply-update.ps1` (bản Python kiểm tra hai file này), nên **đặt tên exe Rust là `MPT Call Dashboard.exe`**.
+**Xong (4.1–4.3):**
+- `launcher.rs` (ADR-021): mutex cùng tên bản Python, tìm Edge/Chrome, `--app` + `--user-data-dir data\edge`, Job Object
+  "đóng là kill" (biết cửa sổ đóng khi job hết tiến trình). `MPT_DASHBOARD_DEBUG=1` mở DevTools (bản Python cũng chỉ làm vậy,
+  không có `?diag`). Hộp thoại lỗi bằng MessageBoxW.
+- `update.rs`: update-check (GitHub, cache 6 giờ), update-apply (chỉ chế độ ứng dụng; tải zip + .sha256, kiểm, giải nén,
+  chạy `apply-update.ps1` của gói mới, thoát sau 1 giây).
+- `build/build.ps1` (cargo, exe đổi tên `MPT Call Dashboard.exe`, icon qua `app/build.rs` + embed-resource),
+  `build/apply-update.ps1` (đóng Edge của hồ sơ, chép, xóa `_internal`/`node.exe`/`analytics-worker.js` khi thành công).
+  `release.ps1` không đổi. `version.json` = 2.0.0.
+- Đã thử trên máy: gói chạy được, lần hai không mở thêm, đóng cửa sổ thì exe thoát, kill exe thì Edge đóng; update-check
+  gọi GitHub thật; mô phỏng cập nhật thư mục bản Python sang bản Rust bằng `apply-update.ps1`.
+- **Chưa thử:** tải gói thật từ GitHub (chưa có bản phát hành 2.0.0), máy không có Edge, máy khác.
 
-**4.3 Đóng gói**: thay `build/build.ps1` (PyInstaller) và `release.ps1`.
-- Gói = exe + `V2_0_Call_Dashboard_MPT.html` + `dashboard-core.js` + `dashboard.css` + `vendor/` + `favicon.ico` + `version.json`.
-- Không còn `node.exe` và `_internal/` (bản cũ ~183 MB, bản mới khoảng 15 MB).
+**Người dùng thử** (trước 4.4): chạy `dist\MPT Call Dashboard\MPT Call Dashboard.exe` với `config/`, `data/` thật chép vào
+cạnh exe (hoặc phát hành 2.0.0 rồi cập nhật từ bản 1.0.1). Lần đầu bản Rust tự sắp lại DB (ADR-013, ~10 phút DB thật).
 
-**4.4 Bỏ Python ("lift")**:
-- Trước đó phải ghi lại đầu ra của `replay.mjs` thành ca kiểm tra cố định có ghim "hôm nay" (thêm biến môi trường kiểu `MPT_TODAY`), để vẫn kiểm tra được khi không còn bản Python tham chiếu.
-- Gỡ `backend.rs` (chuyển tiếp) và `MPT_RUST_OFF`.
-- Gắn tag `last-python`, dời `scripts/*.py`, `analytics-worker.js`, `dashboard-csv-worker.js`, các test Python và file PyInstaller vào `legacy/` (ADR-009).
-- `dashboard-core.js` ở lại vì giao diện vẫn dùng (ADR-002); mọi sửa logic phải sửa cả bản Rust và chạy lại `parity.js`.
+**4.4 Bỏ Python ("lift")**, sau khi người dùng duyệt:
+- Gỡ `backend.rs`, `MPT_RUST_OFF`, `--python`, `Config.python` và các nhánh `s.off` trong `api.rs`/`main.rs`.
+- Gắn tag `last-python` (trên commit trước khi dời), dời `scripts/*.py`, `analytics-worker.js`, `Run Dashboard.*`,
+  `scripts/run-app.ps1`, test Python, `build/mpt_dashboard.spec`, `build/requirements-build.txt`, `requirements.txt` vào `legacy/` (ADR-009).
+- `make_fixture.py`/`dump_state.py` còn dùng Python làm công cụ test: sửa `sys.path` sang `legacy/scripts`.
+  Sau đó bộ so chính là `REPLAY_GOLDEN=...`; `replay.mjs` chế độ so Python chỉ chạy được khi checkout tag `last-python`.
+- `dashboard-core.js` ở lại vì giao diện vẫn dùng (ADR-002); `dashboard-csv-worker.js` giao diện vẫn gọi (câu hỏi mở trong MAP.md).
+- Cập nhật `build/README.md` (bỏ phần PyInstaller còn sót nếu có), `tests/test_dashboard.py` các test còn đọc file giao diện thì giữ.
 
 ## Việc tồn đọng, cải tiến có thể làm
 - Thông báo sắp lại DB (`.maintenance-banner`) mới kiểm tra bằng mã. Người dùng đang kiểm tra trên cửa sổ thật.

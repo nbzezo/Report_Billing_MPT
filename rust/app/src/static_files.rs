@@ -42,6 +42,7 @@ pub fn error_page(status: StatusCode, message: Option<&str>) -> Response {
             "Forbidden",
             "Request forbidden -- authorization will not help",
         ),
+        501 => ("Not Implemented", "Server does not support this operation"),
         _ => (status.canonical_reason().unwrap_or(""), ""),
     };
     let message = message.unwrap_or(phrase);
@@ -68,6 +69,20 @@ fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+/// Đường dẫn/phương thức không có route: như do_GET/do_POST/do_DELETE của bản Python (404) và
+/// http.server với phương thức khác (501). HEAD không có file: 404 (ADR-020).
+pub async fn not_routed(method: axum::http::Method) -> Response {
+    use axum::http::Method;
+    if [Method::GET, Method::HEAD, Method::POST, Method::DELETE].contains(&method) {
+        error_page(StatusCode::NOT_FOUND, None)
+    } else {
+        error_page(
+            StatusCode::NOT_IMPLEMENTED,
+            Some(&format!("Unsupported method ('{method}')")),
+        )
+    }
 }
 
 /// email.utils.formatdate(usegmt=True)

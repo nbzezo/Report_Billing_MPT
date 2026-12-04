@@ -106,7 +106,7 @@ pub fn compute(
         })
         .collect();
     let today_local = time::date_string(
-        time::epoch_to_local(chrono::Utc::now().timestamp_millis() as f64).div_euclid(86_400),
+        time::epoch_to_local(crate::clock::now().timestamp_millis() as f64).div_euclid(86_400),
     );
     let live_cutoff: Option<String> = (last_date == Some(today_local.as_str())
         && latest_stamp.chars().take(10).collect::<String>() == last_date.unwrap_or_default())

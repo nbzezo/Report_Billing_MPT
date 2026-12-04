@@ -98,3 +98,21 @@ Status: accepted (2026-12-04)
 Context: Bản Python gọi Claude/Gemini qua SDK, câu lỗi là chữ tiếng Anh của SDK. Bản Rust gọi thẳng HTTP (ADR-008), không có SDK.
 Decision: Lỗi của Claude và Gemini theo cùng mẫu với DeepSeek/Cổng LLM: "{nhãn} trả lỗi HTTP {mã}: {300 ký tự đầu của thân}", "Không kết nối được {nhãn}: {lý do}". Địa chỉ API lấy từ `ANTHROPIC_BASE_URL` / `GOOGLE_GEMINI_BASE_URL` nếu có (giống SDK), mặc định api.anthropic.com / generativelanguage.googleapis.com.
 Consequences: Bộ so chỉ so mã trạng thái (không so chữ) ở ca lỗi của Claude/Gemini. Câu lỗi kiểm tra đầu vào (thiếu key/model) vẫn giống hệt.
+
+## ADR-020: Đầu vào sai có câu lỗi riêng của bản Rust; Rust không còn chuyển tiếp sang Python
+Status: accepted (2026-12-04)
+Context: Tới đợt 3, cửa trước Rust còn chuyển sang Python các yêu cầu có JSON hỏng/không phải object, số nguyên sai (offset/limit), kiểu lạ (account-names), HEAD, phương thức lạ và đường dẫn không có route, để giữ đúng chữ lỗi tiếng Anh của Python (json.loads, int(), AttributeError). Gói phát hành không còn Python.
+Decision: Rust tự trả lời mọi yêu cầu. Cùng mã HTTP như Python (mã lỗi của từng handler, 413 khi quá 2 MB); câu lỗi tiếng Việt riêng cho JSON hỏng, JSON không phải object, offset/limit sai, names sai kiểu. Câu lỗi Python vốn đã tiếng Việt (Content-Type, quá 2 MB) giữ nguyên chữ. HEAD = GET bỏ thân (Python trả cả file ngoài danh sách cho phép qua HEAD: bản Rust trả 404). Đường dẫn/phương thức không có route: trang lỗi của http.server (404, 501). Máy chủ Python chỉ chạy khi có `--python`/MPT_PYTHON, cho MPT_RUST_OFF tới khi gỡ ở 4.4.
+Consequences: Bộ so chỉ so mã trạng thái và có trường error ở các ca này (`errorShape`).
+
+## ADR-021: Trình khởi chạy trong cùng exe, trình duyệt trong Job Object
+Status: accepted (2026-12-04)
+Context: `mpt_dashboard_app.py` gọi PowerShell (Get-CimInstance) để biết cửa sổ Edge còn mở (mỗi 8 giây) và để đóng Edge khi thoát. Cửa sổ có thể nháy console khi gọi tiến trình con; Edge còn lại khi ứng dụng bị kill.
+Decision: Không có `--port` = chế độ ứng dụng (thư mục gốc = thư mục exe, cổng ngẫu nhiên, mutex cùng tên bản Python, `windows_subsystem = "windows"`). Edge/Chrome chạy trong Job Object "đóng là kill": cửa sổ còn mở khi job còn tiến trình; ứng dụng thoát (kể cả bị kill, kể cả lúc cập nhật) thì Windows đóng Edge. PowerShell chỉ dùng khi hồ sơ `data\edge` đang bị trình duyệt ngoài job giữ (Edge nhận URL rồi tiến trình mới thoát ngay): đóng nó và mở lại một lần. `apply-update.ps1` mới đóng Edge của hồ sơ trước khi mở bản mới (bản Python thoát lúc cập nhật mà không đóng Edge).
+Consequences: Không gọi PowerShell trong lúc chạy bình thường.
+
+## ADR-022: Bộ ca cố định ghim giờ bằng MPT_NOW
+Status: accepted (2026-12-04)
+Context: Sau khi bỏ Python, `replay.mjs` mất bản tham chiếu. Kết quả phụ thuộc ngày giờ (cửa sổ 60 ngày, ngày chưa trọn, cảnh báo hôm nay).
+Decision: Mọi chỗ đọc giờ trong Rust đi qua `analytics::clock::now()`; `MPT_NOW=YYYY-MM-DDTHH:MM:SS` đặt giờ lúc khởi động rồi chạy tiếp theo thời gian thật (đóng băng hẳn làm sai logic "đồng bộ cách đây > 0 giây"). `make_fixture.py` ghim giờ cả trong call_store/ProfileStore. `REPLAY_RECORD` ghi kết quả bản Rust (sau chuẩn hóa) khi mọi ca khớp Python; `REPLAY_GOLDEN` chạy riêng bản Rust với cùng MPT_NOW, số dòng, múi giờ. JSON nhỏ lưu nguyên, lớn lưu băm dạng chuẩn; cổng máy chủ giả lập thay bằng chữ cố định.
+Consequences: Bộ ca `app-cases/golden-20000.json.gz` ghi trên Windows giờ Việt Nam; chạy nơi khác thì đặt TZ theo bộ ca (Linux). Ghi lại khi đổi hành vi có chủ ý (cần bản Python ở tag `last-python`, hoặc sửa tay có duyệt).

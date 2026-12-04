@@ -2,6 +2,7 @@
 //! máy chủ Rust (ADR-012), hoặc qua chương trình `analytics-proto` nói giao thức stdin/stdout.
 
 mod billing;
+pub mod clock;
 mod cube;
 mod dataset;
 mod details;

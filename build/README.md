@@ -1,12 +1,12 @@
 # Đóng gói bản portable (ứng dụng Windows)
 
-Tạo một thư mục chạy độc lập, **không cần cài Python**, copy sang máy khác là chạy.
+Tạo một thư mục chạy độc lập (một exe Rust, không cần Python/Node), copy sang máy khác là chạy.
 
 ## Yêu cầu trên máy build
 
-- Windows 10/11, Python 3.11+, Node.js 22.5+
+- Windows 10/11, Rust stable (`cargo`), Windows SDK (`rc.exe`, để gắn icon vào exe)
 
-Script tự tạo `build\_venv\` và cài đúng phiên bản dependency đã khóa.
+Thư mục build của cargo đặt ngoài repo: `CARGO_TARGET_DIR`, mặc định `%LOCALAPPDATA%\mpt-dashboard-target`.
 
 ## Build
 
@@ -18,13 +18,11 @@ Kết quả: `dist\MPT Call Dashboard\`
 
 ```
 MPT Call Dashboard\
-├─ MPT Call Dashboard.exe        ← chạy cái này
-├─ _internal\                    ← Python runtime + cryptography (rất gọn)
+├─ MPT Call Dashboard.exe        ← chạy cái này (máy chủ + phân tích + cửa sổ, ~14 MB)
 ├─ V2_0_Call_Dashboard_MPT.html  ← file rời, sửa nóng được
 ├─ dashboard-core.js             ← logic thuần dùng chung
 ├─ dashboard-csv-worker.js       ← Web Worker (tổng hợp ngoài luồng UI)
-├─ analytics-worker.js           ← analytics backend đọc SQLite trực tiếp
-├─ node.exe                      ← Node runtime được đóng gói sẵn
+├─ apply-update.ps1              ← chạy khi tự cập nhật
 └─ vendor\                       ← plotly + font
 ```
 
@@ -46,17 +44,16 @@ Copy **cả thư mục** `MPT Call Dashboard\`. Kể cả `config\` → mật kh
 ## Yêu cầu trên máy chạy
 
 - Windows 10 / 11
-- **Microsoft Edge** (có sẵn trên mọi máy Win10/11) hoặc **Google Chrome**. Node đã
-  nằm trong thư mục portable, máy đích không cần cài thêm. Thiếu cả hai trình duyệt
-  thì app báo lỗi kèm hướng dẫn.
+- **Microsoft Edge** (có sẵn trên mọi máy Win10/11) hoặc **Google Chrome**. Thiếu cả hai
+  trình duyệt thì app báo lỗi kèm hướng dẫn.
 
 ## Ghi chú
 
 - `.exe` **chưa ký số** → Windows SmartScreen có thể cảnh báo "unknown publisher" và một số
   antivirus báo nhầm ở lần đầu. Chấp nhận được khi copy nội bộ giữa máy quen; muốn hết cảnh
   báo thì cần chứng chỉ Authenticode để ký.
-- `.exe` mở lên tắt ngay → build lại với `console=True` trong `build/mpt_dashboard.spec` để
-  đọc traceback.
+- `.exe` mở lên tắt ngay → chạy chế độ máy chủ để xem lỗi:
+  `& '.\MPT Call Dashboard.exe' --port 8787 2>&1 | Out-Host` rồi mở http://127.0.0.1:8787/.
 - `MPT_DASHBOARD_DEBUG=1` → cửa sổ mở kèm DevTools.
 - Icon dùng chung cho `.exe` và cửa sổ ứng dụng: `favicon.ico` ở thư mục gốc.
 ```
@@ -64,7 +61,7 @@ Copy **cả thư mục** `MPT Call Dashboard\`. Kể cả `config\` → mật kh
 ## Phát hành & cập nhật
 
 ```powershell
-.\build\release.ps1 -Version 1.0.1   # ghi version.json, build, tạo dist\MPT-Call-Dashboard-1.0.1.zip
+.\build\release.ps1 -Version 2.0.0   # ghi version.json, build, tạo dist\MPT-Call-Dashboard-2.0.0.zip
 ```
 
 Zip không chứa `config\`, `data\`, `logs\` của máy build; script cũng tạo file `.sha256` cạnh zip.
@@ -74,3 +71,5 @@ Khi mở app, `/api/update-check` so `version.json` với release mới nhất. 
 hiện nút "Cập nhật lên x.y.z". Bấm nút + xác nhận: app tải zip, kiểm SHA256, giải nén, rồi
 `apply-update.ps1` chờ app thoát, chép đè (giữ `config\`, `data\`, `logs\`, `.cache\`), tự mở lại.
 Bản cũ được sao lưu ở `.update-backup\` và tự khôi phục nếu chép lỗi. Chỉ chạy được với bản `.exe`.
+Bản Python (1.x) cập nhật lên 2.0.0 qua đúng cơ chế này: `apply-update.ps1` của gói mới xóa `_internal\`, `node.exe`,
+`analytics-worker.js` sau khi chép thành công.

@@ -3,10 +3,12 @@
 Dùng: python make_fixture.py <thư mục gốc> [số dòng] [URL MPT giả lập]
 Chạy qua chính ProfileStore/CallStore của bản Python để dữ liệu đi đúng đường nạp thật.
 Ngày tính lùi từ hôm nay nên dữ liệu luôn nằm trong cửa sổ lưu 60 ngày.
+MPT_NOW=YYYY-MM-DDTHH:MM:SS ghim "bây giờ" (cả trong call_store/ProfileStore) cho bộ ca cố định.
 """
 import csv
 import io
 import json
+import os
 import random
 import sys
 from datetime import date, datetime, timedelta
@@ -16,6 +18,23 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import call_store  # noqa: E402
 import mpt_dashboard_server as server  # noqa: E402
+
+if os.environ.get("MPT_NOW"):
+    _PINNED = datetime.strptime(os.environ["MPT_NOW"], "%Y-%m-%dT%H:%M:%S")
+
+    class _PinnedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _PINNED if tz is None else _PINNED.astimezone(tz)
+
+    class _PinnedDate(date):
+        @classmethod
+        def today(cls):
+            return _PINNED.date()
+
+    datetime, date = _PinnedDateTime, _PinnedDate
+    for _module in (call_store, server):
+        _module.datetime, _module.date = _PinnedDateTime, _PinnedDate
 
 PROFILE = "fixture-profile"
 DAYS = 20

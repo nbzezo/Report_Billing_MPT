@@ -1,7 +1,11 @@
 // So máy chủ Python gốc với cửa trước Rust trên cùng dữ liệu mẫu tổng hợp (ADR-004, ADR-006).
 // Dùng: node replay.mjs <mpt-dashboard.exe> [số dòng mẫu] [lọc tên ca]
-// Mỗi lần chạy dựng dữ liệu mới theo ngày hôm nay (make_fixture.py), chép thành hai thư mục gốc
+// Mỗi lần chạy dựng dữ liệu mới theo "bây giờ" (make_fixture.py), chép thành hai thư mục gốc
 // riêng (thao tác ghi bên này không ảnh hưởng bên kia), chạy hai máy chủ rồi gửi cùng các yêu cầu.
+// "Bây giờ" được ghim (MPT_NOW) cho bản Rust và dữ liệu mẫu.
+//   REPLAY_RECORD=<file.json.gz>: khi mọi ca khớp, ghi kết quả thành bộ ca cố định (golden).
+//   REPLAY_GOLDEN=<file.json.gz>: không chạy Python; so bản Rust với bộ ca cố định, cùng MPT_NOW,
+//     số dòng và múi giờ lúc ghi (tham số số dòng bị bỏ qua).
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +13,8 @@ import path from 'node:path';
 import net from 'node:net';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { startMock } from './mock_mpt.mjs';
 import { startMockAi } from './mock_ai.mjs';
 
@@ -16,6 +22,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
 const [rustExe, rowArg, filter] = process.argv.slice(2);
 const python = process.env.MPT_PYTHON || 'python';
+const golden = process.env.REPLAY_GOLDEN ? JSON.parse(zlib.gunzipSync(fs.readFileSync(process.env.REPLAY_GOLDEN))) : null;
+const recordFile = process.env.REPLAY_RECORD;
+const pad = n => String(n).padStart(2, '0');
+const t0 = new Date();
+// Dữ liệu mẫu (make_fixture.py) và bản Rust dùng chung "bây giờ" ghim; Python dùng giờ thật (chênh vài giây).
+process.env.MPT_NOW = golden ? golden.now
+  : `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}-${pad(t0.getDate())}T${pad(t0.getHours())}:${pad(t0.getMinutes())}:${pad(t0.getSeconds())}`;
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+if (golden && golden.timeZone !== timeZone) process.env.TZ = golden.timeZone;
+const rows = golden ? String(golden.rows) : rowArg || '30000';
 const RUNTIME_FILES = ['V2_0_Call_Dashboard_MPT.html', 'dashboard-core.js', 'dashboard.css', 'dashboard-csv-worker.js',
   'analytics-worker.js', 'favicon.ico', 'version.json', 'vendor'];
 
@@ -39,21 +55,22 @@ const mock = await startMock();
 const mockAi = await startMockAi();
 process.env.ANTHROPIC_BASE_URL = mockAi.url;
 process.env.GOOGLE_GEMINI_BASE_URL = mockAi.url;
-const fixture = JSON.parse(execFileSync(python, [path.join(here, 'make_fixture.py'), rootA, rowArg || '30000', mock.url], { encoding: 'utf8' }).trim().split('\n').pop());
+const fixture = JSON.parse(execFileSync(python, [path.join(here, 'make_fixture.py'), rootA, rows, mock.url], { encoding: 'utf8' }).trim().split('\n').pop());
 for (const f of RUNTIME_FILES) if (fs.existsSync(path.join(repo, f))) fs.cpSync(path.join(repo, f), path.join(rootA, f), { recursive: true });
 fs.mkdirSync(path.join(rootA, 'scripts'), { recursive: true });
 fs.cpSync(path.join(repo, 'scripts'), path.join(rootA, 'scripts'), { recursive: true, filter: s => !s.includes('__pycache__') });
 fs.cpSync(rootA, rootB, { recursive: true });
 
 const [portA, portB] = [await freePort(), await freePort()];
+// Bản Rust chạy không có Python (không --python): mọi ca phải được Rust tự trả lời.
 const procs = [
-  spawn(python, [path.join(rootA, 'scripts', 'mpt_dashboard_server.py'), '--root', rootA, '--port', String(portA)], { cwd: rootA, stdio: 'ignore' }),
-  spawn(rustExe, ['--root', rootB, '--port', String(portB), '--python', python], { cwd: rootB, stdio: ['ignore', 'ignore', 'inherit'],
+  spawn(rustExe, ['--root', rootB, '--port', String(portB)], { cwd: rootB, stdio: ['ignore', 'ignore', 'inherit'],
     env: { ...process.env, MPT_AUTO_COMPACT: '0' } }),
 ];
+if (!golden) procs.push(spawn(python, [path.join(rootA, 'scripts', 'mpt_dashboard_server.py'), '--root', rootA, '--port', String(portA)], { cwd: rootA, stdio: 'ignore' }));
 const stop = () => procs.forEach(p => { try { p.kill(); } catch (_) {} });
 process.on('exit', stop);
-await Promise.all([waitPort(portA), waitPort(portB)]);
+await Promise.all(golden ? [waitPort(portB)] : [waitPort(portA), waitPort(portB)]);
 
 // ------------------------------------------------------------------ các ca
 const P = fixture.profile, from = fixture.from, to = fixture.to;
@@ -98,7 +115,17 @@ const cases = [
   ['billing-report', '/api/billing-report', json({ params: base, cfg: billingCfg() })],
   ['billing-report giờ', '/api/billing-report', json({ params: base, cfg: billingCfg({ groupBy: 'hour', onlyConnected: false, account: '101' }) })],
   ['billing-detail', '/api/billing-detail', json({ params: base, cfg: billingCfg(), offset: 2, limit: 15 })],
-  ['billing JSON hỏng', '/api/billing-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{hỏng' }],
+  // ADR-020: JSON hỏng / không phải object / số nguyên sai có câu lỗi riêng của Rust: chỉ so mã và có trường error.
+  ['billing JSON hỏng', '/api/billing-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{hỏng', normalize: errorShape }],
+  ['billing JSON là mảng', '/api/billing-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[1]', normalize: errorShape }],
+  ['billing-detail offset lạ', '/api/billing-detail', { ...json({ params: base, cfg: billingCfg(), offset: 'abc' }), normalize: errorShape }],
+  ['call-details offset lạ', `/api/call-details?${q({ ...base, offset: 'abc' })}`, { normalize: errorShape }],
+  ['account-names kiểu lạ', '/api/account-names', { ...json({ names: ['x'] }), normalize: errorShape }],
+  ['profiles JSON hỏng', '/api/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{', normalize: errorShape }],
+  ['sai Content-Type', '/api/llm-ask', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' }],
+  ['PUT 501', '/api/profiles', { method: 'PUT', body: '{}' }],
+  ['GET đường dẫn API lạ', '/api/khong-co'],
+  ['POST trang chủ', '/', json({})],
   ['calldata.csv', `/api/calldata.csv?${q({ ...base, sync: 'none' })}`],
   ['calldata.csv lọc', `/api/calldata.csv?${q({ ...base, sync: 'none', account_id: '101,acc-x', dest_number: '' })}`],
   ['ngày sai', `/api/report-bundle?${q({ ...base, from_day: 'abc', sync: 'none' })}`],
@@ -209,37 +236,78 @@ function compareBodies(a, b, type, normalize = v => v) {
 const VOLATILE = ['x-mpt-synced-at'];
 let failed = 0;
 const totals = { python: 0, rust: 0 };
+// Bộ ca cố định: JSON lưu nguyên giá trị đã chuẩn hóa (nhỏ) hoặc băm của dạng chuẩn (khóa xếp thứ tự);
+// thân khác lưu băm từng byte.
+const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+const sha = data => crypto.createHash('sha256').update(data).digest('hex');
+// Cổng của máy chủ giả lập đổi mỗi lần chạy: thay bằng tên cố định trước khi ghi/so.
+const scrub = text => text.split(new URL(mock.url).host).join('MOCK').split(new URL(mockAi.url).host).join('MOCK_AI');
+function goldenOf(r, normalize = v => v) {
+  const headers = Object.fromEntries(HEADERS.filter(h => !VOLATILE.includes(h)).map(h => [h, r.headers[h]]));
+  let body;
+  if (/json/.test(r.headers['content-type'] || '')) {
+    const value = normalize(JSON.parse(scrub(r.body.toString('utf8'))));
+    const text = JSON.stringify(canonical(value));
+    body = text.length < 20000 ? { json: value } : { jsonSha: sha(text), length: text.length };
+  } else body = { sha: sha(scrub(r.body.toString('latin1'))), length: r.body.length };
+  return { status: r.status, headers, body };
+}
+const recorded = [];
 for (const [name, url, opt] of cases) {
-  const a = await call(portA, url, opt), b = await call(portB, url, opt);
-  totals.python += a.ms; totals.rust += b.ms;
+  const b = await call(portB, url, opt);
   const problems = [];
-  if (a.status !== b.status) problems.push(`status ${a.status} vs ${b.status}`);
-  for (const h of HEADERS) if (!VOLATILE.includes(h) && a.headers[h] !== b.headers[h]) problems.push(`header ${h}: ${a.headers[h]} vs ${b.headers[h]}`);
-  const d = compareBodies(a.body, b.body, a.headers['content-type'], opt && opt.normalize);
-  if (d) problems.push(d);
+  let a = null;
+  if (golden) {
+    const want = golden.cases[name];
+    if (!want) problems.push('không có trong bộ ca cố định');
+    else {
+      try { assert.deepStrictEqual(goldenOf(b, opt && opt.normalize), want); }
+      catch (e) { problems.push('khác bộ ca cố định: ' + String(e.message).split('\n').slice(0, 12).join('\n      ')); }
+    }
+  } else {
+    a = await call(portA, url, opt);
+    totals.python += a.ms;
+    if (a.status !== b.status) problems.push(`status ${a.status} vs ${b.status}`);
+    for (const h of HEADERS) if (!VOLATILE.includes(h) && a.headers[h] !== b.headers[h]) problems.push(`header ${h}: ${a.headers[h]} vs ${b.headers[h]}`);
+    const d = compareBodies(a.body, b.body, a.headers['content-type'], opt && opt.normalize);
+    if (d) problems.push(d);
+    recorded.push([name, goldenOf(b, opt && opt.normalize)]);
+  }
+  totals.rust += b.ms;
   // REPLAY_DUMP=<thư mục>: ghi thân hai bên của ca lệch để xem toàn bộ khác biệt.
   if (problems.length && process.env.REPLAY_DUMP) {
     fs.mkdirSync(process.env.REPLAY_DUMP, { recursive: true });
     const safe = name.replace(/[^\p{L}\p{N}]+/gu, '_');
-    fs.writeFileSync(path.join(process.env.REPLAY_DUMP, `${safe}.python`), a.body);
+    if (a) fs.writeFileSync(path.join(process.env.REPLAY_DUMP, `${safe}.python`), a.body);
     fs.writeFileSync(path.join(process.env.REPLAY_DUMP, `${safe}.rust`), b.body);
   }
   if (problems.length) failed++;
-  console.log(`${problems.length ? 'KHÁC ' : 'KHỚP '} ${name}: python ${Math.round(a.ms)} ms, rust ${Math.round(b.ms)} ms${problems.length ? '\n    ' + problems.join('\n    ') : ''}`);
+  console.log(`${problems.length ? 'KHÁC ' : 'KHỚP '} ${name}: ${a ? `python ${Math.round(a.ms)} ms, ` : ''}rust ${Math.round(b.ms)} ms${problems.length ? '\n    ' + problems.join('\n    ') : ''}`);
 }
 // Trạng thái DB và file cache sau mọi ca phải giống nhau (bỏ cột thời gian thực).
 if (!filter) {
   const dump = root => execFileSync(python, [path.join(here, 'dump_state.py'), root], { encoding: 'utf8', maxBuffer: 1 << 30 });
-  const [da, db] = [dump(rootA), dump(rootB)];
-  if (da !== db) {
+  const db = dump(rootB);
+  const stateSha = sha(scrub(db));
+  const da = golden ? null : dump(rootA);
+  if (golden ? golden.stateSha !== stateSha : da !== db) {
     failed++;
-    const la = da.split('\n'), lb = db.split('\n');
-    const i = la.findIndex((l, k) => l !== lb[k]);
-    console.log(`KHÁC  trạng thái DB/cache: dòng ${i + 1}\n    python: ${la[i]}\n    rust:   ${lb[i]}`);
-  } else console.log(`KHỚP  trạng thái DB/cache (${da.split('\n').length} dòng)`);
+    if (golden) console.log(`KHÁC  trạng thái DB/cache: băm ${stateSha} khác bộ ca cố định`);
+    else {
+      const la = da.split('\n'), lb = db.split('\n');
+      const i = la.findIndex((l, k) => l !== lb[k]);
+      console.log(`KHÁC  trạng thái DB/cache: dòng ${i + 1}\n    python: ${la[i]}\n    rust:   ${lb[i]}`);
+    }
+  } else console.log(`KHỚP  trạng thái DB/cache (${db.split('\n').length} dòng)`);
+  if (recordFile && !failed) {
+    fs.writeFileSync(recordFile, zlib.gzipSync(JSON.stringify({ now: process.env.MPT_NOW, rows: Number(rows), timeZone,
+      cases: Object.fromEntries(recorded), stateSha }, null, 1)));
+    console.log(`Đã ghi bộ ca cố định: ${recordFile}`);
+  } else if (recordFile) console.log('Không ghi bộ ca cố định vì có ca khác.');
   cases.push(['trạng thái DB/cache']);
 }
-console.log(`\n${cases.length - failed}/${cases.length} ca khớp; tổng python ${Math.round(totals.python)} ms, rust ${Math.round(totals.rust)} ms`);
+console.log(`\n${cases.length - failed}/${cases.length} ca khớp${golden ? ' (so với bộ ca cố định)' : `; tổng python ${Math.round(totals.python)} ms`}, rust ${Math.round(totals.rust)} ms`);
 stop();
 mock.close();
 mockAi.close();

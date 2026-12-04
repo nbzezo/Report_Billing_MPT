@@ -545,12 +545,12 @@ class ServerSafetyTests(unittest.TestCase):
         self.assertNotIn("0901234567", narrative.call_args.args[2][0]["content"])
 
     def test_build_script_preserves_runtime_across_failed_builds(self):
+        # Bản Rust (2.0.0): build xong mới xóa file chương trình cũ, không bao giờ xóa dữ liệu runtime.
         script = (ROOT / "build" / "build.ps1").read_text(encoding="utf-8")
-        self.assertIn("Copy-Item -LiteralPath $source", script)
-        self.assertNotIn("Move-Item -LiteralPath $source", script)
-        self.assertGreater(script.index("if (Test-Path $appDir)"),
-                           script.index("$runtimePreserve"))
-        self.assertIn("build\\_venv", script)
+        self.assertIn("$runtimeDirs = @('config', 'data', '.cache', 'logs')", script)
+        self.assertIn("Where-Object { $_.Name -notin $runtimeDirs }", script)
+        self.assertGreater(script.index("Remove-Item -Recurse -Force"), script.index("cargo build"))
+        self.assertIn("'MPT Call Dashboard.exe'", script)
 
 
 class CallStoreTests(unittest.TestCase):

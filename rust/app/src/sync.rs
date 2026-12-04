@@ -192,7 +192,7 @@ pub async fn sync_calldata(
     if start > end {
         return Err("Từ ngày phải trước hoặc bằng Đến ngày.".into());
     }
-    let today = chrono::Local::now().date_naive();
+    let today = analytics::clock::now().date_naive();
     if end > today {
         return Err("Đến ngày không được nằm trong tương lai.".into());
     }

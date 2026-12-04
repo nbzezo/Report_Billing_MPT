@@ -20,7 +20,7 @@ fn state_file(s: &AppState) -> std::path::PathBuf {
     s.root.join("data").join("compact-state.json")
 }
 fn now_iso() -> String {
-    chrono::Local::now()
+    analytics::clock::now()
         .format("%Y-%m-%dT%H:%M:%S%:z")
         .to_string()
 }
@@ -38,7 +38,7 @@ fn due(s: &AppState) -> bool {
     match last {
         None => true,
         Some(at) => {
-            chrono::Local::now().timestamp() - at.timestamp() > WEEK_SECS
+            analytics::clock::now().timestamp() - at.timestamp() > WEEK_SECS
                 || s.store.needs_compact().unwrap_or(false)
         }
     }

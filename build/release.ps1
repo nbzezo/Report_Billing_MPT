@@ -1,5 +1,5 @@
 # Đóng gói zip phát hành (không chứa config/data/logs của máy build) rồi in lệnh đăng GitHub Release.
-#   .\build\release.ps1 -Version 1.0.1
+#   .\build\release.ps1 -Version 2.0.0
 param([Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

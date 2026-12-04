@@ -1,6 +1,5 @@
 //! API dữ liệu trả lời tại chỗ bằng Rust (đợt 1). Mỗi handler làm đúng như handler cùng tên
-//! trong scripts/mpt_dashboard_server.py; phần cần MPT (đồng bộ) hoặc lỗi khó tái tạo đúng
-//! từng chữ (JSON hỏng) thì chuyển tiếp nguyên yêu cầu sang Python.
+//! trong scripts/mpt_dashboard_server.py; MPT_RUST_OFF đưa từng phần về bản Python.
 
 use crate::AppState;
 use crate::backend::forward;
@@ -238,10 +237,15 @@ pub async fn call_details(State(s): State<Arc<AppState>>, req: Request) -> Respo
             py_int(get(&p, "limit"))
         },
     ) {
-        (Some(o), Some(l)) if !s.off.contains("call-details") => {
-            (o.max(0), (if l == 0 { 25 } else { l }).clamp(1, 200))
+        _ if s.off.contains("call-details") => return forward(&s.backend, req).await,
+        (Some(o), Some(l)) => (o.max(0), (if l == 0 { 25 } else { l }).clamp(1, 200)),
+        // ADR-020: câu lỗi riêng thay cho chữ ValueError của int() bên Python.
+        _ => {
+            return error_response(
+                "offset và limit phải là số nguyên.",
+                StatusCode::BAD_GATEWAY,
+            );
         }
-        _ => return forward(&s.backend, req).await,
     };
     let mut extra = Map::new();
     extra.insert("detailParams".into(), json_query(&p, "detail", json!({})));
@@ -253,12 +257,28 @@ pub async fn call_details(State(s): State<Arc<AppState>>, req: Request) -> Respo
     }
 }
 
-/// Thân JSON như read_json_body; None = để Python xử lý (lỗi định dạng, quá lớn...).
-pub(crate) async fn json_body(req: Request) -> (Option<Map<String, Value>>, Request) {
+/// Thân JSON như read_json_body: rỗng = {}; lỗi = phản hồi lỗi với mã của handler (413 khi quá lớn).
+/// JSON hỏng hoặc không phải object: câu lỗi riêng của bản Rust (ADR-020).
+pub(crate) async fn json_body(
+    req: Request,
+    status: StatusCode,
+) -> Result<Map<String, Value>, Response> {
     let (parts, body) = req.into_parts();
-    let bytes = axum::body::to_bytes(body, MAX_JSON_BODY_BYTES + 1)
-        .await
-        .unwrap_or_default();
+    let Ok(bytes) = axum::body::to_bytes(body, MAX_JSON_BODY_BYTES + 1).await else {
+        return Err(error_response(
+            "JSON request vượt giới hạn 2 MB.",
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ));
+    };
+    if bytes.is_empty() {
+        return Ok(Map::new());
+    }
+    if bytes.len() > MAX_JSON_BODY_BYTES {
+        return Err(error_response(
+            "JSON request vượt giới hạn 2 MB.",
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ));
+    }
     let ok_type = parts
         .headers
         .get(header::CONTENT_TYPE)
@@ -270,17 +290,20 @@ pub(crate) async fn json_body(req: Request) -> (Option<Map<String, Value>>, Requ
                 .trim()
                 .eq_ignore_ascii_case("application/json")
         });
-    let parsed = if bytes.is_empty() {
-        Some(Map::new())
-    } else if !ok_type || bytes.len() > MAX_JSON_BODY_BYTES {
-        None
-    } else {
-        std::str::from_utf8(&bytes)
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(t).ok())
-            .and_then(|v| v.as_object().cloned())
-    };
-    (parsed, Request::from_parts(parts, Body::from(bytes)))
+    if !ok_type {
+        return Err(error_response(
+            "Content-Type phải là application/json.",
+            status,
+        ));
+    }
+    match serde_json::from_slice::<Value>(&bytes) {
+        Ok(Value::Object(o)) => Ok(o),
+        Ok(_) => Err(error_response(
+            "Dữ liệu gửi lên phải là một object JSON.",
+            status,
+        )),
+        Err(e) => Err(error_response(format!("JSON không hợp lệ: {e}"), status)),
+    }
 }
 fn obj(v: Option<&Value>) -> Map<String, Value> {
     v.and_then(Value::as_object).cloned().unwrap_or_default()
@@ -304,9 +327,9 @@ pub async fn billing_report(State(s): State<Arc<AppState>>, req: Request) -> Res
     if s.off.contains("billing") {
         return forward(&s.backend, req).await;
     }
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let params = obj(payload.get("params"));
     let mut extra = Map::new();
@@ -322,15 +345,18 @@ pub async fn billing_detail(State(s): State<Arc<AppState>>, req: Request) -> Res
     if s.off.contains("billing") {
         return forward(&s.backend, req).await;
     }
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let (Some(offset), Some(limit)) = (
         body_int(&payload, "offset", 0),
         body_int(&payload, "limit", 5000),
     ) else {
-        return forward(&s.backend, req).await;
+        return error_response(
+            "offset và limit phải là số nguyên.",
+            StatusCode::BAD_REQUEST,
+        );
     };
     let params = obj(payload.get("params"));
     let mut extra = Map::new();

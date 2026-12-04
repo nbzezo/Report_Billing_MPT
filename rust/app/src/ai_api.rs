@@ -2,7 +2,6 @@
 
 use crate::AppState;
 use crate::api::{error_response, json_body, json_response};
-use crate::backend::forward;
 use crate::gateway::py_dumps;
 use crate::llm::{LlmError, PROVIDER_KEYS, Resolved};
 use crate::profiles::{py_str, str_field, truthy};
@@ -39,9 +38,9 @@ pub async fn llm_config_get(State(s): State<Arc<AppState>>) -> Response {
 
 /// POST /api/llm-config
 pub async fn llm_config_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     match s.llm.save(&payload) {
         Ok(v) => json_response(&v, StatusCode::OK),
@@ -51,9 +50,9 @@ pub async fn llm_config_post(State(s): State<Arc<AppState>>, req: Request) -> Re
 
 /// POST /api/llm-config/test: ô để trống = dùng giá trị đã lưu của đúng provider đó.
 pub async fn llm_config_test(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let cfg = (|| -> Result<Resolved, String> {
         let provider = match payload.get("provider") {
@@ -173,9 +172,9 @@ fn ask_messages(s: &AppState, payload: &Map<String, Value>) -> Result<Ask, Strin
 
 /// POST /api/llm-ask {mode, context, scope, question, history}
 pub async fn llm_ask(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let (cfg, mode, messages) = match ask_messages(&s, &payload) {
         Ok(v) => v,
@@ -189,9 +188,9 @@ pub async fn llm_ask(State(s): State<Arc<AppState>>, req: Request) -> Response {
 
 /// POST /api/risk-analysis {profile_id, telco, account_id, from_day, to_day}
 pub async fn risk_analysis(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let (payload, req) = json_body(req).await;
-    let Some(payload) = payload else {
-        return forward(&s.backend, req).await;
+    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+        Ok(p) => p,
+        Err(r) => return r,
     };
     let scope = (|| -> Result<(String, String, String, String, String), String> {
         let profile = if truthy(payload.get("profile_id")) {

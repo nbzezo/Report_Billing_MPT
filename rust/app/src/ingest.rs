@@ -482,7 +482,7 @@ impl Store {
         let db = self.connect().map_err(|e| e.to_string())?;
         let coverage =
             Self::sync_times(&db, profile, scopes, from, to).map_err(|e| e.to_string())?;
-        let now = Local::now();
+        let now = analytics::clock::now();
         let mut stale = Vec::new();
         for (day, times) in coverage {
             let next = NaiveDate::parse_from_str(&day, "%Y-%m-%d")

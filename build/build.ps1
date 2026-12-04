@@ -1,72 +1,34 @@
-# Đóng gói bản portable vào  dist\MPT Call Dashboard\
-#   .\build\build.ps1            # build
-#   .\build\build.ps1 -Clean     # xóa build cũ rồi build
-param([switch]$Clean)
-
+# Đóng gói bản portable vào  dist\MPT Call Dashboard\ : một exe Rust + file giao diện.
+#   .\build\build.ps1
+# Build lại tại chỗ giữ nguyên config\, data\, .cache\, logs\ của thư mục đó.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$work = Join-Path $root 'build\_pyi'
-$dist = Join-Path $root 'dist'
-$appDir = Join-Path $dist 'MPT Call Dashboard'
-$runtimePreserve = Join-Path $root 'build\_runtime-preserve'
+$appDir = Join-Path $root 'dist\MPT Call Dashboard'
 $runtimeDirs = @('config', 'data', '.cache', 'logs')
-$venv = Join-Path $root 'build\_venv'
-$venvPython = Join-Path $venv 'Scripts\python.exe'
+# Thư mục build của cargo đặt ngoài repo (ADR-015).
+if (-not $env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA 'mpt-dashboard-target' }
 
+cargo build --release --manifest-path (Join-Path $root 'rust\Cargo.toml') -p mpt-dashboard
+if ($LASTEXITCODE -ne 0) { throw 'cargo build lỗi' }
+$exe = Join-Path $env:CARGO_TARGET_DIR 'release\mpt-dashboard.exe'
+
+# Xóa file chương trình cũ (kể cả _internal\, node.exe của bản Python), giữ dữ liệu runtime.
 if (Test-Path $appDir) {
-    Remove-Item -Recurse -Force $runtimePreserve -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Path $runtimePreserve | Out-Null
-    foreach ($name in $runtimeDirs) {
-        $source = Join-Path $appDir $name
-        if (Test-Path -LiteralPath $source) {
-            Copy-Item -LiteralPath $source -Destination $runtimePreserve -Recurse -Force
-        }
-    }
+    Get-ChildItem $appDir -Force | Where-Object { $_.Name -notin $runtimeDirs } | Remove-Item -Recurse -Force
+} else {
+    New-Item -ItemType Directory -Path $appDir | Out-Null
 }
 
-if ($Clean) {
-    Remove-Item -Recurse -Force $work, $dist -ErrorAction SilentlyContinue
+# Tên exe giữ như bản cũ: bản Python tự cập nhật kiểm tra đúng tên này trong gói zip.
+Copy-Item $exe (Join-Path $appDir 'MPT Call Dashboard.exe')
+foreach ($name in 'V2_0_Call_Dashboard_MPT.html', 'dashboard-core.js', 'dashboard.css', 'dashboard-csv-worker.js',
+                  'favicon.ico', 'version.json') {
+    Copy-Item (Join-Path $root $name) $appDir
 }
-
-if (-not (Test-Path $venvPython)) { python -m venv $venv }
-& $venvPython -X utf8 -m pip install -r (Join-Path $root 'build\requirements-build.txt')
-& $venvPython -m PyInstaller (Join-Path $root 'build\mpt_dashboard.spec') --noconfirm `
-    --distpath $dist --workpath $work
-
-if (-not (Test-Path $appDir)) { throw "PyInstaller không tạo được $appDir" }
-
-# Giữ dữ liệu runtime của bản portable khi build lại tại chỗ.
-foreach ($name in $runtimeDirs) {
-    $saved = Join-Path $runtimePreserve $name
-    if (Test-Path -LiteralPath $saved) {
-        Copy-Item -LiteralPath $saved -Destination $appDir -Recurse -Force
-    }
-}
-Remove-Item -Recurse -Force $runtimePreserve -ErrorAction SilentlyContinue
-
-# Dashboard + tài nguyên đi kèm dạng file rời cạnh .exe (sửa nóng được).
-Copy-Item (Join-Path $root 'V2_0_Call_Dashboard_MPT.html') $appDir
-Copy-Item (Join-Path $root 'dashboard-core.js')           $appDir
-Copy-Item (Join-Path $root 'dashboard.css')               $appDir
-Copy-Item (Join-Path $root 'dashboard-csv-worker.js')     $appDir
-Copy-Item (Join-Path $root 'analytics-worker.js')         $appDir
-Copy-Item (Join-Path $root 'favicon.ico')                 $appDir
-Copy-Item (Join-Path $root 'version.json')                $appDir
-Copy-Item (Join-Path $PSScriptRoot 'apply-update.ps1')    $appDir
-Copy-Item (Join-Path $root 'vendor')                      $appDir -Recurse -Force
-
-# Backend analytics dùng chính dashboard-core.js qua Node và đọc SQLite trực
-# tiếp. Đóng gói node.exe để máy đích không cần cài Node riêng.
-$nodePath = (Get-Command node -ErrorAction Stop).Source
-$nodeVersion = (& $nodePath --version).TrimStart('v').Split('.')
-$nodeMajor = [int]$nodeVersion[0]
-$nodeMinor = [int]$nodeVersion[1]
-if ($nodeMajor -lt 22 -or ($nodeMajor -eq 22 -and $nodeMinor -lt 5)) {
-    throw 'Cần Node.js >= 22.5 để đóng gói analytics worker (node:sqlite).'
-}
-Copy-Item $nodePath (Join-Path $appDir 'node.exe')
+Copy-Item (Join-Path $PSScriptRoot 'apply-update.ps1') $appDir
+Copy-Item (Join-Path $root 'vendor') $appDir -Recurse -Force
 
 Write-Host ''
 Write-Host "Bản portable đã sẵn sàng: $appDir"
