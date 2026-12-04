@@ -986,6 +986,32 @@ function updateRN_CF_KPIs(rows){
 
     <div id="chart_callback_dist" class="card small" data-tab="time" draggable="true"></div>
 
+    <div id="chart_attempt_outcome" class="card large" data-tab="time" draggable="true"></div>
+
+    <div id="panel_wasted_retry" class="card small" data-tab="time" draggable="true">
+      <h3 class="u-inline-02aaf7e0">Gọi lại số không tồn tại</h3>
+      <div class="muted">Cuộc gọi tới số đích đã trả <code>UNALLOCATED_NUMBER</code> / <code>INVALID_NUMBER_FORMAT</code> ở một cuộc trước đó trong cùng ngày.</div>
+      <div id="wastedRetryBody"></div>
+    </div>
+
+    <div id="table_caller_first_attempt" class="card full" data-tab="time" draggable="true">
+      <h3 class="u-inline-02aaf7e0">Kết nối lần đầu theo số gọi ra (CID)</h3>
+      <div class="muted">So CID công bằng: “Kết nối lần đầu” chỉ tính lần gọi đầu tiên trong ngày tới mỗi số đích, nên CID dùng nhiều để gọi lại không bị kéo thấp.</div>
+      <div id="callerFirstAttemptNote" class="muted"></div>
+      <table class="u-inline-0e3249a7" id="callerFirstAttemptTable">
+        <thead>
+          <tr>
+            <th class="u-inline-30130854">CID</th>
+            <th class="u-inline-1fb56c0e">Cuộc gọi</th>
+            <th class="u-inline-1fb56c0e">% gọi lại</th>
+            <th class="u-inline-1fb56c0e">Kết nối</th>
+            <th class="u-inline-1fb56c0e">Kết nối lần đầu</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
     <div id="table_callback_top" class="card full" data-tab="time" draggable="true">
       <h3 class="u-inline-02aaf7e0">Hẹn lại / Gọi lại — số đích bị gọi lặp</h3>
       <div class="muted">Phân tích dựa trên việc <code>destination_number</code> xuất hiện nhiều lần trong khoảng lọc. (Không cần trường “hẹn lại” riêng.)</div>
@@ -3374,6 +3400,11 @@ function plotASRByTime(rows, colors){
     return;
   }
   const rates=denominators.map((denominator,i)=>denominator ? +(connected[i]*100/denominator).toFixed(2) : null);
+  // % gọi lại lấy từ attemptStats (cả dữ liệu, không phải mẫu): ngày -> byDay, giờ -> byHour.
+  const attempt=attemptStatsOf(rows);
+  const retryByKey=new Map(((attempt && (mode==='hour' ? attempt.byHour : attempt.byDay)) || []).map(r=>[r[0], r]));
+  const retryRows=labels.map(label=>retryByKey.get(mode==='hour' ? `${dateInput&&dateInput.value} ${label.slice(0,2)}` : label));
+  const retryRates=retryRows.map(r=>r && r[1] ? +(r[2]*100/r[1]).toFixed(2) : null);
   const connectRates=totalCalls.map((total,i)=>total ? +(connected[i]*100/total).toFixed(2) : null);
   const validValues=arr=>arr.filter(Number.isFinite);
   const latestWithDelta=arr=>{
@@ -3406,6 +3437,7 @@ function plotASRByTime(rows, colors){
   const yRange=[Math.max(0,Math.floor((rawMin-yPadding)*2)/2),Math.min(100,Math.ceil((rawMax+yPadding)*2)/2)];
   const asrExtra=labels.map((_,i)=>`${statusLabel('Connected')}: ${connected[i]} • ${statusLabel('No Answer')}: ${noAnswer[i]} • Mẫu ASR: ${denominators[i]}`);
   const connectExtra=labels.map((_,i)=>`${statusLabel('Connected')}: ${connected[i]} • Tổng cuộc gọi: ${totalCalls[i]}`);
+  const retryExtra=retryRows.map(r=>r ? `Gọi lại: ${r[2]} / ${r[1]} cuộc` : '');
   const asrColor=(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate;
   const connectColor=(colors&&colors.Connected)||CHART_SEMANTIC.Connected;
   const onePeriod=mode==='day' && labels.length===1;
@@ -3427,10 +3459,19 @@ function plotASRByTime(rows, colors){
     customdata:connectExtra,
     hovertemplate:'%{x}<br>Tỷ lệ kết nối: %{y:.2f}%<br>%{customdata}<extra></extra>'
   };
+  const retryColor=CHART_SEMANTIC.Reference;
+  const hasRetry=retryRates.some(Number.isFinite);
+  const retryTrace={
+    x:xLabels,y:retryRates,type:'scatter',mode:onePeriod?'markers':'lines+markers',name:'% gọi lại',connectgaps:false,yaxis:'y2',
+    line:{width:2,dash:'dot',color:retryColor},
+    marker:{size:6,symbol:'square',color:retryColor},
+    customdata:retryExtra,
+    hovertemplate:'%{x}<br>% gọi lại: %{y:.2f}%<br>%{customdata}<extra></extra>'
+  };
   const subtitle=document.getElementById('asrTimeSubtitle');
   if(subtitle){
     const scope=mode==='hour' ? `${dateInput&&dateInput.value ? dateInput.value : 'Ngày đã chọn'} • Theo giờ` : `${xLabels[0]} – ${xLabels[xLabels.length-1]} • Theo ngày`;
-    subtitle.textContent=`${scope} • Thang đo tập trung ${yRange[0]}–${yRange[1]}%${onePeriod?' • Chưa đủ 2 kỳ để tính xu hướng':''}`;
+    subtitle.textContent=`${scope} • Thang đo tập trung ${yRange[0]}–${yRange[1]}%${onePeriod?' • Chưa đủ 2 kỳ để tính xu hướng':''}${hasRetry?' • Đường chấm: % gọi lại (trục phải) — ASR thấp ở khung có nhiều gọi lại là do gọi lại':''}`;
   }
   const shapes=[];
   if(Number.isFinite(avgAsr)) shapes.push({type:'line',xref:'paper',x0:0,x1:1,y0:avgAsr,y1:avgAsr,line:{color:asrColor,width:1,dash:'dot'},opacity:.42});
@@ -3444,13 +3485,14 @@ function plotASRByTime(rows, colors){
   if(Number.isFinite(connectRates[lastIndex])) annotations.push({x:xLabels[lastIndex],y:connectRates[lastIndex],text:`Kết nối ${UIFormat.pct(connectRates[lastIndex],1)}`,showarrow:false,xanchor:'left',xshift:10,yshift:-11,font:{size:11,color:connectColor},bgcolor:annotationBg});
   if(Number.isFinite(asrTarget)) annotations.push({xref:'paper',yref:'y',x:1,y:asrTarget,text:`Mục tiêu ${asrTarget}%`,showarrow:false,xanchor:'right',xshift:-4,yshift:2,font:{size:10,color:CHART_SEMANTIC.Reference},bgcolor:annotationBg});
   const layout={
-    height:390,margin:{l:62,r:115,t:34,b:58},
+    height:390,margin:{l:62,r:hasRetry?160:115,t:34,b:58},
     xaxis:{title:mode==='hour'?'Giờ trong ngày':'Ngày',type:'category',automargin:true},
     yaxis:{title:'Tỷ lệ (%)',range:yRange,ticksuffix:'%',rangemode:'normal',gridcolor:chartGrid,zeroline:false},
+    yaxis2:{title:'% gọi lại',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false,zeroline:false,visible:hasRetry},
     showlegend:false,shapes,annotations,
     font:{color:chartText},hovermode:'x unified',plot_bgcolor:'rgba(0,0,0,0)',paper_bgcolor:'rgba(0,0,0,0)'
   };
-  Plotly.react(elId,[asrTrace,connectTrace],layout,{
+  Plotly.react(elId,hasRetry?[asrTrace,connectTrace,retryTrace]:[asrTrace,connectTrace],layout,{
     responsive:true,displaylogo:false,scrollZoom:false,
     modeBarButtonsToRemove:['lasso2d','select2d','toggleSpikelines','hoverClosestCartesian','hoverCompareCartesian','autoScale2d']
   });
@@ -4402,6 +4444,7 @@ const REPORT_FINDER_TITLES={
   chart_concurrent_by_telco:'Cuộc gọi đồng thời theo nhà mạng',chart_ccu_by_telco:'Kênh thoại sử dụng theo nhà mạng',
   table_ccu_by_telco:'Bảng kênh thoại theo nhà mạng',chart_answer_delay_telco:'Thời gian chờ trả lời theo nhà mạng',
   report_retry_pattern:'Mẫu gọi lại',chart_callback_dist:'Phân bố cuộc gọi lại',table_callback_top:'Số gọi lại nhiều nhất',
+  chart_attempt_outcome:'Kết nối theo lần gọi',panel_wasted_retry:'Gọi lại số không tồn tại',table_caller_first_attempt:'Kết nối lần đầu theo CID',
   chart_short_call_rate:'Tỷ lệ cuộc gọi ngắn',chart_short_call_by_account:'Cuộc gọi ngắn theo tài khoản',
   chart_billsec_duration_gap:'Chênh lệch thời lượng và thời gian tính cước',chart_duration_hist:'Phân bố thời lượng cuộc gọi',
   table_line_anomalies:'Đầu số bất thường',chart_caller_participation_heatmap:'Đầu số tham gia theo nhà mạng và thời gian',
@@ -4459,6 +4502,7 @@ const REPORT_LAYOUT={
     'chart_concurrent_by_telco','chart_ccu_by_telco','table_ccu_by_telco','chart_answer_delay_telco',
     // hành vi gọi lại
     'chart_retry_pattern','chart_callback_dist','table_callback_top',
+    'chart_attempt_outcome','panel_wasted_retry','table_caller_first_attempt',
     // cuộc ngắn
     'chart_short_call_rate','chart_short_call_by_account','chart_billsec_duration_gap','chart_duration_hist',
     // sức khỏe đầu số
@@ -4664,7 +4708,7 @@ function applyDashboardV2Layout(){
   document.querySelectorAll('#reportGrid > .card[data-tab]').forEach(card=>{
     card.classList.remove('layout-wide','layout-narrow','layout-full');
   });
-  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_call_distribution','chart_gateway_minutes','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
+  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_call_distribution','chart_gateway_minutes','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
    'panel_billing_config','panel_billing_kpi','chart_billing_by_period','chart_billing_by_telco','table_billing_by_period','table_billing_by_account'].forEach(id=>{
     const card=resolveReportCard(id); if(card) card.classList.add('layout-full');
   });
@@ -5445,6 +5489,9 @@ function renderTimeTab(filtered, colors){
     ()=> safePlot('chart_retry_pattern',        ()=> plotRetryPattern(filtered, colors)),
     ()=> plotCallbackDistribution(filtered, colors),
     ()=> renderCallbackTopTable(filtered, 30, 3),
+    ()=> safePlot('chart_attempt_outcome', ()=> plotAttemptOutcome(filtered, colors)),
+    ()=> renderWastedRetryPanel(filtered),
+    ()=> renderCallerFirstAttemptTable(filtered, 50),
   ]);
 }
 
@@ -8547,6 +8594,63 @@ function plotCallbackDistribution(rows, colors){
     yaxis:{title:'Số destination_number'},
     bargap:0.05
   }, {responsive:true});
+}
+// attemptStats: cube của worker (đủ dữ liệu); fallback tính trên dòng đang có.
+function attemptStatsOf(rows){
+  return cubeVal('attemptStats', ()=>computeAttemptStats(rows||[]));
+}
+function plotAttemptOutcome(rows, colors){
+  const elId='chart_attempt_outcome';
+  const s=attemptStatsOf(rows);
+  const buckets=(s && s.byAttempt) || [];
+  if(!buckets.some(b=>b.calls)) return showNoData(elId,'Không có dữ liệu');
+  const x=buckets.map(b=>`${b.attempt>=s.maxAttempt?`Lần ${b.attempt}+`:`Lần ${b.attempt}`}<br>${UIFormat.int(b.calls)} cuộc`);
+  const shown=CONN_TYPES.filter(ct=>buckets.some(b=>(b.conn[ct]||0)>0));
+  const traces=shown.map(ct=>({
+    x, type:'bar', name:statusLabel(ct),
+    y:buckets.map(b=>b.calls ? +((b.conn[ct]||0)/b.calls*100).toFixed(2) : 0),
+    customdata:buckets.map(b=>[b.conn[ct]||0, b.calls, b.calls ? +(b.connected/b.calls*100).toFixed(2) : 0]),
+    hovertemplate:`%{x}<br>${statusLabel(ct)}: %{y:.2f}% (%{customdata[0]}/%{customdata[1]})<br>Tỷ lệ kết nối: %{customdata[2]:.2f}%<extra></extra>`,
+    marker:{color:connTypeColor(ct, colors)}
+  }));
+  Plotly.react(elId, traces, {
+    title:'Kết quả cuộc gọi theo lần gọi thứ mấy (%)<br><span style="font-size:12px">Lần gọi đánh số lại mỗi ngày cho từng số đích, trong phạm vi lọc</span>',
+    barmode:'stack', height:380,
+    xaxis:{title:'Lần gọi tới cùng số đích trong ngày', type:'category'},
+    yaxis:{title:'Tỷ lệ (%)', range:[0,100], ticksuffix:'%'},
+    legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}
+  }, {responsive:true});
+}
+function renderWastedRetryPanel(rows){
+  const el=document.getElementById('wastedRetryBody');
+  if(!el) return;
+  const s=attemptStatsOf(rows);
+  const w=(s && s.wasted) || {calls:0, destinations:0};
+  if(!w.calls){ el.innerHTML='<div class="asr-time-kpi-value">Không có</div>'; return; }
+  const total=(s.byAttempt||[]).reduce((sum,b)=>sum+b.calls,0);
+  el.innerHTML=`<div class="asr-time-kpi-value">${UIFormat.int(w.calls)} cuộc</div>`
+    + `<div class="muted">${total?UIFormat.pct(w.calls*100/total,1):'—'} lượt gọi · ${UIFormat.int(w.destinations)} số đích</div>`
+    + `<div class="u-inline-80401faa">Loại số UNALLOCATED/INVALID khỏi danh sách gọi lại sau lần đầu.</div>`;
+}
+function renderCallerFirstAttemptTable(rows, topN=50){
+  const tb=document.querySelector('#callerFirstAttemptTable tbody');
+  const note=document.getElementById('callerFirstAttemptNote');
+  if(!tb) return;
+  const s=attemptStatsOf(rows);
+  const list=((s && s.byCaller) || []).slice(0, topN);
+  if(note) note.textContent=list.length ? `Hiện ${UIFormat.int(list.length)}/${UIFormat.int(s.callerTotal)} CID nhiều cuộc nhất.` : '';
+  if(!list.length){
+    tb.innerHTML='<tr><td colspan="5" class="muted u-inline-61e56846">Không có dữ liệu.</td></tr>';
+    return;
+  }
+  const pct=(a,b)=>b ? UIFormat.pct(a*100/b,1) : '—';
+  tb.innerHTML=list.map(c=>`<tr>
+      <td class="u-inline-4d2849d1">${reportTableEscape(c.cid)}</td>
+      <td class="u-inline-12972e58">${UIFormat.int(c.calls)}</td>
+      <td class="u-inline-12972e58">${pct(c.retries,c.calls)}</td>
+      <td class="u-inline-12972e58">${pct(c.connected,c.calls)}</td>
+      <td class="u-inline-12972e58">${pct(c.firstConnected,c.firstCalls)}</td>
+    </tr>`).join('');
 }
 function renderCallbackTopTable(rows, topN=30, minAttempts=3){
   const tb = document.querySelector('#callbackTopTable tbody');
