@@ -124,11 +124,17 @@ impl Worker {
                 limit
             })
             .clamp(1.0, 50_000.0) as usize;
+            let cache = bundle_cache_path(message, cap);
+            if let Some(hit) = cache.as_deref().and_then(read_bundle_cache) {
+                return Ok(hit);
+            }
             let d = self.load(message)?;
             let cube = Self::cube_of(d, message.get("cubeParams"));
-            return Ok(
-                json!({ "cube": cube, "rows": dataset::preview_rows(&d.table, cap), "meta": d.meta }),
-            );
+            let result = json!({ "cube": cube, "rows": dataset::preview_rows(&d.table, cap), "meta": d.meta });
+            if let Some(path) = &cache {
+                write_bundle_cache(path, &result);
+            }
+            return Ok(result);
         }
         if !matches!(op, "cube" | "detail" | "billing" | "billingDetail") {
             // JS nạp dataset trước rồi mới báo lệnh lạ.
@@ -193,4 +199,52 @@ impl Worker {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------- cache bundle trên đĩa
+// = bundleCachePath/readBundleCache/writeBundleCache của analytics-worker.js: kết quả bundle
+// lưu ở .cache/analytics-bundles-rs (thư mục riêng, không lẫn với bản Node), tối đa 8 file.
+const BUNDLE_CACHE_LIMIT: usize = 8;
+
+fn fnv(seed: u64, bytes: &[u8]) -> u64 {
+    bytes.iter().fold(seed, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+fn bundle_cache_path(message: &Map<String, Value>, cap: usize) -> Option<std::path::PathBuf> {
+    if std::env::var("ANALYTICS_BUNDLE_CACHE").is_ok_and(|v| v == "0") {
+        return None;
+    }
+    let db = message.get("dbPath").and_then(Value::as_str)?;
+    let root = std::path::Path::new(db).parent()?.parent()?;
+    // Bản build mới (logic có thể đổi) -> khóa mới.
+    let build = std::env::current_exe().ok().and_then(|p| p.metadata().ok()).and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    let signature = json!([2, build.to_string(), db, message.get("datasetKey"), message.get("params"), message.get("cubeParams"), cap]).to_string();
+    let key = format!("{:016x}{:016x}", fnv(0xcbf2_9ce4_8422_2325, signature.as_bytes()), fnv(0x6c62_272e_07bb_0142, signature.as_bytes()));
+    Some(root.join(".cache").join("analytics-bundles-rs").join(format!("{key}.json")))
+}
+fn read_bundle_cache(path: &std::path::Path) -> Option<Value> {
+    let value: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    if !(value.get("cube").is_some() && value.get("meta").is_some() && value.get("rows").is_some_and(Value::is_array)) {
+        return None;
+    }
+    // Chạm thời gian sửa để dọn theo "dùng lâu nhất".
+    let _ = std::fs::File::options().append(true).open(path).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+    Some(value)
+}
+fn write_bundle_cache(path: &std::path::Path, value: &Value) {
+    let _ = (|| -> std::io::Result<()> {
+        let dir = path.parent().ok_or(std::io::ErrorKind::NotFound)?;
+        std::fs::create_dir_all(dir)?;
+        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        std::fs::write(&tmp, value.to_string())?;
+        std::fs::rename(&tmp, path)?;
+        let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(dir)?.flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
+        files.sort_by(|a, b| b.0.cmp(&a.0));
+        for (_, old) in files.into_iter().skip(BUNDLE_CACHE_LIMIT) {
+            let _ = std::fs::remove_file(old);
+        }
+        Ok(())
+    })();
 }
