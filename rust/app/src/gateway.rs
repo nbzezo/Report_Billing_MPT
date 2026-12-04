@@ -1,4 +1,4 @@
-//! Gateway theo CID (= scripts/gateway_map.py + phần gateway/tên tài khoản của call_store.py).
+//! Gateway theo CID (= legacy/scripts/gateway_map.py + phần gateway/tên tài khoản của call_store.py).
 //!
 //! MPT không gắn tài khoản vào trang CID; người dùng gán routing_id <-> account_id (lưu SQLite).
 //! Đồng bộ tải .xlsx của từng routing (`/routing/exportCid/<id>`), lưu bản thô theo routing rồi dựng

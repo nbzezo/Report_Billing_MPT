@@ -1,5 +1,5 @@
-//! System prompt cho AI: SINH TỰ ĐỘNG từ scripts/llm_client.py (SYSTEM_PROMPTS), không sửa tay.
-//! Sửa prompt thì sửa bản Python rồi chạy lại rust/app-cases/gen_prompts.py.
+//! System prompt cho AI. Sinh một lần từ SYSTEM_PROMPTS của legacy/scripts/llm_client.py
+//! (legacy/rust-app-cases/gen_prompts.py); từ 4.4 đây là bản gốc, sửa trực tiếp tại đây.
 
 /// = SYSTEM_PROMPTS.get(feature, "")
 pub fn system_prompt(feature: &str) -> &'static str {

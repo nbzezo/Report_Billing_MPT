@@ -1,4 +1,4 @@
-//! Kết nối MPT đã lưu (= ProfileStore + SecretProtector của scripts/mpt_dashboard_server.py).
+//! Kết nối MPT đã lưu (= ProfileStore + SecretProtector của legacy/scripts/mpt_dashboard_server.py).
 //!
 //! `config/profiles.json` = {"profiles": [...]}. Mật khẩu ở `passwordEncrypted`:
 //! "portable-gcm:" + base64(nonce 12 byte || ciphertext+tag), AES-256-GCM, khóa = base64 32 byte trong

@@ -1,5 +1,5 @@
 //! AI: cấu hình 4 nhà cung cấp, gọi model, dựng phần trình bày
-//! (= LlmConfigStore của mpt_dashboard_server.py + scripts/llm_client.py + scripts/llm_providers/).
+//! (= LlmConfigStore của mpt_dashboard_server.py + legacy/scripts/llm_client.py + legacy/scripts/llm_providers/).
 //!
 //! Gọi thẳng HTTP API, không SDK (ADR-008). Lỗi Claude/Gemini theo mẫu tiếng Việt chung (ADR-019).
 

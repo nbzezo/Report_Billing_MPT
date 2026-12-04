@@ -1,5 +1,5 @@
 //! Ghi CDR tải từ MPT vào SQLite (= ingest_csv, normalize_row, sync_plan, mark_sync_* của
-//! scripts/call_store.py). Mỗi lần nạp là ảnh chụp chuẩn của khoảng ngày + tài khoản được đồng bộ.
+//! legacy/scripts/call_store.py). Mỗi lần nạp là ảnh chụp chuẩn của khoảng ngày + tài khoản được đồng bộ.
 
 use crate::pycsv;
 use crate::store::{COLUMNS, Store};

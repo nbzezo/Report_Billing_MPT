@@ -1,4 +1,4 @@
-//! Cửa sổ ứng dụng (= scripts/mpt_dashboard_app.py): chống mở hai lần, mở Edge/Chrome ở chế độ
+//! Cửa sổ ứng dụng (= legacy/scripts/mpt_dashboard_app.py): chống mở hai lần, mở Edge/Chrome ở chế độ
 //! `--app` với hồ sơ riêng `data/edge`, chờ tới khi cửa sổ đóng.
 //!
 //! Khác bản Python: trình duyệt chạy trong một Job Object "đóng là kill", nên biết cửa sổ còn mở

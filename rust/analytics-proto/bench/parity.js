@@ -13,7 +13,9 @@ const only = onlyArg ? new Set(onlyArg.split(',').map(Number)) : null;
 const dbPath = path.join(repo, 'data', 'calls.sqlite3');
 // Thư mục gốc tạm cho worker Node: cache bundle của nó không đụng .cache thật của repo.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'parity-root-'));
-for (const f of ['analytics-worker.js', 'dashboard-core.js']) fs.copyFileSync(path.join(repo, f), path.join(root, f));
+// analytics-worker.js nằm trong legacy/ từ 4.4 (ADR-009); dashboard-core.js vẫn ở gốc (ADR-002).
+fs.copyFileSync(path.join(repo, 'legacy', 'analytics-worker.js'), path.join(root, 'analytics-worker.js'));
+fs.copyFileSync(path.join(repo, 'dashboard-core.js'), path.join(root, 'dashboard-core.js'));
 
 function startEngine(name, cmd, args) {
   const child = spawn(cmd, args, { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] });

@@ -2,30 +2,23 @@
 
 Dashboard phân tích dữ liệu cuộc gọi MPT theo một luồng làm việc thống nhất: chọn kết nối và phạm vi xem trên thanh lọc, dùng **Cập nhật** khi cần tải thêm dữ liệu từ MPT, rồi đọc KPI và báo cáo ngay trên cùng màn hình.
 
-## Chay
+## Chạy
+
+Ứng dụng là một exe Rust (`rust/app`), không cần Python hay Node. Từ mã nguồn:
 
 ```powershell
-cd "C:\X1 Gen7 _ Document\Update Call Data - Copy"
-.\scripts\run-app.ps1
+.\build\build.ps1
+& ".\dist\MPT Call Dashboard\MPT Call Dashboard.exe"
 ```
 
-Hoac bam dup `Run Dashboard.vbs` / shortcut `MPT Call Dashboard` tren Desktop. Launcher khoi dong an, mo Dashboard nhu mot cua so ung dung va khong de lai cua so terminal. `Run Dashboard.bat` van dung duoc nhu fallback nhanh, nhung Windows co the nhoang mot cua so cmd rat ngan.
+Exe tự chạy máy chủ nội bộ trên cổng ngẫu nhiên, mở Dashboard trong cửa sổ Edge/Chrome chế độ app
+và thoát khi đóng cửa sổ. Chạy riêng máy chủ (dùng thử, bộ so): `mpt-dashboard.exe --root <repo> --port 8787`.
 
-Launcher se:
-- Khoi chay server noi bo
-- Mo Dashboard trong cua so Edge/Chrome che do app
-- Tu tat server khi dong cua so Dashboard
-- Khong hoi password o terminal nua
-
-Can xem log/debug thi chay:
-
-```powershell
-.\scripts\run-app.ps1 -Foreground
-```
+Bản Python/Node cũ nằm trong `legacy/` (chỉ để tham khảo, tag git `last-python`).
 
 ## Ung dung Windows (ban portable)
 
-Dong goi thanh mot thu muc chay doc lap, **khong can cai Python**, copy sang may khac la chay.
+Dong goi thanh mot thu muc chay doc lap (mot exe Rust, **khong can Python/Node**), copy sang may khac la chay.
 
 ```powershell
 .\build\build.ps1
@@ -41,14 +34,6 @@ da luu van dung duoc vi `config\secret.key` di kem. May dich can Windows 10/11 c
 **Microsoft Edge** (moi may Win10/11 deu co) hoac Chrome.
 
 Chi tiet + luu y ky ich: [`build/README.md`](build/README.md).
-
-Chay cua so native tu ma nguon (dev): `python -m pip install -r requirements.txt` roi
-`.\scripts\run-app.ps1`.
-
-Loi tat Desktop cho cua so native: tao shortcut tro toi
-`pythonw.exe "<repo>\scripts\mpt_dashboard_app.py"` (workdir = thu muc repo).
-`pythonw.exe` khong hien cua so terminal; server da tu gan stdout/stderr vao
-devnull khi khong co console nen van chay binh thuong.
 
 ## Flow su dung
 
@@ -74,7 +59,6 @@ Trong tab **Cước phí**, nhập đơn giá rồi bấm **Tính cước** (ho�
 - Cube duoc cache trong tien trinh Node va bundle duoc luu o `.cache/analytics-bundles/` (toi da 8 pham vi). Khoa cache gom revision du lieu, bo loc va phien ban ma nguon; cap nhat du lieu se tu dong dung ket qua moi.
 - Node co `setReturnArrays` (22.16+ / 24+) doc du 27 cot SQLite dang mang, tranh tao object trung gian; Node cu van dung duong doc object tuong thich.
 - Cac tab dung chung callback/retry va KPI tren cung bo loc. Core chi giu mot pham vi loc va mot cau hinh retry gan nhat cho moi dataset; thay dataset hoac bo loc se tinh lai. Concurrency tong dung chung truc thoi gian va tong CCU voi ket qua theo nha mang, khong sap xep su kien hai lan.
-- Do toc do xu ly cuc bo: `node scripts/benchmark_loading.js 2026-10-09 2026-10-16 5000` (thay hai moc ngay theo du lieu cua ban; moc thu hai khong bao gom).
 
 ## Luu profile
 
@@ -93,17 +77,11 @@ doi lai, ai doc duoc thu muc deu giai ma duoc (xem **Bao mat**).
   ~40 ham tong hop + `buildCube()`. Dung chung boi trang, Web Worker va Node test.
 - `dashboard-csv-worker.js` - Web Worker: giu du lieu da enrich, dung "cube" tong
   hop NGOAI luong UI cho file nguoi dung tai thu cong va lam fallback.
-- `analytics-worker.js` - tien trinh Node ben vung: doc SQLite truc tiep, dung cube,
-  drilldown va bao cao cuoc ma khong gui toan bo CDR sang trinh duyet.
+- `rust/app` - Exe ung dung: may chu noi bo (API, dong bo MPT, AI, rui ro), cua so app, tu cap nhat
+- `rust/analytics-proto` - Phan phan tich (cube, drilldown, cuoc) doc SQLite truc tiep; ban JS tuong ung la `dashboard-core.js`
 - `/mpt_filter.html` - URL cu duoc redirect sang Dashboard chinh de giu bookmark
-- `scripts/mpt_dashboard_server.py` - Server noi bo (proxy MPT API)
-- `scripts/mpt_dashboard_app.py` - Cua so native (dung cho ban portable)
-- `scripts/routing_events.py` - Thu thap lich su Block/Reactive CID tu trang MPT
-  `routing/reports` (scrape theo tung ngay, cache cuon trong `.cache/`)
-- `scripts/run-dashboard.ps1` - Chay tren trinh duyet
-- `scripts/run-app.ps1` - Chay cua so native tu ma nguon
-- `scripts/run-worktree.py` - Chay tu git worktree, dung lai `config/` cua checkout chinh
-- `build/` - Spec + script dong goi ban portable
+- `build/` - Script dong goi ban portable (cargo)
+- `legacy/` - Ban Python/Node cu (tham khao, khong dong goi, khong chay)
 - `docs/cid-lifecycle-analysis.md` - **Ghi chep phan tich tab Vong doi CID**: so
   lieu do duoc, cac quyet dinh va **cac gia thuyet DA THU VA THAT BAI**. Doc truoc
   khi danh gia lai hoac bo sung tab nay de khoi phan tich lai tu dau.
@@ -172,11 +150,14 @@ Quy ước giao diện cho người phát triển nằm tại [`docs/ui-guidelin
 ## Kiểm thử
 
 ```powershell
-python -m unittest discover -s tests -v   # Python: server, đóng gói, cấu trúc HTML/worker/core
+python -m unittest discover -s tests -v   # cấu trúc HTML/CSS/worker/core + chỗ nối với máy chủ Rust
 node --test tests/core.test.mjs           # Node: đối chiếu số của dashboard-core.js + buildCube
 node tests/ui/snap.mjs                    # 7 màn hình × 2 theme × 3 độ rộng, KPI baseline và axe
+cd rust; cargo test; cargo clippy --all-targets -- -D warnings
 ```
 
-`python -m unittest` cũng tự gọi `node --test` nếu có Node.
+Bộ so bản Rust: `rust/app-cases/replay.mjs` (`REPLAY_GOLDEN=rust/app-cases/golden-20000.json.gz`, hoặc so với
+máy chủ Python trong `legacy/`) và `rust/analytics-proto/bench/parity.js` (so `dashboard-core.js` với bản Rust
+trên DB thật). Hai công cụ dựng dữ liệu mẫu (`make_fixture.py`, `dump_state.py`) vẫn cần Python + `legacy/requirements.txt`.
 
-Bộ test kiểm tra: profile encryption/migration (keyfile + DPAPI cũ), keyfile portable đi theo thư mục, `app_root()`/`create_server()`, static-file allowlist; `dashboard-core.js` là nguồn duy nhất và không tham chiếu DOM; `buildCube` khớp số trên dữ liệu mẫu (2 định dạng nguồn); giao thức Web Worker + fallback main-thread; render đọc từ cube; tab Cước phí qua worker; vẽ tăng dần có `yieldFrame`.
+Bộ test kiểm tra: `dashboard-core.js` là nguồn duy nhất và không tham chiếu DOM; `buildCube` khớp số trên dữ liệu mẫu (2 định dạng nguồn); giao thức Web Worker + fallback main-thread; render đọc từ cube; tab Cước phí qua worker; vẽ tăng dần có `yieldFrame`.

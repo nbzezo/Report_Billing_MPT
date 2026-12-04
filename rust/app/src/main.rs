@@ -1,6 +1,6 @@
 //! MPT Call Dashboard bằng Rust: máy chủ HTTP của ứng dụng và cửa sổ ứng dụng.
 //!
-//! Không có `--port` (bấm đúp exe): chế độ ứng dụng như `scripts/mpt_dashboard_app.py`:
+//! Không có `--port` (bấm đúp exe): chế độ ứng dụng như `legacy/scripts/mpt_dashboard_app.py`:
 //! thư mục gốc là thư mục chứa exe, máy chủ nghe trên cổng ngẫu nhiên, mở cửa sổ Edge/Chrome
 //! `--app` rồi thoát khi cửa sổ đóng. Có `--port`: chỉ chạy máy chủ (bộ so, dùng thử).
 //!

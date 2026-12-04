@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "legacy" / "scripts"))
 import call_store  # noqa: E402
 import mpt_dashboard_server as server  # noqa: E402
 

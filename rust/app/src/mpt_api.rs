@@ -1,5 +1,5 @@
 //! Route đợt 2 (kết nối MPT): profile, tài khoản, tên tài khoản, gateway, sự kiện CID, clientlog.
-//! Mỗi handler làm đúng như handler cùng tên trong scripts/mpt_dashboard_server.py.
+//! Mỗi handler làm đúng như handler cùng tên trong legacy/scripts/mpt_dashboard_server.py.
 
 use crate::AppState;
 use crate::api::{error_response, get, json_body, json_response, parse_qs};

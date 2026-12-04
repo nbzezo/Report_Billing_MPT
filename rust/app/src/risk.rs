@@ -1,4 +1,4 @@
-//! Phân tích rủi ro CID/Gateway (= scripts/risk_engine.py, bản pandas/numpy).
+//! Phân tích rủi ro CID/Gateway (= legacy/scripts/risk_engine.py, bản pandas/numpy).
 //!
 //! Chuyển theo hành vi: đọc CSV như pandas.read_csv (suy kiểu cột), rồi tính đúng từng con số như
 //! pandas/numpy, gồm cả hai kiểu làm tròn (round() của Python cho số Python, round của numpy cho

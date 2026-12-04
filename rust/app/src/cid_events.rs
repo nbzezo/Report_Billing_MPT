@@ -1,4 +1,4 @@
-//! Lịch sử Block/Reactive CID từ trang MPT `routing/reports` (= scripts/routing_events.py).
+//! Lịch sử Block/Reactive CID từ trang MPT `routing/reports` (= legacy/scripts/routing_events.py).
 //!
 //! Trang chỉ trả HTML và chặn 2.000 dòng mỗi truy vấn, nên tải TỪNG NGÀY, cache xuống đĩa
 //! (`.cache/cid-events/<profile>/<ngày>.json`) và giữ cửa sổ cuộn WINDOW_DAYS ngày.

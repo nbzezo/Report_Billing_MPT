@@ -3424,7 +3424,7 @@ function computeCcuByTelco(rows, opts){
 /* ==========================================================================
    [SECTION] CID LIFECYCLE — vòng đời Block/Reactive của CID.
 
-   Nguồn: trang MPT `routing/reports` (xem scripts/routing_events.py).
+   Nguồn: trang MPT `routing/reports` (xem legacy/scripts/routing_events.py).
    Điểm mấu chốt: MPT khoá ở cấp **(CID × Routing × nhà mạng đích)**, KHÔNG
    phải cấp CID. Một số có thể đang bị VT chặn mà vẫn gọi MB bình thường —
    mọi phép tính dưới đây đều giữ nguyên độ mịn đó.
@@ -3657,7 +3657,7 @@ function computeCidAvailability(timeline, opts){
 
 /**
  * Chuẩn hoá CID về dạng nội địa `0...` — bản JS của `normalize_cid` bên
- * scripts/routing_events.py. Phải khớp nhau, nếu không phép nối sẽ hụt âm thầm.
+ * legacy/scripts/routing_events.py. Phải khớp nhau, nếu không phép nối sẽ hụt âm thầm.
  * Nguồn có 4 dạng: `02479929887`, `0916407599`, `842471060319`, `919362764`.
  */
 function normalizeCidNational(raw){

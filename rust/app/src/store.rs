@@ -1,4 +1,4 @@
-//! Lớp lưu trữ SQLite (= các phần đọc + dọn dẹp của scripts/call_store.py).
+//! Lớp lưu trữ SQLite (= các phần đọc + dọn dẹp của legacy/scripts/call_store.py).
 
 use chrono::{DateTime, FixedOffset, NaiveDateTime};
 use rusqlite::{Connection, OptionalExtension, params_from_iter, types::ValueRef};

@@ -1,5 +1,6 @@
 // So máy chủ Python gốc với cửa trước Rust trên cùng dữ liệu mẫu tổng hợp (ADR-004, ADR-006).
 // Dùng: node replay.mjs <mpt-dashboard.exe> [số dòng mẫu] [lọc tên ca]
+// Máy chủ Python lấy từ legacy/ (ADR-009, 4.4): dựng lại đúng bố cục cũ trong thư mục tạm.
 // Mỗi lần chạy dựng dữ liệu mới theo "bây giờ" (make_fixture.py), chép thành hai thư mục gốc
 // riêng (thao tác ghi bên này không ảnh hưởng bên kia), chạy hai máy chủ rồi gửi cùng các yêu cầu.
 // "Bây giờ" được ghim (MPT_NOW) cho bản Rust và dữ liệu mẫu.
@@ -56,9 +57,9 @@ const mockAi = await startMockAi();
 process.env.ANTHROPIC_BASE_URL = mockAi.url;
 process.env.GOOGLE_GEMINI_BASE_URL = mockAi.url;
 const fixture = JSON.parse(execFileSync(python, [path.join(here, 'make_fixture.py'), rootA, rows, mock.url], { encoding: 'utf8' }).trim().split('\n').pop());
-for (const f of RUNTIME_FILES) if (fs.existsSync(path.join(repo, f))) fs.cpSync(path.join(repo, f), path.join(rootA, f), { recursive: true });
-fs.mkdirSync(path.join(rootA, 'scripts'), { recursive: true });
-fs.cpSync(path.join(repo, 'scripts'), path.join(rootA, 'scripts'), { recursive: true, filter: s => !s.includes('__pycache__') });
+const source = f => [path.join(repo, f), path.join(repo, 'legacy', f)].find(p => fs.existsSync(p));
+for (const f of RUNTIME_FILES) fs.cpSync(source(f), path.join(rootA, f), { recursive: true });
+fs.cpSync(source('scripts'), path.join(rootA, 'scripts'), { recursive: true, filter: s => !s.includes('__pycache__') });
 fs.cpSync(rootA, rootB, { recursive: true });
 
 const [portA, portB] = [await freePort(), await freePort()];

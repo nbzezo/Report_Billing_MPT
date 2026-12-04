@@ -1,4 +1,4 @@
-"""So phân tích rủi ro Rust với scripts/risk_engine.py trên dữ liệu ngẫu nhiên TỔNG HỢP (ADR-004, ADR-018).
+"""So phân tích rủi ro Rust với legacy/scripts/risk_engine.py trên dữ liệu ngẫu nhiên TỔNG HỢP (ADR-004, ADR-018).
 
 Dùng: python risk_diff.py <mpt-dashboard.exe> [số bộ dữ liệu] [hạt giống đầu]
 Mỗi bộ: CSV CDR đúng dạng /api/calldata.csv, chỉ mục gateway, sự kiện Block/Reactive, một nhà mạng.
@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "legacy" / "scripts"))
 import risk_engine as RE  # noqa: E402
 from call_store import COLUMNS  # noqa: E402
 
