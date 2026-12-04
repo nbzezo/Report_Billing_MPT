@@ -48,7 +48,8 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 | Đóng gói, phát hành (thay `build/build.ps1`, `release.ps1`) | `build/` | **done** (2026-12-04) — `build.ps1` dùng cargo, gói 18 MB (exe 13,8 MB có icon); `release.ps1` không đổi |
 | Gỡ chuyển tiếp Python khỏi đường chạy thường (ADR-020) | `backend.rs` | **done** (2026-12-04) — replay 120/120 với bản Rust chạy không có Python |
 | Bộ ca cố định (ADR-022) | — | **done** (2026-12-04) — `app-cases/golden-20000.json.gz`, REPLAY_GOLDEN 120/120 |
-| Tag `last-python`, gỡ `backend.rs`/MPT_RUST_OFF, dời mã cũ vào `legacy/` (ADR-009) | — | open — chờ người dùng thử gói 2.0.0 trên cửa sổ thật |
+| 4.0 Phân tích theo lần gọi `attemptStats` (JS + Rust + giao diện), xong rồi ghi lại bộ ca cố định — [PLAN-attempt-analysis.md](PLAN-attempt-analysis.md) | tính năng mới | open |
+| Tag `last-python`, gỡ `backend.rs`/MPT_RUST_OFF, dời mã cũ vào `legacy/` (ADR-009) | — | open — chờ người dùng thử gói 2.0.0 trên cửa sổ thật và 4.0 xong |
 
 ## Câu hỏi mở
 - `dashboard-csv-worker.js`: ADR-003 bỏ, nhưng giao diện vẫn gọi (đường tính dự phòng trong trình duyệt) nên vẫn đóng gói. Quyết định ở 4.4.

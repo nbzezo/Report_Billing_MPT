@@ -8,9 +8,10 @@ Bắt đầu phiên mới:
 5. Người dùng muốn trả lời từng câu hỏi qua hộp chọn (AskUserQuestion), không thích đọc một khối chữ dài.
 
 ## Trạng thái (04/12/2026, tối)
-- **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, trên nhánh
-  `claude/rust-handoff-dot-4-596ea9` (chưa gộp). **Việc kế tiếp: người dùng thử gói 2.0.0 trên cửa sổ thật, rồi 4.4**
-  (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`, dời mã cũ vào `legacy/`).
+- **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, đã lên `main` và push (04/12).
+  **Việc kế tiếp:** (1) người dùng thử gói 2.0.0 trên cửa sổ thật; (2) **4.0 Phân tích theo lần gọi**
+  ([PLAN-attempt-analysis.md](PLAN-attempt-analysis.md)); (3) 4.4 (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`,
+  dời mã cũ vào `legacy/`).
 - Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle, `clock`) và chương trình stdin/stdout cùng tên.
@@ -34,8 +35,8 @@ Bắt đầu phiên mới:
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đợt 1-3 đã gộp vào `main` và đã push (04/12). Đợt 4.1–4.3 nằm trên `claude/rust-handoff-dot-4-596ea9`, chưa gộp, chưa push.
-  Hỏi người dùng trước mỗi lần push.
+- Đợt 1-3 và 4.1–4.3 đã lên `main` và đã push (04/12). `feat/rust-port` được đưa ngang `main` (chỉ trên máy).
+  Việc mới (4.0, 4.4): tách nhánh mới từ `main`. Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
@@ -108,10 +109,18 @@ thành công; phiên bản 2.0.0; **dừng trước 4.4** để người dùng t
   gọi GitHub thật; mô phỏng cập nhật thư mục bản Python sang bản Rust bằng `apply-update.ps1`.
 - **Chưa thử:** tải gói thật từ GitHub (chưa có bản phát hành 2.0.0), máy không có Edge, máy khác.
 
+**4.0 Phân tích theo lần gọi** (tính năng mới, người dùng duyệt 04/12): kế hoạch chi tiết ở [PLAN-attempt-analysis.md](PLAN-attempt-analysis.md).
+- Miền cube mới `attemptStats` (bản JS + bản Rust phải khớp), 3 thẻ mới ở tab Vận hành, đường "% gọi lại" trên biểu đồ ASR,
+  cột SIP/Ý nghĩa cho bảng lý do Fail.
+- **Phải xong trước 4.4**: cần `analytics-worker.js` và máy chủ Python làm tham chiếu cho `parity.js`/`replay.mjs`.
+- Cube đổi nên bộ ca cố định phải **ghi lại** (`REPLAY_RECORD=rust/app-cases/golden-20000.json.gz`, khi mọi ca khớp Python),
+  rồi chạy `REPLAY_GOLDEN` 120/120 trước khi sang 4.4.
+- Ba câu hỏi mở cuối PLAN: hỏi người dùng (hộp chọn) trước khi làm phần liên quan.
+
 **Người dùng thử** (trước 4.4): chạy `dist\MPT Call Dashboard\MPT Call Dashboard.exe` với `config/`, `data/` thật chép vào
 cạnh exe (hoặc phát hành 2.0.0 rồi cập nhật từ bản 1.0.1). Lần đầu bản Rust tự sắp lại DB (ADR-013, ~10 phút DB thật).
 
-**4.4 Bỏ Python ("lift")**, sau khi người dùng duyệt:
+**4.4 Bỏ Python ("lift")**, sau khi người dùng duyệt và **4.0 đã xong** (bộ ca cố định đã ghi lại có `attemptStats`):
 - Gỡ `backend.rs`, `MPT_RUST_OFF`, `--python`, `Config.python` và các nhánh `s.off` trong `api.rs`/`main.rs`.
 - Gắn tag `last-python` (trên commit trước khi dời), dời `scripts/*.py`, `analytics-worker.js`, `Run Dashboard.*`,
   `scripts/run-app.ps1`, test Python, `build/mpt_dashboard.spec`, `build/requirements-build.txt`, `requirements.txt` vào `legacy/` (ADR-009).
