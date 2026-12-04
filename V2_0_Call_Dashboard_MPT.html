@@ -1846,9 +1846,9 @@ function plotRetryRanking(analysis,config,colors){
   },retryPlotConfig());
 }
 
-function plotRetryDelay(events,colors){
+function plotRetryDelay(analysis,colors){
   const order=['0–1 phút','1–3 phút','3–5 phút','5–15 phút','15–30 phút','30–60 phút'];
-  const rows=retryAggregate(events,event=>event.delayBucket);
+  const rows=retryEventRows(analysis,'delayBucket');
   const active=order.filter(label=>rows.some(row=>row.key===label));
   if(!active.length) return showNoData('chart_retry_delay','Không có dữ liệu');
   const lookup=new Map(rows.map(row=>[row.key,row]));
@@ -1864,8 +1864,8 @@ function plotRetryDelay(events,colors){
   },retryPlotConfig());
 }
 
-function plotRetryAttempts(events,colors){
-  const rows=retryAggregate(events,event=>event.attempt>=3?'Lần 3+':`Lần ${event.attempt}`);
+function plotRetryAttempts(analysis,colors){
+  const rows=retryEventRows(analysis,'attempt');
   const order=['Lần 1','Lần 2','Lần 3+'].filter(label=>rows.some(row=>row.key===label));
   if(!order.length) return showNoData('chart_retry_attempt','Không có dữ liệu');
   const lookup=new Map(rows.map(row=>[row.key,row]));
@@ -1881,8 +1881,8 @@ function plotRetryAttempts(events,colors){
   },retryPlotConfig());
 }
 
-function plotRetryTrend(events,colors){
-  const rows=retryAggregate(events,event=>event.date).sort((a,b)=>a.key.localeCompare(b.key));
+function plotRetryTrend(analysis,colors){
+  const rows=retryEventRows(analysis,'date').sort((a,b)=>a.key.localeCompare(b.key));
   if(!rows.length) return showNoData('chart_retry_trend','Không có dữ liệu');
   Plotly.react('chart_retry_trend',[
     {x:rows.map(row=>row.key),y:rows.map(row=>row.retries),type:'bar',name:'Gọi lại',marker:{color:CHART_SEMANTIC.Warning}},
@@ -1895,9 +1895,8 @@ function plotRetryTrend(events,colors){
   },retryPlotConfig());
 }
 
-function plotRetryDimension(events,dimension,colors){
-  const keyFn=dimension==='prefix'?(event=>event.prefix):dimension==='hour'?(event=>event.hour):(event=>event.telco);
-  let rows=retryAggregate(events,keyFn);
+function plotRetryDimension(analysis,dimension,colors){
+  let rows=retryEventRows(analysis,dimension==='prefix'||dimension==='hour'?dimension:'telco');
   rows=dimension==='hour'?rows.sort((a,b)=>a.key.localeCompare(b.key)):rows.sort((a,b)=>b.retries-a.retries).slice(0,12);
   if(!rows.length) return showNoData('chart_retry_dimension','Không có dữ liệu');
   Plotly.react('chart_retry_dimension',[
@@ -1936,7 +1935,7 @@ function renderRetryAlerts(analysis,config){
   if(analysis.totalRetries<config.minSample) alerts.push(`Cỡ mẫu thấp: chỉ có ${analysis.totalRetries.toLocaleString('vi-VN')} lượt gọi lại.`);
   if(analysis.totalRetries>=20 && analysis.retryASR<20) alerts.push(`ASR gọi lại thấp (${analysis.retryASR.toLocaleString('vi-VN')}%), cần rà soát thời điểm và danh sách gọi lại.`);
   if(analysis.retryRate>=30) alerts.push(`Tỷ lệ gọi lại cao (${analysis.retryRate.toLocaleString('vi-VN')}%), có dấu hiệu gọi lặp nhiều sau trạng thái ${statusLabel('Fail')}/${statusLabel('No Answer')}.`);
-  const repeated=analysis.events.filter(event=>event.attempt>=2).length;
+  const repeated=retryRepeatedCount(analysis);
   const repeatedRate=analysis.totalRetries?repeated*100/analysis.totalRetries:0;
   if(analysis.totalRetries>=20 && repeatedRate>=20) alerts.push(`${UIFormat.pct(repeatedRate,1)} lượt gọi lại là lần thứ 2 trở lên.`);
   const weakAccount=analysis.accArr.find(item=>item.retries>=config.minSample&&item.retryASR<15);
@@ -1965,10 +1964,10 @@ function plotRetryPattern(rows,colors){
   if(!analysis.totalRetries){ clearRetryReport('Không phát hiện lượt gọi lại theo cấu hình hiện tại'); return; }
   setRetryKpis(analysis);
   plotRetryRanking(analysis,config,colors);
-  plotRetryDelay(analysis.events,colors);
-  plotRetryAttempts(analysis.events,colors);
-  plotRetryTrend(analysis.events,colors);
-  plotRetryDimension(analysis.events,config.dimension,colors);
+  plotRetryDelay(analysis,colors);
+  plotRetryAttempts(analysis,colors);
+  plotRetryTrend(analysis,colors);
+  plotRetryDimension(analysis,config.dimension,colors);
   renderRetryTable(analysis);
   renderRetryAlerts(analysis,config);
 }

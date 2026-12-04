@@ -1946,11 +1946,44 @@ function slimConcurrency(c, maxPoints) {
   });
 }
 
+// UI chỉ đọc retryPattern.events qua retryAggregate theo các chiều này, nên cube
+// gửi đi mang bảng gộp sẵn thay cho từng event (2 triệu dòng: 145k event = 43 MB).
+const RETRY_EVENT_DIMENSIONS = {
+  delayBucket: event => event.delayBucket,
+  attempt: event => event.attempt >= 3 ? 'Lần 3+' : `Lần ${event.attempt}`,
+  date: event => event.date,
+  telco: event => event.telco,
+  prefix: event => event.prefix,
+  hour: event => event.hour
+};
+function slimRetryPattern(pattern) {
+  if (!pattern || !Array.isArray(pattern.events)) return pattern;
+  const { events, ...rest } = pattern;
+  const eventAgg = {};
+  for (const dimension in RETRY_EVENT_DIMENSIONS) {
+    eventAgg[dimension] = retryAggregate(events, RETRY_EVENT_DIMENSIONS[dimension]);
+  }
+  return Object.assign(rest, {
+    eventAgg,
+    repeatedRetries: events.filter(event => event.attempt >= 2).length
+  });
+}
+// Bản sao mới mỗi lần: nơi gọi được phép sort mà không đổi thứ tự của cube.
+function retryEventRows(pattern, dimension) {
+  if (pattern && pattern.eventAgg) return (pattern.eventAgg[dimension] || []).slice();
+  return retryAggregate((pattern && pattern.events) || [], RETRY_EVENT_DIMENSIONS[dimension]);
+}
+function retryRepeatedCount(pattern) {
+  if (pattern && typeof pattern.repeatedRetries === 'number') return pattern.repeatedRetries;
+  return ((pattern && pattern.events) || []).filter(event => event.attempt >= 2).length;
+}
+
 function slimCubeForTransfer(cube) {
   if (!cube) return cube;
   const out = Object.assign({}, cube);
   out.topDest = slimTopDest(cube.topDest);
   out.callbackStats = slimCallbackStats(cube.callbackStats);
+  if (cube.retryPattern) out.retryPattern = slimRetryPattern(cube.retryPattern);
   if (cube.concurrency) {
     out.concurrency = Object.assign({}, cube.concurrency, {
       all: slimConcurrency(cube.concurrency.all),
@@ -4696,6 +4729,7 @@ const __exports = {
   buildCube, buildLlmContext,
   makeRowFactory,
   slimTopDest, slimCallbackStats, slimConcurrency, slimCubeForTransfer,
+  slimRetryPattern, retryEventRows, retryRepeatedCount,
   isCanonicalStamp, stampToMs
 };
 for (const k in __exports) { if (!(k in root)) root[k] = __exports[k]; }
