@@ -33,17 +33,22 @@ Mcredit_DVKH_Autocall_B0Nhacsom). Người dùng duyệt ngày 04/12/2026.
 ## Định nghĩa (chốt trước khi viết mã)
 - **Kết nối** = `connType === 'Connected'` (cùng định nghĩa với biểu đồ ASR và KPI hiện có), **không** dùng `billsec > 0`
   như `callbackStats`. Lý do: B vẽ chồng lên biểu đồ ASR, hai con số phải cùng nghĩa.
-- **Lần gọi thứ n** của một số đích: thứ tự các cuộc có cùng `destination_number` (bỏ số rỗng) trong phạm vi lọc, sắp theo
+- **Lần gọi thứ n** của một số đích: thứ tự các cuộc có cùng `destination_number` (bỏ số rỗng) **trong cùng ngày**
+  (`dateKey(start_stamp)`, người dùng chọn 04/12), sắp theo
   thời điểm bắt đầu, trùng thời điểm thì theo thứ tự dòng. Dùng đúng phép so sánh của `callback_stats`
   (`stamp_cmp` trong `cube/mod.rs`: so giờ đã phân tích, không phân tích được thì `locale_cmp` chuỗi; trùng thì so chỉ số dòng).
 - **Gọi lại** = lần gọi thứ ≥ 2.
-- Lần gọi tính **trong phạm vi lọc** (ngày, giờ, tài khoản). Cuộc đầu tiên trong phạm vi lọc là lần 1 dù trước đó đã có cuộc
-  nằm ngoài phạm vi. Ghi rõ câu này trên giao diện.
-- **Gọi lại số không tồn tại**: cuộc gọi có ít nhất một cuộc **trước nó** (theo thứ tự trên) cùng số đích mang
-  `connType === 'Non-System Failure'`.
+- Lần gọi **đánh số lại mỗi ngày**, chỉ trong phạm vi lọc (giờ, tài khoản): cuộc đầu tiên trong ngày (thuộc phạm vi lọc) tới một
+  số là lần 1. Ghi rõ câu này trên giao diện. Lý do (đo DB thật, profile lớn, 30 ngày): đánh số trên cả phạm vi lọc thì 77% cuộc
+  là lần ≥ 10 vì cùng danh sách được gọi lại mỗi ngày; theo ngày: lần 1 = 35%, 2 = 24%, 3 = 18%, 4 = 10%, 5+ = 13%.
+- **Gọi lại số không tồn tại**: cuộc gọi có ít nhất một cuộc **trước nó, cùng ngày** (theo thứ tự trên) cùng số đích mang
+  `connType === 'Non-System Failure'`. `wasted.destinations` = số số đích khác nhau có ít nhất một cuộc như vậy.
+  Lý do chỉ tính cùng ngày (đo DB thật 30 ngày): cả phạm vi = 520 nghìn cuộc nhưng 12% trong đó vẫn nhấc máy (số cấp lại,
+  lỗi tạm); cùng ngày = 97 nghìn cuộc, 4% nhấc máy.
+- Bỏ hẳn dòng có số đích rỗng (không có lần gọi). `byCaller` bỏ thêm dòng có `caller_id_number` rỗng.
 
 ## Hợp đồng dữ liệu: miền cube mới `attemptStats`
-Tính cùng điều kiện với `callbackStats` (`wants("time") || wants("advanced")`). Mọi danh sách là **mảng đã sắp**, không dùng
+Chỉ tính khi `wants("time")` (tab Nâng cao không dùng, không tốn thời gian ở đó). Mọi danh sách là **mảng đã sắp**, không dùng
 object có khóa dạng số/ngày (tránh bẫy thứ tự khóa object của JS).
 
 ```json
@@ -131,7 +136,13 @@ Mỗi bước một commit trên một nhánh mới tách từ `main`. Ghi `clai
 Giao việc theo quy ước Codex (CLAUDE.md chung): bước 4 (từ điển, viết theo mẫu) giao được; bước 1–3 nên tự viết vì nhiều
 hành vi và phải khớp tuyệt đối giữa hai bản.
 
-## Câu hỏi mở (hỏi người dùng bằng hộp chọn trước khi làm phần liên quan)
+## Câu hỏi mở — đã trả lời 04/12/2026 (hộp chọn)
+1. RECOVERY_ON_TIMER_EXPIRE: **giữ `Fail`**, đổi sau thành việc riêng có ADR. Số đo DB thật (toàn bộ 3,3 triệu dòng):
+   thời lượng TB 27,2 s (NO_USER_RESPONSE 25,8 s, USER_BUSY 17,1 s, NORMAL_TEMPORARY_FAILURE 2,8 s) → giống hết giờ đổ chuông.
+2. Ngưỡng: **giữ 5+**; lần gọi **đánh số theo ngày** (xem Định nghĩa).
+3. Gọi lại số không tồn tại: **chỉ trong cùng ngày**.
+
+Câu hỏi gốc:
 1. Có đổi phân loại RECOVERY_ON_TIMER_EXPIRE (đang `Fail`) sang `No Answer` không? Báo cáo mẫu coi mã này (SIP 408) là nhà mạng
    hết giờ đổ chuông, không phải lỗi mạng; kiểm chứng bằng thời lượng trung bình của mã này trên DB thật trước khi quyết. Đổi thì ASR/Fail của mọi báo cáo cũ thay đổi → làm riêng, có ADR.
 2. Ngưỡng gộp lần gọi: 5+ có hợp với chiến dịch thật không (autocall thường gọi tối đa 3 lần)?
