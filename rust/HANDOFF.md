@@ -122,15 +122,22 @@ cạnh exe (hoặc phát hành 2.0.0 rồi cập nhật từ bản 1.0.1). Lần
 
 ## Việc tồn đọng, cải tiến có thể làm
 - Thông báo sắp lại DB (`.maintenance-banner`) mới kiểm tra bằng mã. Người dùng đang kiểm tra trên cửa sổ thật.
-- Truy vấn lọc theo nhà mạng/chiều gọi phải quét cả profile (~4 s trên 2 triệu dòng, ngang Node). Có thể thêm index biểu thức
-  `(profile_id, LOWER(TRIM(telco)), start_stamp)`, cần đo trước khi làm.
-- Bản lưu sẵn của profile đã xóa chưa tự dọn (giới hạn 2 GB sẽ đẩy ra dần). Nên dọn khi xóa profile (đợt 2.1).
-- Sắp lại DB ở chế độ WAL ghi hai lần: DB thật mất ~10 phút (agent đo được 139 s khi không có WAL). Có thể thử chuyển
-  `journal_mode=DELETE` trong lúc sắp lại nếu không còn kết nối nào khác (sau khi bỏ Python).
 - Các câu lỗi nội bộ của phần phân tích (khi worker báo lỗi) khác chữ với bản Node. Đây là khác biệt đã biết, không phải lỗi người dùng gặp.
 
+Đã xử lý ngày 04/12 (đo trên bản sao DB thật, 2,04 triệu dòng một profile, SQLite 3.45):
+- **Sắp lại DB không qua WAL**: `store.compact` chuyển `journal_mode=DELETE` trong lúc sắp lại (mọi kết nối khác đều
+  đóng vì khóa bảo trì; còn kết nối khác thì SQLite giữ WAL), xong đặt lại WAL. Đo: WAL 317 s (chép 140, index 93,
+  vacuum 84) -> DELETE 249 s (chép 159, index 46, vacuum 44). DB kết quả như nhau (2,46 GB).
+- **Bản lưu sẵn của profile đã xóa**: xóa profile thì xóa bản lưu sẵn đã có từ đợt 2; thêm dọn lúc khởi động các file
+  `data/snapshots/*.snap` của profile không còn trong `profiles.json` (`snapshot::retain`).
+- **Index lọc nhà mạng: không thêm.** Truy vấn đã dùng `idx_calls_profile_time` (quét khoảng ngày, không quét cả profile).
+  60 ngày: lọc nhà mạng lớn 2,25 s -> 1,76 s, nhỏ 2,0 s -> 0,8–1,07 s (không lọc: 1,64 s); 1 ngày: 0,07 s -> 0,04 s.
+  Cái giá: DB +340 MB (2,46 -> 2,80 GB), mỗi lần ghi chậm thêm, ngược ADR-010 (đã bỏ index telco cũ). Lọc theo chiều gọi
+  cùng dạng (`LOWER(TRIM(direction)) IN (...)`). Làm lại nếu người dùng thấy lọc 60 ngày chậm.
+
 ## Lưu ý đã gặp
-- Python `http.server` trả HTTP/1.0; `parse_qs` bỏ giá trị rỗng; JSON lỗi lấy câu chữ của Python, nên với JSON hỏng thì chuyển tiếp sang Python.
+- Python `http.server` trả HTTP/1.0; `parse_qs` bỏ giá trị rỗng. JSON hỏng: trước đây chuyển tiếp sang Python để giữ chữ lỗi,
+  nay Rust trả câu lỗi riêng cùng mã HTTP (ADR-020).
 - `--root` phải đổi sang đường dẫn tuyệt đối trước khi truyền cho Python: worker Node ghép `require(path.join(root, ...))`,
   với root "." thành tên gói và thoát ngay ("Analytics worker đã dừng đột ngột"). Đã sửa ở `main.rs`.
 - Tiến trình con phải gắn Job Object, nếu không, khi cửa trước bị kill đột ngột, Python mồ côi sẽ giữ pipe/cổng.

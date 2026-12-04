@@ -420,6 +420,10 @@ impl Store {
         let mut db = Connection::open(&self.path)?;
         db.busy_timeout(Duration::from_secs(120))?;
         db.execute_batch("PRAGMA foreign_keys=OFF;")?;
+        // WAL ghi mọi trang hai lần (vào -wal rồi checkpoint). Không còn kết nối nào khác thì sắp lại
+        // ở DELETE: DB thật 317 s -> 249 s. Còn kết nối khác thì SQLite giữ WAL, chạy như cũ. Nếu dừng
+        // giữa chừng, connect() lần sau tự đặt lại WAL.
+        let journal: String = db.query_row("PRAGMA journal_mode=DELETE", [], |r| r.get(0))?;
         let table_sql: String = db.query_row(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='call_records'",
             [],
@@ -448,6 +452,9 @@ impl Store {
         db.execute_batch(
             "PRAGMA auto_vacuum=INCREMENTAL; VACUUM; PRAGMA wal_checkpoint(TRUNCATE);",
         )?;
+        if journal.eq_ignore_ascii_case("delete") {
+            let _: String = db.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+        }
         Ok(json!({ "beforeBytes": before, "afterBytes": self.file_bytes() }))
     }
 

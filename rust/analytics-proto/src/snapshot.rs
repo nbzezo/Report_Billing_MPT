@@ -115,6 +115,19 @@ pub fn remove(dir: &Path, profile: &str) {
     let _ = std::fs::remove_file(file_for(dir, profile));
 }
 
+/// Xóa bản lưu sẵn của profile không còn tồn tại (vd profile xóa bằng bản Python), lúc khởi động.
+pub fn retain(dir: &Path, profiles: &[&str]) {
+    let keep: Vec<PathBuf> = profiles.iter().map(|p| file_for(dir, p)).collect();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for path in entries.flatten().map(|e| e.path()) {
+        if path.extension().is_some_and(|x| x == "snap") && !keep.contains(&path) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
 /// Ghi bản lưu sẵn của `t` (chỉ các cột thô); lỗi thì bỏ qua (chỉ là bộ đệm).
 pub fn save(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str, t: &Table) {
     let _ = (|| -> std::io::Result<()> {
@@ -292,6 +305,24 @@ mod tests {
         for i in 0..a.len() {
             assert_eq!(a.row_json(i), b.row_json(i), "dòng {i}");
         }
+    }
+
+    #[test]
+    fn retain_removes_only_unknown_profiles() {
+        let dir = std::env::temp_dir().join(format!("snap-retain-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+        for name in ["giu.snap", "xoa.snap", "khac.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap_or_else(|e| panic!("{e}"));
+        }
+        retain(&dir, &["giu"]);
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["giu.snap", "khac.txt"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

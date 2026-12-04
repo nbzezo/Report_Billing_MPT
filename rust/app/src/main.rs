@@ -326,6 +326,14 @@ async fn main() {
     if let Err(e) = state.profiles.migrate() {
         eprintln!("Không chuyển đổi được config/profiles.json: {e}");
     }
+    // Đọc profile lỗi thì không dọn gì (không xóa nhầm bản lưu sẵn của profile còn dùng).
+    if let Ok(list) = state.profiles.load() {
+        let ids: Vec<&str> = list
+            .iter()
+            .filter_map(|p| p.get("id").and_then(serde_json::Value::as_str))
+            .collect();
+        analytics::retain_snapshots(&config.root.join("data").join("snapshots"), &ids);
+    }
     maintenance::spawn_auto(state.clone());
     let addr: SocketAddr = match format!(
         "{}:{}",
