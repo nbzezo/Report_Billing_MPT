@@ -23,3 +23,6 @@ calldata-*.csv
 logs/
 tests/ui/out/
 tests/ui/node_modules/
+
+# Thư mục build của các crate Rust
+/rust/*/target/
