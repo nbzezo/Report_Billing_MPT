@@ -1819,6 +1819,7 @@ function buildCube(enrichedRows, params, aggregates = {}) {
       goldenHours: computeGoldenHours(rows),
       answerRateByAccountPerDay: computeAnswerRateByAccountPerDay(rows),
       callbackStats: shared.callbackStats,
+      attemptStats: shared.attemptStats || (shared.attemptStats = computeAttemptStats(rows)),
       retryPattern: shared.retryPattern
     });
     result.concurrency = (() => {
@@ -2859,6 +2860,82 @@ function computeCallbackStats(rows){
   }
 
   return Object.values(byDn);
+}
+
+/**
+ * Phân tích theo lần gọi (rust/PLAN-attempt-analysis.md). Lần gọi đánh số lại MỖI NGÀY
+ * cho từng số đích (bỏ số rỗng), theo __stampCompare rồi thứ tự dòng. Kết nối = connType
+ * 'Connected' (cùng nghĩa biểu đồ ASR). Mọi danh sách là mảng đã sắp (bản Rust: cube/attempt.rs).
+ */
+const ATTEMPT_MAX = 5;
+function computeAttemptStats(rows) {
+  const list = rows || [];
+  // Lượt 1: gom chỉ số dòng theo (số đích, ngày), sắp từng nhóm -> lần gọi + gọi lại sau Non-System Failure.
+  const groups = new Map();
+  for (let i = 0; i < list.length; i++) {
+    const dn = String(list[i].destination_number || '');
+    if (!dn) continue;
+    const k = dn + '\u0000' + list[i].date;
+    const g = groups.get(k);
+    if (g) g.push(i); else groups.set(k, [i]);
+  }
+  const attempt = new Int32Array(list.length);   // 0 = bỏ qua
+  const wastedRow = new Uint8Array(list.length);
+  for (const g of groups.values()) {
+    g.sort((a, b) => __stampCompare(list[a].start_stamp || '', list[b].start_stamp || '') || a - b);
+    let sawNsf = false;
+    g.forEach((i, n) => {
+      attempt[i] = n + 1;
+      if (sawNsf) wastedRow[i] = 1;
+      if (list[i].connType === 'Non-System Failure') sawNsf = true;
+    });
+  }
+  // Lượt 2: đếm theo thứ tự dòng (thứ tự CID trong byCaller = lần gặp đầu).
+  const byAttempt = Array.from({ length: ATTEMPT_MAX }, (_, i) => ({ attempt: i + 1, calls: 0, connected: 0, conn: emptyConnCounts() }));
+  const byDay = new Map(), byHour = new Map(), byCaller = new Map(), wastedDest = new Set();
+  let wastedCalls = 0;
+  const bump = (map, key, retry, connected) => {
+    let v = map.get(key);
+    if (!v) map.set(key, v = [key, 0, 0, 0, 0]);
+    v[1]++;
+    if (retry) v[2]++;
+    if (connected) v[retry ? 4 : 3]++;
+  };
+  for (let i = 0; i < list.length; i++) {
+    const n = attempt[i];
+    if (!n) continue;
+    const r = list[i];
+    const retry = n > 1;
+    const connected = r.connType === 'Connected';
+    const b = byAttempt[Math.min(n, ATTEMPT_MAX) - 1];
+    b.calls++;
+    if (connected) b.connected++;
+    b.conn[r.connType]++;
+    if (r.date !== 'Unknown') {
+      bump(byDay, r.date, retry, connected);
+      bump(byHour, r.date + ' ' + r.hour, retry, connected);
+    }
+    if (wastedRow[i]) { wastedCalls++; wastedDest.add(String(r.destination_number)); }
+    const cid = String(r.caller_id_number || '');
+    if (cid) {
+      let c = byCaller.get(cid);
+      if (!c) byCaller.set(cid, c = { cid, calls: 0, firstCalls: 0, firstConnected: 0, retries: 0, connected: 0 });
+      c.calls++;
+      if (retry) c.retries++; else c.firstCalls++;
+      if (connected) { c.connected++; if (!retry) c.firstConnected++; }
+    }
+  }
+  const sorted = map => Array.from(map.values()).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  const callers = Array.from(byCaller.values());
+  return {
+    maxAttempt: ATTEMPT_MAX,
+    byAttempt,
+    byDay: sorted(byDay),
+    byHour: sorted(byHour),
+    wasted: { calls: wastedCalls, destinations: wastedDest.size },
+    byCaller: __stableTopIdx(callers, x => x.calls, SLIM_TOP_KEEP).map(i => callers[i]),
+    callerTotal: callers.length
+  };
 }
 
 // ---------- Billing + CCU engine (Milestone 1c-ii-B) ----------
@@ -4714,7 +4791,7 @@ const __exports = {
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
   computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
-  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
+  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr,

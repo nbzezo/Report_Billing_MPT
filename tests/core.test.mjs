@@ -324,7 +324,7 @@ test('buildCube — phủ đủ các nhóm biểu đồ 5 tab', () => {
   for (const k of ['overview', 'byPrefix', 'minutesPerDay', 'accountKPIs', 'topDest',
     'destTelcoShare', 'telcoConnBreakdown', 'dailyPrefixStats', 'timeHeatmap', 'goldenHours',
     'answerRateByAccountPerDay', 'agentPerf', 'gatewayByAccount', 'gatewayHangupCause', 'gatewayFailTimeline', 'operationalAlerts',
-    'gatewayBlockReconcile', 'gatewayMinutes', 'callbackStats', 'retryPattern', 'concurrency', 'billing']) {
+    'gatewayBlockReconcile', 'gatewayMinutes', 'callbackStats', 'attemptStats', 'retryPattern', 'concurrency', 'billing']) {
     assert.ok(k in cube, `thiếu cube.${k}`);
   }
   // gateway trên toàn bộ dòng (không có gwIndex -> mọi cuộc vào nhóm '(chưa map)')
@@ -1758,6 +1758,88 @@ test('computeCallbackStats — lần nối đầu theo thứ tự sort ổn đ�
   ];
   const got = Object.fromEntries(core.computeCallbackStats(rows).map(s => [s.dn, s.firstConnectAttempt]));
   assert.deepEqual(got, reference(rows));
+});
+
+// Ca chung với bản Rust (rust/analytics-proto/src/cube/attempt.rs).
+const attemptRows = list => core.enrichData(list.map((r, i) => ({
+  account_id: 'A', caller_id_number: '0241', uuid: String(i), duration: 30, billsec: 0, hangup_cause: 'NO_USER_RESPONSE', ...r
+})), {});
+const OK = { billsec: 20, hangup_cause: 'NORMAL_CLEARING' };
+const UNALLOC = { duration: 3, hangup_cause: 'UNALLOCATED_NUMBER' };
+
+test('computeAttemptStats — lần 3 kết nối, sắp theo giờ rồi thứ tự dòng (cùng giây)', () => {
+  const s = core.computeAttemptStats(attemptRows([
+    { destination_number: '091', start_stamp: '2026-12-04 10:00:05', ...OK },
+    { destination_number: '091', start_stamp: '2026-12-04 10:00:01' },
+    { destination_number: '091', start_stamp: '2026-12-04 10:00:05' },
+    { destination_number: '092', start_stamp: '2026-12-04 10:00:00' },
+    { destination_number: '092', start_stamp: '2026-12-04 10:00:00', ...OK }
+  ]));
+  assert.deepEqual(s.byAttempt.map(b => [b.attempt, b.calls, b.connected]), [[1, 2, 0], [2, 2, 2], [3, 1, 0], [4, 0, 0], [5, 0, 0]]);
+  assert.equal(s.byAttempt[1].conn.Connected, 2);
+  assert.equal(s.byAttempt[0].conn['No Answer'], 2);
+  assert.deepEqual(s.byDay, [['2026-12-04', 5, 3, 0, 2]]);
+});
+
+test('computeAttemptStats — lần 5+ gộp, đánh số lại mỗi ngày, bỏ số đích rỗng', () => {
+  const day1 = Array.from({ length: 7 }, (_, i) => ({ destination_number: '091', start_stamp: `2026-12-04 10:0${i}:00` }));
+  const s = core.computeAttemptStats(attemptRows([
+    ...day1,
+    { destination_number: '091', start_stamp: '2026-12-05 08:00:00', ...OK },
+    { destination_number: '', start_stamp: '2026-12-04 10:00:00', ...OK },
+    { start_stamp: '2026-12-04 10:00:00' }
+  ]));
+  assert.deepEqual(s.byAttempt.map(b => b.calls), [2, 1, 1, 1, 3]);
+  assert.deepEqual(s.byAttempt.map(b => b.connected), [1, 0, 0, 0, 0]);
+  assert.deepEqual(s.byDay, [['2026-12-04', 7, 6, 0, 0], ['2026-12-05', 1, 0, 1, 0]]);
+});
+
+test('computeAttemptStats — gọi lại sau UNALLOCATED chỉ tính trong cùng ngày', () => {
+  const s = core.computeAttemptStats(attemptRows([
+    { destination_number: '091', start_stamp: '2026-12-04 09:00:00' },
+    { destination_number: '091', start_stamp: '2026-12-04 10:00:00', ...UNALLOC },
+    { destination_number: '091', start_stamp: '2026-12-04 11:00:00' },
+    { destination_number: '091', start_stamp: '2026-12-04 12:00:00', ...UNALLOC },
+    { destination_number: '091', start_stamp: '2026-12-05 09:00:00' },
+    { destination_number: '092', start_stamp: '2026-12-04 10:00:00', ...UNALLOC }
+  ]));
+  assert.deepEqual(s.wasted, { calls: 2, destinations: 1 });
+  assert.equal(s.byAttempt[1].conn['Non-System Failure'], 1);
+});
+
+test('computeAttemptStats — không có dòng: khung rỗng đủ 5 lần', () => {
+  const s = core.computeAttemptStats([]);
+  assert.deepEqual(s, {
+    maxAttempt: 5,
+    byAttempt: [1, 2, 3, 4, 5].map(attempt => ({ attempt, calls: 0, connected: 0, conn: core.emptyConnCounts() })),
+    byDay: [], byHour: [], wasted: { calls: 0, destinations: 0 }, byCaller: [], callerTotal: 0
+  });
+});
+
+test('computeAttemptStats — theo giờ, ngày Unknown, theo CID', () => {
+  const s = core.computeAttemptStats(attemptRows([
+    { destination_number: '091', start_stamp: '2026-12-04 10:05:00', caller_id_number: '0242' },
+    { destination_number: '091', start_stamp: '2026-12-04 11:10:00', ...OK },
+    { destination_number: '093', start_stamp: '2026-12-04 11:20:00', caller_id_number: '0242', ...OK },
+    { destination_number: '094', start_stamp: '', caller_id_number: '' },
+    { destination_number: '094', start_stamp: '2026-12-04 09:00:00', caller_id_number: '0242' }
+  ]));
+  assert.deepEqual(s.byHour, [['2026-12-04 09', 1, 0, 0, 0], ['2026-12-04 10', 1, 0, 0, 0], ['2026-12-04 11', 2, 1, 1, 1]]);
+  assert.equal(s.byAttempt[0].calls, 4);
+  assert.equal(s.callerTotal, 2);
+  assert.deepEqual(s.byCaller, [
+    { cid: '0242', calls: 3, firstCalls: 3, firstConnected: 1, retries: 0, connected: 1 },
+    { cid: '0241', calls: 1, firstCalls: 0, firstConnected: 0, retries: 1, connected: 1 }
+  ]);
+});
+
+test('buildCube — attemptStats chỉ ở tab Vận hành, dùng chung giữa các lần', () => {
+  const rows = attemptRows([{ destination_number: '091', start_stamp: '2026-09-03 10:00:00' }]);
+  const params = { startDate: '2026-09-03', endDate: '2026-09-03', account: 'all', startTime: '00:00', endTime: '23:59' };
+  const time = core.buildCube(rows, { ...params, sections: ['time'] });
+  assert.equal(time.attemptStats.byAttempt[0].calls, 1);
+  assert.strictEqual(core.buildCube(rows, { ...params, sections: ['time'] }).attemptStats, time.attemptStats);
+  assert.ok(!('attemptStats' in core.buildCube(rows, { ...params, sections: ['advanced'] })));
 });
 
 test('slimCubeForTransfer — giữ đúng phần UI vẽ, bỏ phần theo từng số/mốc', () => {
