@@ -24,8 +24,7 @@ Bắt đầu phiên mới:
   Python vẫn tự chuyển đổi mật khẩu cũ lúc khởi động; risk-analysis của Python vẫn tự đồng bộ MPT nếu dữ liệu cũ.
 - Công tắc: `MPT_RUST_OFF=mpt` đưa toàn bộ phần đợt 2 (kể cả bundle/csv có đồng bộ) về Python.
 - Bản chạy thử: `dist/rust/mpt-dashboard.exe --root . --port 8787` (thư mục `dist/` bị git bỏ qua). Log ở `logs/rust-front-door.log`.
-  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. Bản build đợt 2 nằm ở `CARGO_TARGET_DIR`; **chưa chép vào `dist/rust/`**
-  vì bản cũ đang chạy lúc bàn giao.
+  Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. Đã chép bản build đợt 2 vào `dist/rust/`.
 - Bản sao lưu DB trước lần sắp lại đầu tiên: `data/calls.sqlite3.truoc-rust.bak` (3,48 GB). Xóa khi người dùng xác nhận ổn.
 
 ## Mục tiêu theo đợt: bỏ dần tiến trình Python/Node (người dùng hỏi ngày 04/12)
@@ -39,7 +38,7 @@ Bắt đầu phiên mới:
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đợt 1 đã push. Đợt 2 **chưa commit** (chờ người dùng xem). Hỏi người dùng trước mỗi lần push.
+- Đợt 1 đã push. Đợt 2 đã commit trên `feat/rust-port`, **chưa push**: người dùng thử với MPT thật trước. Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
