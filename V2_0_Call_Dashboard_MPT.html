@@ -734,6 +734,8 @@ function updateRN_CF_KPIs(rows){
       <table class="u-inline-0e3249a7" id="hangupBreakdownTable">
         <thead><tr>
           <th class="u-inline-30130854">hangup_cause</th>
+          <th class="u-inline-30130854">SIP</th>
+          <th class="u-inline-30130854">Ý nghĩa</th>
           <th class="u-inline-30130854">Telco</th>
           <th class="u-inline-30130854">Đầu số</th>
           <th class="u-inline-1fb56c0e">Count</th>
@@ -744,11 +746,13 @@ function updateRN_CF_KPIs(rows){
     </div>
     <div id="table_fail_reason" class="card full" data-tab="quality" draggable="true">
       <h3 class="u-inline-02aaf7e0">Thống kê lý do Fail</h3>
-      <div class="muted">Gộp theo <code>hangup_cause</code> cho các cuộc bị phân loại <code>Fail</code>. Cột “Nhánh phân loại” cho biết cuộc rơi vào Fail vì <b>nguyên nhân mạng / định tuyến</b> (<code>hangup_cause</code> thuộc <code>Fail_Hangup_cause</code>) hay chỉ vì <b>suy đoán <code>duration = 0</code></b> (không có thông tin nào khác).</div>
+      <div class="muted">Gộp theo <code>hangup_cause</code> cho các cuộc bị phân loại <code>Fail</code>. Cột “Nhánh phân loại” cho biết cuộc rơi vào Fail vì <b>nguyên nhân mạng / định tuyến</b> (<code>hangup_cause</code> thuộc <code>Fail_Hangup_cause</code>) hay chỉ vì <b>suy đoán <code>duration = 0</code></b> (không có thông tin nào khác). Cột SIP theo bảng mã FreeSWITCH; nhà mạng trả mã khác vẫn có thể ra cùng nguyên nhân.</div>
       <div id="failReasonSummary" class="muted u-inline-fe7b4979"></div>
       <table class="u-inline-0e3249a7" id="failReasonTable">
         <thead><tr>
           <th class="u-inline-30130854">hangup_cause</th>
+          <th class="u-inline-30130854">SIP</th>
+          <th class="u-inline-30130854">Ý nghĩa</th>
           <th class="u-inline-30130854">Nhánh phân loại</th>
           <th class="u-inline-1fb56c0e">Số cuộc Fail</th>
           <th class="u-inline-1fb56c0e">% trong tổng Fail</th>
@@ -3165,6 +3169,8 @@ function renderHangupBreakdownTable(rows, limit=30){
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="u-inline-4d2849d1">${reportTableEscape(x.cause)}</td>
+      <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(x.cause)||{}).sip || '—')}</td>
+      <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(x.cause)||{}).vi || '—')}</td>
       <td class="u-inline-4d2849d1">${reportTableEscape(x.tel)}</td>
       <td class="u-inline-4d2849d1">${reportTableEscape(x.prefix)}</td>
       <td class="u-inline-12972e58">${x.count}</td>
@@ -3226,6 +3232,8 @@ function renderFailReasonTable(rows, limit=40){
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="u-inline-4d2849d1">${reportTableEscape(e.label)}</td>
+        <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(e.label)||{}).sip || '—')}</td>
+        <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(e.label)||{}).vi || '—')}</td>
         <td class="u-inline-4d2849d1">${e.network ? 'Nguyên nhân mạng / định tuyến' : 'Suy đoán: duration = 0'}</td>
         <td class="u-inline-12972e58">${e.count.toLocaleString('vi-VN')}</td>
         <td class="u-inline-12972e58">${UIFormat.pct((e.count/totalFail*100),2)}</td>

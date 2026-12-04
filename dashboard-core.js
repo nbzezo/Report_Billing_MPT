@@ -201,6 +201,59 @@ const Cancelled_Hangup_cause = new Set([
   "BLIND_TRANSFER"
 ]);
 
+/**
+ * Giải thích hangup_cause cho bảng lý do Fail. `sip` = cột SIP của bảng mã FreeSWITCH
+ * ("Hangup Cause Code Table": mã FreeSWITCH gửi đi cho nguyên nhân này); để trống khi bảng
+ * ghi "480*" (không có ánh xạ riêng) hoặc mã không có trong bảng. Nhà mạng trả về mã khác
+ * vẫn có thể ra cùng nguyên nhân.
+ */
+const HANGUP_CAUSE_INFO = Object.freeze({
+  UNALLOCATED_NUMBER: { sip: '404', vi: 'Số không tồn tại hoặc chưa được cấp' },
+  NO_ROUTE_DESTINATION: { sip: '404', vi: 'Không có tuyến tới số đích' },
+  NORMAL_CLEARING: { sip: '', vi: 'Kết thúc bình thường (một bên gác máy)' },
+  USER_BUSY: { sip: '486', vi: 'Thuê bao bận' },
+  NO_USER_RESPONSE: { sip: '408', vi: 'Thuê bao không phản hồi trong thời gian chờ' },
+  NO_ANSWER: { sip: '480', vi: 'Đã đổ chuông nhưng không nhấc máy' },
+  SUBSCRIBER_ABSENT: { sip: '480', vi: 'Thuê bao tắt máy hoặc ngoài vùng phủ sóng' },
+  CALL_REJECTED: { sip: '603', vi: 'Cuộc gọi bị từ chối (thuê bao hoặc nhà mạng chặn)' },
+  REDIRECTION_TO_NEW_DESTINATION: { sip: '410', vi: 'Chuyển hướng sang số khác' },
+  DESTINATION_OUT_OF_ORDER: { sip: '502', vi: 'Thiết bị phía đích không hoạt động' },
+  INVALID_NUMBER_FORMAT: { sip: '484', vi: 'Sai định dạng số hoặc số chưa đủ chữ số' },
+  NORMAL_UNSPECIFIED: { sip: '480', vi: 'Kết thúc bình thường, không rõ lý do' },
+  NORMAL_CIRCUIT_CONGESTION: { sip: '503', vi: 'Hết kênh trống' },
+  NETWORK_OUT_OF_ORDER: { sip: '503', vi: 'Mạng gặp sự cố' },
+  NORMAL_TEMPORARY_FAILURE: { sip: '503', vi: 'Lỗi tạm thời của mạng' },
+  SWITCH_CONGESTION: { sip: '503', vi: 'Tổng đài quá tải' },
+  REQUESTED_CHAN_UNAVAIL: { sip: '503', vi: 'Kênh yêu cầu không khả dụng' },
+  OUTGOING_CALL_BARRED: { sip: '403', vi: 'Bị cấm gọi đi' },
+  INCOMING_CALL_BARRED: { sip: '403', vi: 'Thuê bao đích bị cấm nhận cuộc gọi' },
+  BEARERCAPABILITY_NOTAUTH: { sip: '403', vi: 'Không được phép dùng dịch vụ truyền tải' },
+  BEARERCAPABILITY_NOTAVAIL: { sip: '503', vi: 'Dịch vụ truyền tải tạm thời không có' },
+  SERVICE_NOT_IMPLEMENTED: { sip: '501', vi: 'Dịch vụ hoặc tùy chọn chưa được hỗ trợ' },
+  FACILITY_NOT_IMPLEMENTED: { sip: '501', vi: 'Tính năng yêu cầu chưa được hỗ trợ' },
+  INCOMPATIBLE_DESTINATION: { sip: '488', vi: 'Phía đích không tương thích (codec, thiết bị)' },
+  MANDATORY_IE_MISSING: { sip: '', vi: 'Bản tin thiếu trường thông tin bắt buộc' },
+  RECOVERY_ON_TIMER_EXPIRE: { sip: '504', vi: 'Hết giờ chờ phản hồi từ phía nhà mạng' },
+  PROTOCOL_ERROR: { sip: '', vi: 'Lỗi giao thức' },
+  INTERWORKING: { sip: '', vi: 'Lỗi liên mạng, không rõ nguyên nhân' },
+  ORIGINATOR_CANCEL: { sip: '487', vi: 'Phía mình hủy trước khi thuê bao nhấc máy' },
+  CRASH: { sip: '', vi: 'Lỗi nội bộ tổng đài' },
+  SYSTEM_SHUTDOWN: { sip: '', vi: 'Tổng đài đang tắt' },
+  LOSE_RACE: { sip: '', vi: 'Một nhánh gọi song song khác đã nhấc máy trước' },
+  MANAGER_REQUEST: { sip: '', vi: 'Bị ngắt bởi lệnh quản trị hoặc API' },
+  BLIND_TRANSFER: { sip: '', vi: 'Kết thúc sau khi chuyển cuộc gọi' },
+  MEDIA_TIMEOUT: { sip: '', vi: 'Mất luồng thoại (RTP) quá thời gian chờ' },
+  MEDIA_ERROR: { sip: '', vi: 'Lỗi luồng thoại' },
+  CALL_BLOCKED: { sip: '', vi: 'Cuộc gọi bị chặn' },
+  USER_NOT_REGISTERED: { sip: '', vi: 'Thuê bao chưa đăng ký' },
+  CONGESTION: { sip: '', vi: 'Nghẽn mạng' },
+  UNKNOWN: { sip: '', vi: 'Không rõ nguyên nhân' },
+  UNSPECIFIED: { sip: '', vi: 'Không xác định' }
+});
+function hangupCauseInfo(cause) {
+  return HANGUP_CAUSE_INFO[String(cause || '').trim().toUpperCase()] || null;
+}
+
 /** Đã nghe máy hay chưa — chỉ cần billsec > 0. */
 function isConnectedStrict(rec) {
   return Number(rec && rec.billsec || 0) > 0;
@@ -4782,6 +4835,7 @@ const __exports = {
   retryTimestamp, retryDelayBucket,
   mapPrefix,
   Fail_Hangup_cause, NonSystemFailure_Hangup_cause, NoAnswer_Hangup_cause, Cancelled_Hangup_cause,
+  HANGUP_CAUSE_INFO, hangupCauseInfo,
   isConnectedStrict, CONN_TYPES, emptyConnCounts,
   classifyCall, dateKey, normalizeCallDirection,
   normalizeTelcoName, getTelco, isLikelyPhoneNumber,

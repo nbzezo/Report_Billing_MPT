@@ -1760,6 +1760,15 @@ test('computeCallbackStats — lần nối đầu theo thứ tự sort ổn đ�
   assert.deepEqual(got, reference(rows));
 });
 
+test('HANGUP_CAUSE_INFO giải thích mọi mã mà classifyCall dùng', () => {
+  const codes = [...core.Fail_Hangup_cause, ...core.NonSystemFailure_Hangup_cause, ...core.NoAnswer_Hangup_cause,
+    ...core.Cancelled_Hangup_cause, 'CALL_REJECTED', 'NORMAL_CLEARING'];
+  const missing = codes.filter(code => !(core.hangupCauseInfo(code) && core.hangupCauseInfo(code).vi));
+  assert.deepEqual(missing, [], 'thêm mã vào HANGUP_CAUSE_INFO');
+  assert.equal(core.hangupCauseInfo(' user_busy ').sip, '486');
+  assert.equal(core.hangupCauseInfo('KHONG_CO'), null);
+});
+
 // Ca chung với bản Rust (rust/analytics-proto/src/cube/attempt.rs).
 const attemptRows = list => core.enrichData(list.map((r, i) => ({
   account_id: 'A', caller_id_number: '0241', uuid: String(i), duration: 30, billsec: 0, hangup_cause: 'NO_USER_RESPONSE', ...r
