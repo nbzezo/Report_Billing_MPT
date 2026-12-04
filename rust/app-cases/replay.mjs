@@ -10,6 +10,7 @@ import net from 'node:net';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { startMock } from './mock_mpt.mjs';
+import { startMockAi } from './mock_ai.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -34,6 +35,10 @@ async function waitPort(port, ms = 90000) {
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mpt-replay-'));
 const rootA = path.join(work, 'python'), rootB = path.join(work, 'rust');
 const mock = await startMock();
+// Claude/Gemini của cả hai bản (SDK Python và HTTP của Rust) đi vào máy chủ AI giả lập.
+const mockAi = await startMockAi();
+process.env.ANTHROPIC_BASE_URL = mockAi.url;
+process.env.GOOGLE_GEMINI_BASE_URL = mockAi.url;
 const fixture = JSON.parse(execFileSync(python, [path.join(here, 'make_fixture.py'), rootA, rowArg || '30000', mock.url], { encoding: 'utf8' }).trim().split('\n').pop());
 for (const f of RUNTIME_FILES) if (fs.existsSync(path.join(repo, f))) fs.cpSync(path.join(repo, f), path.join(rootA, f), { recursive: true });
 fs.mkdirSync(path.join(rootA, 'scripts'), { recursive: true });
@@ -64,6 +69,10 @@ const vol = v => Array.isArray(v) ? v.map(vol) : v && typeof v === 'object'
   ? Object.fromEntries(Object.entries(v).filter(([k]) => !VOLATILE_KEYS.has(k)).map(([k, x]) => [k, vol(x)])) : v;
 const dayBefore = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
 const mockBase = { ...base, profile_id: 'mock-profile', from_day: dayBefore(to, 2), to_day: to };
+// Ca lỗi của Claude/Gemini: chữ lỗi khác nhau có chủ ý (ADR-019), chỉ so có trường error.
+const errorShape = v => ({ ...v, error: typeof v.error });
+const askScope = { appliedFilterKey: 'k1', from: '2026-12-01', accounts: ['501'], ratio: 1.5, big: 12345678901234 };
+const askContext = { meta: { rows: 10, note: 'có "ngoặc" và \\ gạch' }, overview: { asr: 0.4285714285714286, x: [1, 2.0, -0.5, 1e-7] } };
 const cases = [
   ['trang chủ', '/'], ['file giao diện', '/V2_0_Call_Dashboard_MPT.html'], ['dashboard-core.js', '/dashboard-core.js'],
   ['css', '/dashboard.css'], ['plotly', '/vendor/plotly-2.24.2.min.js'], ['favicon', '/favicon.ico'],
@@ -143,6 +152,38 @@ const cases = [
   ['cid-events đồng bộ', `/api/cid-events?${q({ profile_id: 'mock-profile', days: '4', sync: '1', job_id: 'job-cid' })}`],
   ['cid-events đọc cache', `/api/cid-events?${q({ profile_id: 'mock-profile', days: '4' })}`],
   ['cid-events days lạ', `/api/cid-events?${q({ profile_id: 'mock-profile', days: 'abc' })}`],
+  // ---- đợt 3: AI (máy chủ AI giả lập mock_ai.mjs) và phân tích rủi ro.
+  ['llm-config lưu', '/api/llm-config', json({ activeProvider: 'anthropic', providers: {
+    anthropic: { apiKey: ' key-good ', model: 'claude-x' }, gemini: { apiKey: 'key-good', model: 'gem-x', baseUrl: 'bỏ qua' },
+    deepseek: { apiKey: 'key-good', model: 'ds', baseUrl: mockAi.url + '/ds/' }, gateway: { apiKey: 'key-bad', model: 'gw', baseUrl: mockAi.url + '/v1' },
+    khac: { apiKey: 'x' } }, features: { explain: { provider: 'gemini' }, chat: { provider: 'deepseek', enabled: 1 },
+    riskReport: { provider: 'gateway' }, summary: { enabled: true, provider: 'lạ' }, khac: { enabled: false } } })],
+  ['llm-config sau lưu', '/api/llm-config'],
+  ['llm test đã lưu', '/api/llm-config/test', json({ provider: 'anthropic' })],
+  ['llm test deepseek', '/api/llm-config/test', json({ provider: 'deepseek', model: 'ds-2' })],
+  ['llm test cổng sai key', '/api/llm-config/test', json({ provider: 'gateway' })],
+  ['llm test thiếu base url', '/api/llm-config/test', json({ provider: 'gateway', baseUrl: '' })],
+  ['llm test provider lạ', '/api/llm-config/test', json({ provider: 'x' })],
+  ['llm test model rỗng', '/api/llm-config/test', json({ provider: 'anthropic', model: 'empty' })],
+  ['llm test gemini sai key', '/api/llm-config/test', { ...json({ provider: 'gemini', apiKey: 'key-bad' }), normalize: errorShape }],
+  ['llm test claude sai key', '/api/llm-config/test', { ...json({ provider: 'anthropic', apiKey: 'sai' }), normalize: errorShape }],
+  ['llm-ask tóm tắt', '/api/llm-ask', json({ mode: 'summary', context: askContext, scope: askScope, question: 'Tình hình thế nào?' })],
+  ['llm-ask giải thích markdown', '/api/llm-ask', json({ mode: 'explain', context: { row: { cid: '0912', fail: 3 } }, question: 'MARKDOWN giúp tôi' })],
+  ['llm-ask chat có lịch sử', '/api/llm-ask', json({ mode: 'chat', context: askContext, scope: askScope, question: 'FENCE thử',
+    history: [{ role: 'user', content: 'câu 1' }, { role: 'assistant', content: { a: 1 } }, { role: 'system', content: 'bỏ' }, 'lạ',
+      { role: 'user', content: '' }, { role: 'user', content: 'câu 2' }, { role: 'assistant', content: 'đáp 2' }, { role: 'user', content: 'câu 3' }] })],
+  ['llm-ask nhận xét báo cáo', '/api/llm-ask', json({ mode: 'report', context: askContext, scope: askScope })],
+  ['llm-ask mode lạ', '/api/llm-ask', json({ mode: 'x' })],
+  ['llm-ask thiếu phạm vi', '/api/llm-ask', json({ mode: 'summary', context: askContext, scope: { appliedFilterKey: '' } })],
+  ['llm-ask quá lớn', '/api/llm-ask', json({ mode: 'summary', context: { meta: {}, big: 'x'.repeat(800001) }, scope: askScope })],
+  ['rủi ro thiếu profile', '/api/risk-analysis', json({ telco: 'Viettel' })],
+  ['rủi ro (AI lỗi)', '/api/risk-analysis', json({ profile_id: 'mock-profile', from_day: mockBase.from_day, to_day: mockBase.to_day })],
+  ['llm-config tắt chat, đổi riskReport', '/api/llm-config', json({ features: { chat: { enabled: false }, riskReport: { provider: 'deepseek' } },
+    providers: { gemini: { clearApiKey: true } } })],
+  ['llm-ask chat đã tắt', '/api/llm-ask', json({ mode: 'chat', context: askContext, scope: askScope })],
+  ['rủi ro có nhận xét AI', '/api/risk-analysis', json({ profile_id: 'mock-profile', telco: ' Mobi ', from_day: mockBase.from_day, to_day: mockBase.to_day })],
+  ['rủi ro lần hai (cache)', '/api/risk-analysis', json({ profile_id: 'mock-profile', telco: ' Mobi ', from_day: mockBase.from_day, to_day: mockBase.to_day })],
+  ['rủi ro ngày sai', '/api/risk-analysis', json({ profile_id: 'mock-profile', from_day: 'abc', to_day: mockBase.to_day })],
   ['xóa profile', '/api/profiles?id=mock-new', { method: 'DELETE' }],
   ['profiles cuối', '/api/profiles', { normalize: vol }],
 ].filter(([name]) => !filter || name.includes(filter));
@@ -201,4 +242,5 @@ if (!filter) {
 console.log(`\n${cases.length - failed}/${cases.length} ca khớp; tổng python ${Math.round(totals.python)} ms, rust ${Math.round(totals.rust)} ms`);
 stop();
 mock.close();
+mockAi.close();
 setTimeout(() => { try { fs.rmSync(work, { recursive: true, force: true }); } catch (_) {} process.exit(failed ? 1 : 0); }, 500);

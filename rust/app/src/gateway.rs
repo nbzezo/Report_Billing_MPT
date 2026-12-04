@@ -441,7 +441,7 @@ fn merge_maps(
 }
 
 /// json.dumps(value, ensure_ascii=False) với dấu phân cách mặc định ", " và ": ".
-fn py_dumps(v: &Value) -> String {
+pub fn py_dumps(v: &Value) -> String {
     match v {
         Value::Array(a) => format!(
             "[{}]",

@@ -86,3 +86,15 @@ Status: accepted (2026-12-04)
 Context: Bộ phân tích đọc lại kết quả bundle đã lưu trên đĩa bằng serde_json. Bộ đọc số thực mặc định của serde_json không luôn làm tròn đúng, nên số đọc lại có thể lệch 1 ulp (vd 0.23076923076923078 thành 0.2307692307692308). Bộ so đợt 2 bắt được khi mở lại báo cáo lần hai.
 Decision: Mọi crate trong workspace dùng serde_json với `features = ["preserve_order", "float_roundtrip"]`.
 Consequences: Số đọc từ JSON giống hệt số đã ghi (ADR-004).
+
+## ADR-018: Phân tích rủi ro — cuộc gọi cùng giây xếp theo thứ tự cố định
+Status: accepted (2026-12-04)
+Context: `risk_engine.py` sắp xếp bằng `sort_values` của pandas (quicksort không ổn định, cài đặt phụ thuộc CPU). Kiểm tra trên numpy 2.4: kể cả dữ liệu đã sắp sẵn, các dòng cùng mốc giờ bị đảo thứ tự. Khi một CID có 2+ cuộc cùng giây (khoảng 1,4% nhóm CID-giây trong 7 ngày trên DB thật), chính bản Python không cho kết quả cố định (chủ yếu ở backtest call_fail).
+Decision: Bản Rust sắp xếp ổn định (cùng mốc giờ giữ thứ tự đọc từ DB: `ORDER BY start_stamp, rowid`; sự kiện giữ thứ tự cache). Được phép khác Python ở các ca có cuộc gọi/sự kiện cùng CID cùng giây; mọi ca khác phải giống tuyệt đối (ADR-004), kể cả cách làm tròn (round của numpy khác round của Python, phải dùng đúng loại cho từng số).
+Consequences: Bộ so dùng dữ liệu không có cuộc gọi cùng CID cùng giây (hoặc các dòng trùng giống hệt nhau).
+
+## ADR-019: Lỗi Claude/Gemini dùng câu tiếng Việt thống nhất
+Status: accepted (2026-12-04)
+Context: Bản Python gọi Claude/Gemini qua SDK, câu lỗi là chữ tiếng Anh của SDK. Bản Rust gọi thẳng HTTP (ADR-008), không có SDK.
+Decision: Lỗi của Claude và Gemini theo cùng mẫu với DeepSeek/Cổng LLM: "{nhãn} trả lỗi HTTP {mã}: {300 ký tự đầu của thân}", "Không kết nối được {nhãn}: {lý do}". Địa chỉ API lấy từ `ANTHROPIC_BASE_URL` / `GOOGLE_GEMINI_BASE_URL` nếu có (giống SDK), mặc định api.anthropic.com / generativelanguage.googleapis.com.
+Consequences: Bộ so chỉ so mã trạng thái (không so chữ) ở ca lỗi của Claude/Gemini. Câu lỗi kiểm tra đầu vào (thiếu key/model) vẫn giống hệt.

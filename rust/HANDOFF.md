@@ -8,7 +8,7 @@ Bắt đầu phiên mới:
 5. Người dùng muốn trả lời từng câu hỏi qua hộp chọn (AskUserQuestion), không thích đọc một khối chữ dài.
 
 ## Trạng thái (04/12/2026, cuối ngày)
-- **Đợt 1 xong**, đã gộp vào `main`. **Đợt 2 xong trên `feat/rust-port`, chờ người dùng duyệt** (ADR-007) rồi mới gộp (ADR-014).
+- **Đợt 1, 2 xong**, đã gộp vào `main` (đợt 2 gộp tại chỗ, chưa push). **Đợt 3 xong trên `feat/rust-port`, chờ người dùng duyệt** (ADR-007).
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle) và chương trình stdin/stdout cùng tên.
   - `app`: chương trình `mpt-dashboard`, là cửa trước axum.
@@ -17,12 +17,11 @@ Bắt đầu phiên mới:
   - report-bundle và calldata.csv **mọi chế độ sync** (none/auto/update/force): Rust tự tải MPT, ghi DB, tính;
   - report-cube, call-details, billing-report, billing-detail, data-status, export-progress, db-compact, maintenance;
   - đợt 2 (`app/src/mpt_api.rs`): profiles (GET/POST/DELETE), accounts (GET/POST), account-names, clientlog, cid-events,
-    gateway-map (GET/POST), gateway-cids, gateway-sync, gateway-automap.
-- **Python chỉ còn**: llm-config, llm-config/test, llm-ask, risk-analysis, update-check, update-apply, và JSON hỏng/kiểu lạ
-  (để giữ đúng câu lỗi của Python). **Worker Node không còn chạy**: Python chỉ khởi động nó khi có yêu cầu phân tích,
-  mà mọi yêu cầu đó giờ do Rust trả (risk-analysis dùng `query_csv` + pandas, không dùng worker).
-  Python vẫn tự chuyển đổi mật khẩu cũ lúc khởi động; risk-analysis của Python vẫn tự đồng bộ MPT nếu dữ liệu cũ.
-- Công tắc: `MPT_RUST_OFF=mpt` đưa toàn bộ phần đợt 2 (kể cả bundle/csv có đồng bộ) về Python.
+    gateway-map (GET/POST), gateway-cids, gateway-sync, gateway-automap;
+  - đợt 3 (`app/src/ai_api.rs`): llm-config (GET/POST), llm-config/test, llm-ask, risk-analysis.
+- **Python chỉ còn**: update-check, update-apply, và JSON hỏng/kiểu lạ (để giữ đúng câu lỗi của Python). Worker Node không còn chạy.
+  Python vẫn tự chuyển đổi mật khẩu cũ lúc khởi động.
+- Công tắc: `MPT_RUST_OFF=mpt` đưa toàn bộ phần đợt 2 (kể cả bundle/csv có đồng bộ) về Python; `MPT_RUST_OFF=ai` đưa phần đợt 3 về Python.
 - Bản chạy thử: `dist/rust/mpt-dashboard.exe --root . --port 8787` (thư mục `dist/` bị git bỏ qua). Log ở `logs/rust-front-door.log`.
   Cần `python` trong PATH, hoặc đặt `MPT_PYTHON`. Đã chép bản build đợt 2 vào `dist/rust/`.
 - Bản sao lưu DB trước lần sắp lại đầu tiên: `data/calls.sqlite3.truoc-rust.bak` (3,48 GB). Xóa khi người dùng xác nhận ổn.
@@ -31,14 +30,14 @@ Bắt đầu phiên mới:
 | Sau đợt | Python còn làm | Worker Node |
 |---|---|---|
 | 1 | đồng bộ MPT, profile, gateway, CID, AI, rủi ro, cập nhật | còn (Python gọi khi `sync=update/force/auto`), tốn vài GB RAM |
-| 2 (hiện tại) | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
-| 3 | cập nhật | — |
+| 2 | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
+| 3 (hiện tại) | cập nhật | — |
 | 4 | **không còn**: gỡ `backend.rs`, exe duy nhất ~15 MB | — |
 
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
-- Đợt 1 đã push. Đợt 2 đã commit trên `feat/rust-port`, **chưa push**: người dùng thử với MPT thật trước. Hỏi người dùng trước mỗi lần push.
+- Đợt 1 đã push. Đợt 2 đã gộp vào `main` tại chỗ, đợt 3 đã commit trên `feat/rust-port`; **chưa push** cả hai. Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
@@ -80,19 +79,18 @@ Bắt đầu phiên mới:
 - Chưa kiểm tra với MPT thật: người dùng thử trên cửa sổ thật (thêm kết nối, Cập nhật báo cáo, Đồng bộ Gateway, sự kiện CID).
   `parity.js` không cần chạy lại (phân tích không đổi ngoài ADR-017).
 
-## Đợt 3 — AI và phân tích rủi ro
-**3.1 Cấu hình AI**: `LlmConfigStore` (dòng 484–634).
-- Khóa API mã hóa bằng **cùng** `SecretProtector` và `config/secret.key`, lưu ở trường `apiKeyEncrypted`.
-- Route: GET/POST `/api/llm-config`, POST `/api/llm-config/test`.
-
-**3.2 Hỏi AI**: `/api/llm-ask` (dòng 1357–1419), `LLM_ASK_MAX_CHARS = 800000`, `scripts/llm_client.py` (`send_for_feature`, `test_provider`, các hàm trình bày markdown).
-- Provider: `scripts/llm_providers/` gồm Anthropic, Gemini, DeepSeek, cổng OpenAI-compatible. Gọi thẳng HTTP API, không dùng SDK (ADR-008).
-- Kiểm tra bằng mock máy chủ AI trong bộ so; xem `tests/test_llm_providers.py` để biết các ca biên.
-
-**3.3 Phân tích rủi ro**: `/api/risk-analysis` (dòng 1449–1531, có cache 10 phút / 8 mục) và `scripts/risk_engine.py` (464 dòng, dùng pandas/numpy).
-- Chuyển theo hành vi, không theo từng lời gọi pandas: rolling counts, quantile, backtest.
-- **Hỏi người dùng trước** nếu số thực không thể giống hệt: cần một ADR mới cho phép sai số. ADR-004 hiện yêu cầu giống tuyệt đối.
-- Ca kiểm tra: `tests/test_risk_engine.py`.
+## Đợt 3 — AI và phân tích rủi ro (xong, chờ duyệt)
+- `llm.rs`: cấu hình (cùng `config/secret.key`), 4 provider gọi thẳng HTTP; Claude/Gemini đọc `ANTHROPIC_BASE_URL` /
+  `GOOGLE_GEMINI_BASE_URL` như SDK; lỗi theo ADR-019. `prompts.rs` sinh bằng `python rust/app-cases/gen_prompts.py`
+  (sửa prompt thì sửa `llm_client.py` rồi sinh lại).
+- `risk.rs`: đọc CSV như pandas 3 (suy kiểu cột: một CID rỗng làm cả cột thành số thực "912.0"; NaN giữ nguyên sau
+  astype(str)), hai kiểu làm tròn (round Python cho số Python, round numpy cho np.float64), percentile theo `_lerp` của
+  numpy, `0` nguyên khi mẫu số bằng 0 (backtest). Cuộc gọi cùng CID cùng giây: thứ tự cố định (ADR-018).
+- Bộ so: `mock_ai.mjs` (trả lời có mã băm prompt: lệch một ký tự prompt là lệch kết quả), 24 ca mới trong `replay.mjs`
+  (111/111), `risk_diff.py <exe> [số bộ] [hạt giống]` so phân tích rủi ro trên dữ liệu ngẫu nhiên qua `mpt-dashboard --risk-json`.
+- Khác biệt đã biết: câu lỗi Claude/Gemini (ADR-019); đọc cấu hình AI lỗi lúc phân tích rủi ro thì Rust coi như chưa cấu
+  hình (Python không trả lời); giờ trong CSV/sự kiện chỉ nhận dạng `YYYY-MM-DD HH:MM:SS` (pandas tự đoán thêm dạng khác).
+- Chưa thử với AI thật: người dùng thử "Kiểm tra kết nối", hỏi AI, phân tích rủi ro trên cửa sổ thật.
 
 ## Đợt 4 — trình khởi chạy, đóng gói, bỏ Python
 **4.1 Trình khởi chạy**: `scripts/mpt_dashboard_app.py`, 274 dòng.
