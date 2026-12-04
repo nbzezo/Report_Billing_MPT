@@ -43,21 +43,20 @@ impl<R: Read> Hashing<R> {
         let n = self.u32()? as usize;
         String::from_utf8(self.take(n)?).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
     }
-    /// Đọc một cột `n` phần tử rộng `width` byte, chỉ giữ phần tử [a, b).
-    fn column(&mut self, n: usize, width: usize, a: usize, b: usize) -> std::io::Result<Vec<u8>> {
-        let mut kept = Vec::with_capacity((b - a) * width);
+    /// Đọc một cột `n` phần tử rộng `W` byte, giải mã thẳng vào Vec (không giữ bản byte).
+    fn column<T, const W: usize>(&mut self, n: usize, decode: impl Fn([u8; W]) -> T) -> std::io::Result<Vec<T>> {
+        let mut out = Vec::with_capacity(n);
+        let mut chunk = vec![0u8; (1 << 20) / W * W];
         let mut done = 0;
-        let mut chunk = vec![0u8; (1 << 20) / width * width];
         while done < n {
-            let count = ((n - done) * width).min(chunk.len()) / width;
-            let bytes = &mut chunk[..count * width];
+            let count = ((n - done) * W).min(chunk.len()) / W;
+            let bytes = &mut chunk[..count * W];
             self.inner.read_exact(bytes)?;
             for &x in bytes.iter() { self.hash = (self.hash ^ u64::from(x)).wrapping_mul(0x0100_0000_01b3); }
-            let (lo, hi) = (a.max(done), b.min(done + count));
-            if lo < hi { kept.extend_from_slice(&bytes[(lo - done) * width..(hi - done) * width]); }
+            out.extend(bytes.chunks_exact(W).map(|c| decode(c.try_into().unwrap_or([0; W]))));
             done += count;
         }
-        Ok(kept)
+        Ok(out)
     }
 }
 
@@ -131,13 +130,12 @@ pub fn load(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str) -> Opt
         let n = r.u64()? as usize;
         let mut s = Strings::default();
         for _ in 0..r.u64()? { let text = r.text()?; s.id(&text); }
-        let uuid_all = r.column(n, 16, 0, n)?;
-        let text_all: Vec<Vec<u8>> = (0..9).map(|_| r.column(n, 4, 0, n)).collect::<std::io::Result<_>>()?;
-        let stamps_all: Vec<Vec<u8>> = (0..3).map(|_| r.column(n, 8, 0, n)).collect::<std::io::Result<_>>()?;
         let mut t = Table::default();
         t.s = s;
-        t.stamps = std::array::from_fn(|k| stamps_all[k].chunks_exact(8).map(|c| i64::from_le_bytes(c.try_into().unwrap_or_default())).collect());
-        let uo_reals_pos = (0..12).map(|_| r.column(n, 8, 0, n)).collect::<std::io::Result<Vec<_>>>()?;
+        t.uuid = r.column(n, u128::from_le_bytes)?;
+        for k in 0..9 { t.text[k] = r.column(n, u32::from_le_bytes)?; }
+        for k in 0..3 { t.stamps[k] = r.column(n, i64::from_le_bytes)?; }
+        for k in 0..12 { t.reals[k] = r.column(n, |b: [u8; 8]| f64::from_bits(u64::from_le_bytes(b)))?; }
         let mut uuid_other = Vec::new();
         for _ in 0..r.u64()? { uuid_other.push((r.u32()?, r.u32()?)); }
         let mut stamp_other = Vec::new();
@@ -146,9 +144,6 @@ pub fn load(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str) -> Opt
         let mut tail = [0u8; 8];
         r.inner.read_exact(&mut tail)?;
         if u64::from_le_bytes(tail) != expected { return Ok(None); }
-        t.uuid = uuid_all.chunks_exact(16).map(|c| u128::from_le_bytes(c.try_into().unwrap_or_default())).collect();
-        t.text = std::array::from_fn(|k| text_all[k].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap_or_default())).collect());
-        t.reals = std::array::from_fn(|k| uo_reals_pos[k].chunks_exact(8).map(|c| f64::from_bits(u64::from_le_bytes(c.try_into().unwrap_or_default()))).collect());
         t.uuid_other = uuid_other.into_iter().collect();
         t.stamp_other = stamp_other.into_iter().collect();
         // Đoạn [lo, hi] (start_stamp so theo chuỗi như SQL; bảng đã sắp nên đoạn liền nhau).
