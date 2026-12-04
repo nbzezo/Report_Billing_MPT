@@ -115,4 +115,10 @@ Consequences: Không gọi PowerShell trong lúc chạy bình thường.
 Status: accepted (2026-12-04)
 Context: Sau khi bỏ Python, `replay.mjs` mất bản tham chiếu. Kết quả phụ thuộc ngày giờ (cửa sổ 60 ngày, ngày chưa trọn, cảnh báo hôm nay).
 Decision: Mọi chỗ đọc giờ trong Rust đi qua `analytics::clock::now()`; `MPT_NOW=YYYY-MM-DDTHH:MM:SS` đặt giờ lúc khởi động rồi chạy tiếp theo thời gian thật (đóng băng hẳn làm sai logic "đồng bộ cách đây > 0 giây"). `make_fixture.py` ghim giờ cả trong call_store/ProfileStore. `REPLAY_RECORD` ghi kết quả bản Rust (sau chuẩn hóa) khi mọi ca khớp Python; `REPLAY_GOLDEN` chạy riêng bản Rust với cùng MPT_NOW, số dòng, múi giờ. JSON nhỏ lưu nguyên, lớn lưu băm dạng chuẩn; cổng máy chủ giả lập thay bằng chữ cố định.
-Consequences: Bộ ca `app-cases/golden-20000.json.gz` ghi trên Windows giờ Việt Nam; chạy nơi khác thì đặt TZ theo bộ ca (Linux). Ghi lại khi đổi hành vi có chủ ý (cần bản Python ở tag `last-python`, hoặc sửa tay có duyệt).
+Consequences: Bộ ca `app-cases/golden-20000.json.gz` ghi trên Windows giờ Việt Nam; chạy nơi khác thì đặt TZ theo bộ ca (Linux). Ghi lại khi đổi hành vi có chủ ý (`replay.mjs` dựng máy chủ Python từ `legacy/`, hoặc sửa tay có duyệt).
+
+## ADR-023: Bỏ Python (4.4): giữ dashboard-csv-worker.js, bộ so lấy Python từ legacy/
+Status: accepted (2026-12-04)
+Context: ADR-003 định bỏ `dashboard-csv-worker.js`, nhưng giao diện vẫn gọi nó để đọc CSV tải tay và dựng cube ngoài luồng UI. Bộ so (`replay.mjs`, `parity.js`, `make_fixture.py`, `risk_diff.py`) cần mã Python/Node làm tham chiếu. `tests/test_dashboard.py` trộn test máy chủ Python với test giao diện.
+Decision: Người dùng chọn giữ `dashboard-csv-worker.js` (vẫn đóng gói); bỏ thì làm việc riêng có sửa giao diện. Gỡ `backend.rs`, `--python`, MPT_PYTHON, MPT_RUST_OFF. Tag `last-python` trên commit cuối còn bố cục cũ; mã Python/Node, test Python, file đóng gói PyInstaller dời vào `legacy/` (ADR-009). Bộ so đọc thẳng từ `legacy/` (replay dựng lại bố cục cũ trong thư mục tạm), không cần checkout tag. Test giao diện tách sang `tests/test_frontend.py`; khẳng định về máy chủ đọc mã Rust thay cho mã Python.
+Consequences: Gói phát hành chỉ có exe Rust + file giao diện. Bộ so vẫn cần Python (`legacy/requirements.txt`) và Node. `prompts.rs` thành bản gốc (sửa trực tiếp). `legacy/tests` chỉ chạy được ở tag `last-python`.

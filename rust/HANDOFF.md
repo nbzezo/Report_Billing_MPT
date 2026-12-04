@@ -2,7 +2,7 @@
 
 Bắt đầu phiên mới:
 1. Nạp skill `rust-anything`. Quy trình viết lại toàn ứng dụng nằm ở `C:\Users\tuand\.claude\skills\rust-anything\whole-app.md`.
-2. Đọc [MAP.md](MAP.md) (trạng thái từng phần), [DECISIONS.md](DECISIONS.md) (ADR-001…022, không được làm trái) và [GLOSSARY.md](GLOSSARY.md).
+2. Đọc [MAP.md](MAP.md) (trạng thái từng phần), [DECISIONS.md](DECISIONS.md) (ADR-001…023, không được làm trái) và [GLOSSARY.md](GLOSSARY.md).
 3. Nhận một phần trong MAP.md (ghi `claimed by <phiên> <ngày>`), làm xong thì đổi thành `done` kèm kết quả kiểm tra.
 4. Dừng báo cáo người dùng sau mỗi đợt (ADR-007). Được duyệt thì gộp `feat/rust-port` vào `main` (ADR-014).
 5. Người dùng muốn trả lời từng câu hỏi qua hộp chọn (AskUserQuestion), không thích đọc một khối chữ dài.
@@ -10,15 +10,15 @@ Bắt đầu phiên mới:
 ## Trạng thái (04/12/2026, tối)
 - **Đợt 1, 2, 3 xong**, đã gộp vào `main`. **Đợt 4: xong 4.1–4.3 và bộ ca cố định**, đã lên `main` và push (04/12).
   **4.0 Phân tích theo lần gọi xong** trên nhánh `feat/attempt-analysis`, đã gộp vào `main` và push (04/12).
-  **Việc kế tiếp:** (1) người dùng thử 4.0 và gói 2.0.0 trên cửa sổ thật với DB thật;
-  (2) 4.4 (gỡ `backend.rs`/MPT_RUST_OFF, tag `last-python`, dời mã cũ vào `legacy/`).
+  **4.4 Bỏ Python xong** trên nhánh `feat/lift-python` (ADR-023): không còn đường chạy Python, mã cũ ở `legacy/`,
+  tag `last-python`. **Chuyển sang Rust đã xong.** Việc còn lại: thử AI thật (đợt 3), phát hành 2.0.0.
 - Đợt 3 người dùng đồng ý gộp nhưng **chưa thử với AI thật** (Kiểm tra kết nối, hỏi AI, phân tích rủi ro): nhắc người dùng thử khi có dịp.
 - Workspace `rust/`:
   - `analytics-proto`: thư viện `analytics` (cube/bundle/detail/billing, bản lưu sẵn, cache bundle, `clock`) và chương trình stdin/stdout cùng tên.
   - `app`: chương trình `mpt-dashboard` = cả ứng dụng. Không có `--port` (bấm đúp `MPT Call Dashboard.exe`):
     chế độ ứng dụng (`launcher.rs`, ADR-021). Có `--port`: chỉ máy chủ.
-- **Rust tự trả lời mọi yêu cầu** (ADR-020), kể cả update-check/apply (`update.rs`). Máy chủ Python chỉ chạy khi có
-  `--python`/MPT_PYTHON, chỉ để dùng công tắc MPT_RUST_OFF (`mpt`, `ai`, `report-bundle`, ...).
+- **Rust tự trả lời mọi yêu cầu** (ADR-020), kể cả update-check/apply (`update.rs`). Từ 4.4 không còn máy chủ
+  Python chạy nền (`backend.rs`, `--python`, MPT_RUST_OFF đã gỡ).
 - Gói thử: `.\build\build.ps1` -> `dist\MPT Call Dashboard\` (18 MB, không Python/Node). Thư mục `dist/` bị git bỏ qua.
   Phiên Claude chạy bản thử ở chế độ nền bị giới hạn 2 giờ, hết giờ thì tiến trình tự tắt (không phải lỗi ứng dụng).
 - Exe là ứng dụng cửa sổ (`windows_subsystem`): chạy từ terminal thì không in gì ra màn hình.
@@ -29,14 +29,14 @@ Bắt đầu phiên mới:
 | 1 | đồng bộ MPT, profile, gateway, CID, AI, rủi ro, cập nhật | còn (Python gọi khi `sync=update/force/auto`), tốn vài GB RAM |
 | 2 | AI, rủi ro, cập nhật | **hết**: Rust đồng bộ rồi tự tính |
 | 3 | cập nhật | — |
-| 4.1–4.3 (hiện tại) | không còn trong gói; chỉ chạy khi có `--python` (MPT_RUST_OFF) | — |
-| 4.4 | **không còn**: gỡ `backend.rs`, exe duy nhất 13,8 MB | — |
+| 4.1–4.3 | không còn trong gói; chỉ chạy khi có `--python` (MPT_RUST_OFF) | — |
+| 4.4 (hiện tại) | **không còn**: gỡ `backend.rs`, exe duy nhất 13,8 MB; mã cũ ở `legacy/` | — |
 
 Ưu tiên của người dùng: đợt 2 trước, vì bỏ được worker Node (tốn RAM nhất, và từng gây lỗi "Analytics worker đã dừng đột ngột").
 
 ## Trạng thái git lúc bàn giao
 - Đợt 1-3 và 4.1–4.3 đã lên `main` và đã push (04/12). `feat/rust-port` được đưa ngang `main` (chỉ trên máy).
-  Việc mới (4.0, 4.4): tách nhánh mới từ `main`. Hỏi người dùng trước mỗi lần push.
+  4.0 đã lên `main` và push. 4.4 trên nhánh `feat/lift-python` (tag `last-python` chỉ trên máy). Hỏi người dùng trước mỗi lần push.
 
 ## Làm việc trên cloud rồi đồng bộ về máy local
 - **Cloud (Linux, không có `data/` và `config/` thật):**
@@ -51,19 +51,18 @@ Bắt đầu phiên mới:
 ## Cách kiểm tra (luôn chạy trước khi commit)
 | Lệnh | Kiểm tra gì |
 |---|---|
-| `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` | Dựng dữ liệu mẫu tổng hợp (`make_fixture.py`, không có dữ liệu thật), chạy máy chủ Python, bản Rust (không có Python) và MPT/AI giả lập, so 119 ca theo ADR-004 rồi so trạng thái DB/cache (`dump_state.py`). Phải 100%. |
+| `node rust/app-cases/replay.mjs <mpt-dashboard.exe> 20000` | Dựng dữ liệu mẫu tổng hợp (`make_fixture.py`, không có dữ liệu thật), chạy máy chủ Python (lấy từ `legacy/`), bản Rust (không có Python) và MPT/AI giả lập, so 119 ca theo ADR-004 rồi so trạng thái DB/cache (`dump_state.py`). Phải 100%. |
 | `REPLAY_GOLDEN=rust/app-cases/golden-20000.json.gz node rust/app-cases/replay.mjs <exe>` | Chỉ chạy bản Rust, so với bộ ca cố định (ADR-022). Dùng sau khi bỏ Python. `REPLAY_RECORD=<file>` ghi lại bộ ca (khi mọi ca khớp Python). |
-| `node rust/analytics-proto/bench/parity.js <thư mục có data/> <analytics-proto.exe> <profile> <from> <to>` | Phần phân tích Rust so với `analytics-worker.js` thật (15 kịch bản). Chạy trên DB thật, chỉ trên máy người dùng. |
+| `node rust/analytics-proto/bench/parity.js <thư mục có data/> <analytics-proto.exe> <profile> <from> <to>` | Phần phân tích Rust so với `legacy/analytics-worker.js` thật (15 kịch bản). Chạy trên DB thật, chỉ trên máy người dùng. |
 | `cargo test --release --workspace`, `cargo clippy --release --workspace` | Test Rust, không cảnh báo. |
-| `python -m pytest -q tests`, `node --test tests/core.test.mjs` | Bản Python/JS vẫn đúng. |
+| `python -m pytest -q tests`, `node --test tests/core.test.mjs` | Giao diện (`tests/test_frontend.py`) và `dashboard-core.js` vẫn đúng. |
 
 - Build: luôn đặt `CARGO_TARGET_DIR` ngoài repo. Khi exe đang chạy thì build vào thư mục target khác.
 - Biến môi trường:
-  - `MPT_RUST_OFF=report-bundle,report-cube,call-details,billing,data-status,calldata`: các phần này quay về bản Python;
   - `MPT_AUTO_COMPACT=0`: tắt tự sắp lại DB;
   - `ANALYTICS_SNAPSHOTS=0`: tắt bản lưu sẵn;
   - `ANALYTICS_BUNDLE_CACHE=0`: tắt cache bundle;
-  - `MPT_PYTHON`: đường dẫn python.
+  - `MPT_PYTHON`: đường dẫn python cho bộ so `replay.mjs`.
 
 ## Đợt 2 — kết nối MPT (xong, chờ duyệt)
 - Bộ so: `app-cases/mock_mpt.mjs` (MPT giả lập: đăng nhập, tài khoản, xuất CSV có/không cột chiều gọi, monitoring,
@@ -81,8 +80,8 @@ Bắt đầu phiên mới:
 
 ## Đợt 3 — AI và phân tích rủi ro (xong, đã gộp vào main)
 - `llm.rs`: cấu hình (cùng `config/secret.key`), 4 provider gọi thẳng HTTP; Claude/Gemini đọc `ANTHROPIC_BASE_URL` /
-  `GOOGLE_GEMINI_BASE_URL` như SDK; lỗi theo ADR-019. `prompts.rs` sinh bằng `python rust/app-cases/gen_prompts.py`
-  (sửa prompt thì sửa `llm_client.py` rồi sinh lại).
+  `GOOGLE_GEMINI_BASE_URL` như SDK; lỗi theo ADR-019. `prompts.rs` sinh một lần từ `llm_client.py`;
+  từ 4.4 sửa trực tiếp `prompts.rs` (`gen_prompts.py` ở `legacy/rust-app-cases/`).
 - `risk.rs`: đọc CSV như pandas 3 (suy kiểu cột: một CID rỗng làm cả cột thành số thực "912.0"; NaN giữ nguyên sau
   astype(str)), hai kiểu làm tròn (round Python cho số Python, round numpy cho np.float64), percentile theo `_lerp` của
   numpy, `0` nguyên khi mẫu số bằng 0 (backtest). Cuộc gọi cùng CID cùng giây: thứ tự cố định (ADR-018).
@@ -139,7 +138,9 @@ thành công; phiên bản 2.0.0; **dừng trước 4.4** để người dùng t
 **Người dùng thử** (trước 4.4): chạy `dist\MPT Call Dashboard\MPT Call Dashboard.exe` với `config/`, `data/` thật chép vào
 cạnh exe (hoặc phát hành 2.0.0 rồi cập nhật từ bản 1.0.1). Lần đầu bản Rust tự sắp lại DB (ADR-013, ~10 phút DB thật).
 
-**4.4 Bỏ Python ("lift")**, sau khi người dùng duyệt và **4.0 đã xong** (bộ ca cố định đã ghi lại có `attemptStats`):
+**4.4 Bỏ Python đã làm (04/12, nhánh `feat/lift-python`, ADR-023).** Người dùng đã thử gói 2.0.0 và chọn giữ
+`dashboard-csv-worker.js`. Kết quả: node test 111/111, test giao diện 117/117, cargo test/clippy/fmt sạch; replay 120/120 so với Python (lấy từ legacy/); ghi lại golden-20000.json.gz, REPLAY_GOLDEN 120/120; risk_diff 100/100; parity.js DB thật 15/15. Gói `build.ps1`: exe 13,75 MB + file giao diện.
+Kế hoạch đã làm (giữ để tra):
 - Gỡ `backend.rs`, `MPT_RUST_OFF`, `--python`, `Config.python` và các nhánh `s.off` trong `api.rs`/`main.rs`.
 - Gắn tag `last-python` (trên commit trước khi dời), dời `scripts/*.py`, `analytics-worker.js`, `Run Dashboard.*`,
   `scripts/run-app.ps1`, test Python, `build/mpt_dashboard.spec`, `build/requirements-build.txt`, `requirements.txt` vào `legacy/` (ADR-009).
