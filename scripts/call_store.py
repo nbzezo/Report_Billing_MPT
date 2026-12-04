@@ -766,7 +766,7 @@ class CallStore:
                 self._cache.move_to_end(key)
                 return cached
         where, values = self._where(params)
-        sql = "SELECT %s FROM call_records WHERE %s ORDER BY start_stamp" % (
+        sql = "SELECT %s FROM call_records WHERE %s ORDER BY start_stamp, rowid" % (
             ",".join(COLUMNS), where
         )
         output = io.StringIO(newline="")
@@ -797,7 +797,7 @@ class CallStore:
     def stream_csv(self, params, write, chunk_size=20000):
         """Stream a compatibility/export CSV without retaining it in memory."""
         where, values = self._where(params)
-        sql = "SELECT %s FROM call_records WHERE %s ORDER BY start_stamp" % (
+        sql = "SELECT %s FROM call_records WHERE %s ORDER BY start_stamp, rowid" % (
             ",".join(COLUMNS), where
         )
         write(b"\xef\xbb\xbf" + (",".join(COLUMNS) + "\n").encode("utf-8"))

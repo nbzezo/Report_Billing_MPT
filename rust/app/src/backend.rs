@@ -91,9 +91,14 @@ fn kill_with_parent(child: &Child) {
 #[cfg(not(windows))]
 fn kill_with_parent(_: &Child) {}
 
+/// Handler mặc định: mọi đường dẫn chưa chuyển sang Rust.
+pub async fn proxy(State(state): State<Arc<crate::AppState>>, request: Request) -> Response {
+    forward(&state.backend, request).await
+}
+
 /// Chuyển nguyên yêu cầu (phương thức, đường dẫn, header kể cả Host, thân) sang Python
 /// và trả nguyên phản hồi (không theo chuyển hướng, không giải nén).
-pub async fn proxy(State(backend): State<Arc<Backend>>, request: Request) -> Response {
+pub async fn forward(backend: &Backend, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let path = parts.uri.path_and_query().map_or("/", |p| p.as_str());
     let body = match axum::body::to_bytes(body, usize::MAX).await {

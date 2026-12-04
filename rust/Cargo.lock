@@ -657,8 +657,11 @@ version = "0.1.0"
 dependencies = [
  "analytics-proto",
  "axum",
+ "chrono",
+ "form_urlencoded",
  "futures-util",
  "reqwest",
+ "rusqlite",
  "serde_json",
  "tokio",
  "windows-sys 0.101.0",

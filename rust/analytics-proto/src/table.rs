@@ -187,7 +187,7 @@ impl Table {
         self.uuid.len()
     }
 
-    /// Một truy vấn `SELECT … WHERE {where} ORDER BY start_stamp` (cùng thứ tự với analytics-worker.js).
+    /// Một truy vấn `SELECT … WHERE {where} ORDER BY start_stamp, rowid` (ADR-010: thứ tự dòng trùng giờ cố định, như analytics-worker.js).
     /// Không đếm trước: lọc theo nhà mạng/chiều gọi không dùng được index nên COUNT tốn bằng cả truy vấn.
     pub fn query(db: &Connection, where_sql: &str, values: &[String]) -> rusqlite::Result<Table> {
         let mut t = Self::query_with(db, where_sql, values, "", 0)?;
@@ -213,7 +213,7 @@ impl Table {
         t.reals.iter_mut().for_each(|c| c.reserve_exact(n));
         let mut telco_memo: FxHashMap<u32, u32> = FxHashMap::default();
         let mut stmt = db.prepare(&format!(
-            "SELECT {SELECT} FROM call_records WHERE {where_sql} ORDER BY start_stamp{tail}"
+            "SELECT {SELECT} FROM call_records WHERE {where_sql} ORDER BY start_stamp, rowid{tail}"
         ))?;
         let mut rows = stmt.query(rusqlite::params_from_iter(values))?;
         while let Some(r) = rows.next()? {

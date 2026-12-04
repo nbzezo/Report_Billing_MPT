@@ -218,7 +218,7 @@ function queryDetails(message) {
     const total = hangupCauses.reduce((sum, item) => sum + item.count, 0);
     const offset = Math.max(0, Number(message.offset) || 0);
     const limit = Math.max(1, Number(message.limit) || 50);
-    const raw = db.prepare(`SELECT ${COLUMNS.join(',')} FROM call_records WHERE ${where.sql} ORDER BY start_stamp LIMIT ? OFFSET ?`).all(...where.values, limit, offset);
+    const raw = db.prepare(`SELECT ${COLUMNS.join(',')} FROM call_records WHERE ${where.sql} ORDER BY start_stamp, rowid LIMIT ? OFFSET ?`).all(...where.values, limit, offset);
     const make = core.makeRowFactory(COLUMNS);
     const normalized = raw.map(row => {
       const out = make(COLUMNS.map(c => row[c]));
@@ -247,7 +247,7 @@ function loadDataset(message) {
     const refreshTo = String(message.refreshTo || '');
     const canPatch = previous && refreshFrom && refreshTo;
     const patchClause = canPatch ? ' AND start_stamp>=? AND start_stamp<=?' : '';
-    const sql = `SELECT ${COLUMNS.join(',')} FROM call_records WHERE ${where.sql}${patchClause} ORDER BY start_stamp`;
+    const sql = `SELECT ${COLUMNS.join(',')} FROM call_records WHERE ${where.sql}${patchClause} ORDER BY start_stamp, rowid`;
     const values = canPatch
       ? where.values.concat(`${refreshFrom} 00:00:00`, `${refreshTo} 23:59:59`)
       : where.values;

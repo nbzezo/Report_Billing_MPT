@@ -11,4 +11,5 @@ mod table;
 mod time;
 mod worker;
 
+pub use dataset::{param, where_of};
 pub use worker::Worker;
