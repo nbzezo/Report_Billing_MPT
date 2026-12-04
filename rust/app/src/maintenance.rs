@@ -108,10 +108,14 @@ pub fn spawn_auto(s: Arc<AppState>) {
     });
 }
 
-/// Lớp chặn: mọi yêu cầu giữ khóa đọc trong lúc xử lý; trừ /api/maintenance (để xem tiến độ)
-/// và /api/db-compact (tự lấy khóa ghi, đi qua lớp này sẽ tự khóa chết).
+/// Lớp chặn: yêu cầu có thể đụng DB giữ khóa đọc trong lúc xử lý. Không qua khóa: file giao diện,
+/// /api/maintenance (xem tiến độ), /api/clientlog, /api/db-compact (tự lấy khóa ghi, qua lớp này sẽ tự khóa chết).
 pub async fn gate(State(s): State<Arc<AppState>>, request: Request, next: Next) -> Response {
-    if matches!(request.uri().path(), "/api/maintenance" | "/api/db-compact") {
+    // File giao diện không đụng DB: phải tải được ngay để hiện thông báo tiến độ.
+    let path = request.uri().path();
+    let free = matches!(path, "/" | "/mpt_filter.html" | "/dashboard" | "/api/maintenance" | "/api/db-compact" | "/api/clientlog")
+        || crate::static_files::ALLOWED.contains(&path);
+    if free {
         return next.run(request).await;
     }
     let _guard = s.maintenance.read().await;
