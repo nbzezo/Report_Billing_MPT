@@ -1,0 +1,54 @@
+# Bản đồ chuyển ứng dụng sang Rust
+
+**Mục tiêu:** một file exe Rust làm mọi việc ứng dụng Python + Node đang làm, giao diện HTML/JS giữ nguyên ([ADR-001](DECISIONS.md), [ADR-002](DECISIONS.md)).
+Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [DECISIONS.md](DECISIONS.md). Thuật ngữ: [GLOSSARY.md](GLOSSARY.md).
+
+## ADR
+001 chuyển toàn bộ · 002 giữ HTML/JS · 003 phạm vi · 004 tiêu chuẩn giống · 005 tương thích dữ liệu · 006 cửa trước + chuyển tiếp ·
+007 bốn điểm dừng · 008 AI gọi HTTP · 009 mã cũ vào legacy/ · 010 sắp lại SQLite · 011 lưu sẵn theo cột · 012 phân tích chung tiến trình ·
+013 dọn DB tự động · 014 nhánh feat/rust-port · 015 nền tảng kỹ thuật
+
+## Các phần (trạng thái: open / claimed by <phiên> <ngày> / done)
+
+### Đợt 1 — cửa trước, lưu trữ, phân tích (xong, đã gộp vào main 2026-12-04)
+| Phần | Nguồn cũ | Trạng thái |
+|---|---|---|
+| Ghi hành vi máy chủ | `scripts/mpt_dashboard_server.py` | **done** — `app-cases/replay.mjs` so trực tiếp Python ↔ Rust trên dữ liệu mẫu tổng hợp (46 ca) |
+| Cửa trước axum, chuyển tiếp phần chưa chuyển, Job Object | — | **done** — `app/src/main.rs`, `backend.rs` |
+| File giao diện (/, file tĩnh, 302/308/304, trang lỗi) | http.server | **done** — `app/src/static_files.rs` |
+| Phân tích trong tiến trình (ADR-012) + cache bundle trên đĩa | `analytics-worker.js` | **done** — parity với Node: xem `bench/parity.js` |
+| Lưu sẵn theo cột (ADR-011) | — | **done** — `analytics-proto/src/snapshot.rs` |
+| Lưu trữ: analytics_revision, scope_summary, status, CSV, cleanup | `scripts/call_store.py` | **done** — `app/src/store.rs` |
+| Sắp lại DB (ADR-010) + tự động có thông báo (ADR-013) | `call_store.compact` | **done** — `app/src/maintenance.rs`; DB thật: 606 s, 3,48 → 2,47 GB, thứ tự dòng không đổi |
+| API dữ liệu khi không đồng bộ: report-bundle, report-cube, call-details, billing-*, calldata.csv, data-status, export-progress, db-compact | server | **done** — `app/src/api.rs` |
+| Ingest CSV, sync_partitions, daily stats | `call_store.ingest_csv` | open — chuyển cùng đồng bộ MPT (đợt 2) |
+
+### Đợt 2 — kết nối MPT
+| Phần | Nguồn cũ | Trạng thái |
+|---|---|---|
+| Profile + mã hóa mật khẩu (AES-GCM keyfile, đọc blob cũ) | server `ProfileStore`, `SecretProtector` | open |
+| MPT client: đăng nhập, xuất CDR theo tài khoản/chiều gọi, đồng bộ | server | open |
+| Gateway map + gateway-cids/sync/automap | `scripts/gateway_map.py` | open |
+| Sự kiện CID (routing reports) | `scripts/routing_events.py` | open |
+
+### Đợt 3 — AI, rủi ro
+| Phần | Nguồn cũ | Trạng thái |
+|---|---|---|
+| LLM: cấu hình, test, hỏi (Claude, Gemini, DeepSeek, OpenAI-compatible) | `scripts/llm_client.py`, `scripts/llm_providers/` | open |
+| Phân tích rủi ro CID (pandas → Rust) | `scripts/risk_engine.py` | open |
+
+### Đợt 4 — trình khởi chạy, đóng gói, dọn mã cũ
+| Phần | Nguồn cũ | Trạng thái |
+|---|---|---|
+| Trình khởi chạy: mutex, cửa sổ Edge `--app`, phát hiện đóng | `scripts/mpt_dashboard_app.py` | open |
+| Tự cập nhật: update-check/apply, tương thích gói phát hành | server + `build/apply-update.ps1` | open |
+| Đóng gói, phát hành (thay `build/build.ps1`, `release.ps1`) | `build/` | open |
+| Tag `last-python`, dời mã cũ vào `legacy/` (ADR-009) | — | open |
+
+## Câu hỏi mở
+- Sau khi bỏ Python, bộ so `replay.mjs` mất bản tham chiếu: cần ghi lại đầu ra (cố định "hôm nay") thành ca kiểm tra trước đợt 4.
+- Thông báo sắp lại DB trên giao diện mới kiểm tra bằng mã, chưa xem trên trình duyệt.
+
+## Ngoài phạm vi
+- Viết lại giao diện bằng Rust (ADR-002).
+- Script phụ: benchmark_queries, optimize_store, run-worktree; `dashboard-csv-worker.js` (ADR-003).

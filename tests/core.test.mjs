@@ -1786,6 +1786,29 @@ test('slimCubeForTransfer — giữ đúng phần UI vẽ, bỏ phần theo từ
   assert.deepEqual(s.series.x.y, s.totalY);
 });
 
+test('slimRetryPattern — bảng gộp sẵn cho đúng kết quả như gộp từ events', () => {
+  const outcomes = ['Fail', 'No Answer', 'Connected', 'Cancelled', 'CID_Blocked'];
+  const rows = Array.from({ length: 4000 }, (_, i) => ({
+    start_ts: Date.UTC(2026, 10, 1) + i * 25000,  // cùng số đích cách nhau ~57 phút, trải 2 ngày
+    destination_number: 'd' + (i % 137), account_id: String(i % 4), account_name: 'A' + (i % 4),
+    connType: outcomes[(i * 31) % outcomes.length], telco: ['VTL', 'VNP', 'VMS'][i % 3], prefix: 'p' + (i % 11)
+  }));
+  const full = core.computeRetryPattern(rows, 60, 'system');
+  assert.ok(full.events.length > 100);
+  const slim = core.slimRetryPattern(full);
+  assert.equal(slim.events, undefined);
+  for (const dimension of ['delayBucket', 'attempt', 'date', 'telco', 'prefix', 'hour']) {
+    assert.deepEqual(core.retryEventRows(slim, dimension), core.retryEventRows(full, dimension), dimension);
+  }
+  assert.equal(core.retryRepeatedCount(slim), core.retryRepeatedCount(full));
+  const { events, ...summary } = full;
+  assert.deepEqual({ ...slim, eventAgg: undefined, repeatedRetries: undefined }, { ...summary, eventAgg: undefined, repeatedRetries: undefined });
+  assert.ok(full.events.length && core.slimCubeForTransfer({ retryPattern: full }).retryPattern.eventAgg);
+  // Nơi gọi sort bản trả về không được làm đổi bảng trong cube.
+  core.retryEventRows(slim, 'telco').sort((a, b) => a.retries - b.retries);
+  assert.deepEqual(core.retryEventRows(slim, 'telco'), core.retryEventRows(full, 'telco'));
+});
+
 // ---------- Dự đoán cước cuối tháng ----------
 function fcRow(stamp, billsec, extra){
   return { start_stamp: stamp, billsec, account_id: '1', telco: 'VIETTEL', ...(extra||{}) };

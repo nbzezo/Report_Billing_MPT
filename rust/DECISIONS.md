@@ -1,0 +1,76 @@
+# Quyết định chuyển ứng dụng sang Rust (ADR)
+
+Nguồn sự thật cho toàn bộ đợt chuyển đổi. Không đánh số lại; quyết định đổi thì thêm ADR mới thay thế.
+
+## ADR-001: Chuyển toàn bộ ứng dụng sang Rust, mã cũ chỉ để tham khảo
+Status: accepted (2026-12-04)
+Context: Ứng dụng gồm máy chủ Python (~4.500 dòng), worker phân tích Node, giao diện HTML/JS chạy trong cửa sổ Edge, đóng gói bằng PyInstaller + node.exe (~183 MB). Worker Node chạm trần 4 GB RAM với 2 triệu dòng.
+Decision: Mọi phần chạy phía máy (máy chủ HTTP, lưu trữ, kết nối MPT, AI, phân tích rủi ro, trình khởi chạy, tự cập nhật, đóng gói) viết lại bằng Rust thành một file exe.
+Consequences: Bản phát hành không cần Python/Node. Mã Python/Node giữ làm tham khảo tới khi chuyển xong (ADR-009).
+
+## ADR-002: Giữ giao diện HTML/JS + Plotly
+Status: accepted (2026-12-04)
+Context: Giao diện 12.900 dòng HTML/JS; chỗ chậm nằm ở phía máy chủ, không phải trình duyệt.
+Decision: Rust phục vụ nguyên các file giao diện và cung cấp API; giao diện vẫn mở trong cửa sổ Edge `--app`.
+Consequences: `dashboard-core.js` vẫn tồn tại cho phần tính dự phòng trong trình duyệt, nên logic tính toán có hai bản (JS và Rust) — bộ so `rust/analytics-proto/bench/parity.js` giữ hai bên khớp nhau.
+
+## ADR-003: Phạm vi — mọi tính năng người dùng thấy, bỏ script phụ
+Status: accepted (2026-12-04)
+Decision: Chuyển mọi API và tính năng. Bỏ `scripts/benchmark_queries.py`, `scripts/optimize_store.py`, `scripts/run-worktree.py` và đường tính dự phòng trong trình duyệt `dashboard-csv-worker.js`.
+Consequences: Các script bỏ đi chỉ nằm trong `legacy/` sau khi chuyển xong.
+
+## ADR-004: Tiêu chuẩn "giống bản cũ"
+Status: accepted (2026-12-04)
+Decision: Kết quả JSON so sau khi giải mã (bỏ qua khoảng trắng và thứ tự khóa object, nhưng thứ tự phần tử mảng phải giống); file CSV xuất ra giống từng byte; câu báo lỗi tiếng Việt giữ nguyên chữ; mã trạng thái HTTP giống.
+Consequences: Số thực so đúng tuyệt đối (không dùng sai số cho phép).
+
+## ADR-005: Tương thích dữ liệu — giữ nguyên hết
+Status: accepted (2026-12-04)
+Decision: Giữ `config/` (profile, `secret.key`, cấu hình AI), `data/calls.sqlite3` (schema hiện tại, chỉ được thêm), cổng 8787, mọi đường dẫn API, định dạng gói cập nhật. Chép thư mục là chạy.
+Consequences: Bản Rust đầu tiên giao được qua cơ chế tự cập nhật của bản Python. Mật khẩu mã hóa (AES-256-GCM, keyfile) phải đọc được bằng crate Rust.
+
+## ADR-006: Chuyển dần qua cửa trước Rust
+Status: accepted (2026-12-04)
+Decision: Máy chủ Rust nhận mọi yêu cầu; API nào chưa chuyển thì chuyển tiếp sang máy chủ Python chạy nền trên cổng riêng. Mỗi API chuyển xong phải khớp 100% các ca đã ghi. Chỉ bỏ Python khi mọi ca khớp.
+Consequences: Trong lúc chuyển, bản phát hành vẫn cần Python. Mỗi API có công tắc quay về bản Python.
+
+## ADR-007: Bốn điểm dừng
+Status: accepted (2026-12-04)
+Decision: Dừng báo cáo và chờ duyệt sau mỗi đợt: (1) cửa trước + lưu trữ SQLite + nối worker phân tích, (2) kết nối MPT + gateway + sự kiện CID, (3) AI + phân tích rủi ro, (4) trình khởi chạy + đóng gói + tự cập nhật + dời mã cũ.
+
+## ADR-008: AI gọi thẳng HTTP API
+Status: accepted (2026-12-04)
+Decision: Không dùng SDK; gọi API của Anthropic, Gemini, DeepSeek và cổng OpenAI-compatible bằng HTTP như hai provider hiện đã làm.
+
+## ADR-009: Mã cũ dời vào `legacy/`
+Status: accepted (2026-12-04)
+Decision: Khi chuyển xong: gắn tag git `last-python`, dời mã Python/Node vào `legacy/` để tham khảo; không đóng gói, không chạy.
+
+## ADR-010: Sắp lại bảng SQLite (cách A)
+Status: accepted (2026-12-04)
+Context: Chỉ 16% trang của `call_records` nằm liền nhau; nạp 2 triệu dòng khi cache nguội mất 15,9 s. Index `idx_calls_profile_telco_time` (257 MB) không truy vấn nào dùng. Thứ tự các dòng trùng `start_stamp` phụ thuộc index planner chọn. Số đo: báo cáo nghiên cứu đĩa ngày 04/12/2026.
+Decision: Lớp lưu trữ Rust có thao tác compact: dựng lại bảng theo `(profile_id, start_stamp, rowid)`, tạo lại index (trừ index telco), `VACUUM`. Mọi truy vấn nạp dùng `ORDER BY start_stamp, rowid`.
+Consequences: Nạp khi cache nguội ~5 s; DB 3,48 → 2,41 GB. Compact chặn ghi ~2,5 phút, cần ~2,5 GB trống tạm.
+
+## ADR-011: Lưu sẵn dữ liệu theo cột (cách B)
+Status: accepted (2026-12-04)
+Decision: Phần phân tích ghi bản dữ liệu theo cột của từng profile vào `data/snapshots/`, khóa theo (profile_id, `data_revisions.revision`, phiên bản định dạng), có checksum; tổng tối đa 2 GB, vượt thì xóa bản dùng lâu nhất; tự xóa bản của profile đã xóa. File hỏng hoặc khác phiên bản thì bỏ qua và nạp từ SQLite.
+Consequences: Mở báo cáo khi dữ liệu không đổi ~0,3–0,6 s.
+
+## ADR-012: Phân tích chạy chung tiến trình
+Status: accepted (2026-12-04)
+Decision: `rust/analytics-proto` thành thư viện gọi trực tiếp từ máy chủ Rust (giữ nguyên các lệnh cube/bundle/detail/billing/billingDetail/invalidate làm API nội bộ). Giải phóng RAM bằng cách bỏ dataset khi không dùng.
+Consequences: Một file exe; không còn chuyển JSON giữa hai tiến trình.
+
+## ADR-013: Dọn DB tự động, có thông báo
+Status: accepted (2026-12-04)
+Decision: Lần đầu chạy bản Rust tự sắp lại DB và hiện tiến độ trên giao diện; sau đó tự dọn khi trang trống > 10% hoặc mỗi tuần, vào lúc không đồng bộ. Giữ nút "Thu gọn DB".
+
+## ADR-014: Nhánh riêng, gộp sau mỗi đợt
+Status: accepted (2026-12-04)
+Decision: Làm trên nhánh `feat/rust-port`; sau mỗi đợt được duyệt thì gộp vào `main`. `main` luôn chạy được.
+
+## ADR-015: Nền tảng kỹ thuật
+Status: accepted (2026-12-04)
+Decision: Windows x64; Rust stable (1.100); máy chủ HTTP axum + tokio; SQLite qua rusqlite (bundled); HTTP ra ngoài qua reqwest (rustls); mã hóa bằng crate `aes-gcm`; Excel qua calamine (đọc) và rust_xlsxwriter (ghi); Windows API qua crate `windows`. Đặt `CARGO_TARGET_DIR` ngoài repo khi build.
+Consequences: Các lựa chọn này là mặc định thông dụng; đổi thì ghi ADR mới.
