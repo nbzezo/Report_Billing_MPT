@@ -121,6 +121,8 @@ Thứ tự đề xuất; mỗi phần chuyển xong thì bỏ chuyển tiếp ch
 
 ## Lưu ý đã gặp
 - Python `http.server` trả HTTP/1.0; `parse_qs` bỏ giá trị rỗng; JSON lỗi lấy câu chữ của Python, nên với JSON hỏng thì chuyển tiếp sang Python.
+- `--root` phải đổi sang đường dẫn tuyệt đối trước khi truyền cho Python: worker Node ghép `require(path.join(root, ...))`,
+  với root "." thành tên gói và thoát ngay ("Analytics worker đã dừng đột ngột"). Đã sửa ở `main.rs`.
 - Tiến trình con phải gắn Job Object, nếu không, khi cửa trước bị kill đột ngột, Python mồ côi sẽ giữ pipe/cổng.
 - Lớp khóa bảo trì không được chặn file giao diện, nếu không trang không tải được để hiện tiến độ (đã sửa ở `1f77aaa`).
 - Các bẫy khi chuyển logic JS (đã xử lý trong `analytics-proto/src/js.rs`):

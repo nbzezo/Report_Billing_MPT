@@ -123,6 +123,9 @@ fn parse_args() -> Result<Config, String> {
             other => return Err(format!("tham số lạ: {other}")),
         }
     }
+    // Đường dẫn tuyệt đối: máy chủ Python và worker Node của nó ghép đường dẫn từ root
+    // (require(path.join(root, 'dashboard-core.js')) với root "." thành tên gói -> Node thoát ngay).
+    config.root = std::path::absolute(&config.root).map_err(|e| format!("--root không hợp lệ: {e}"))?;
     // Như create_server của bản Python: chỉ nghe trên localhost.
     if !matches!(config.host.as_str(), "127.0.0.1" | "localhost" | "::1") {
         return Err("Dashboard chỉ được phép lắng nghe trên localhost.".into());
