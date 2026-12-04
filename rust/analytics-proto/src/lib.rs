@@ -7,6 +7,7 @@ mod dataset;
 mod details;
 mod js;
 mod rules;
+mod snapshot;
 mod table;
 mod time;
 mod worker;

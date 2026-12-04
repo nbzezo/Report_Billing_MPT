@@ -3,7 +3,8 @@
 use crate::js;
 use crate::table::{self, RowFilter, Table};
 use crate::time;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
+use std::path::Path;
 use serde_json::{Map, Value, json};
 
 /// Tham số truy vấn (QUERY_KEYS) dạng chuỗi như analytics-worker.js nhận.
@@ -252,8 +253,21 @@ pub fn load(
         }
         _ => {
             let plain = values.len() == 3;
-            let mut t = if plain && threads > 1 {
-                Table::load_parallel(db_path, &values[0], &values[1], &values[2], threads)?
+            let mut t = if plain {
+                // Bản lưu sẵn theo cột (ADR-011) khi dữ liệu thô của profile chưa đổi.
+                let snapshots = Path::new(db_path).parent().map(|d| d.join("snapshots"))
+                    .filter(|_| std::env::var("ANALYTICS_SNAPSHOTS").map_or(true, |v| v != "0"));
+                let revision: i64 = db.query_row("SELECT revision FROM data_revisions WHERE profile_id=?", [&values[0]], |r| r.get(0))
+                    .optional()?.unwrap_or(0);
+                match snapshots.as_deref().and_then(|dir| crate::snapshot::load(dir, &values[0], revision, &values[1], &values[2])) {
+                    Some(t) => t,
+                    None => {
+                        let t = if threads > 1 { Table::load_parallel(db_path, &values[0], &values[1], &values[2], threads)? }
+                            else { Table::query(&db, &where_sql, &values)? };
+                        if let Some(dir) = &snapshots { crate::snapshot::save(dir, &values[0], revision, &values[1], &values[2], &t); }
+                        t
+                    }
+                }
             } else {
                 Table::query(&db, &where_sql, &values)?
             };
