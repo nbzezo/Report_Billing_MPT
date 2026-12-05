@@ -1587,20 +1587,27 @@ function updateRN_CF_KPIs(rows){
 // ===== 1a) Consecutive Fail Streak — Distribution Histogram =====
 function plotFailStreakDistribution(rows, colors){
   const elId = 'chart_fail_streak_dist';
-  const cfValues = (rows||[]).map(r=> Number(r.call_fail||0)).filter(v=> v > 0);
-  if(!cfValues.length) return showNoData(elId, 'Không có dữ liệu call_fail');
+  // call_fail là bộ đếm chạy 1,2,…,L trong mỗi chuỗi: mọi chuỗi dài ≥ k có đúng một dòng
+  // call_fail = k, nên số chuỗi dài đúng k = (số dòng có k) − (số dòng có k+1).
+  const atLeast = new Map();
+  (rows||[]).forEach(r=>{ const v = Number(r.call_fail||0); if(v > 0) atLeast.set(v, (atLeast.get(v)||0) + 1); });
+  if(!atLeast.size) return showNoData(elId, 'Không có chuỗi cuộc gọi lỗi liên tiếp');
+  const lengths = [], streaks = [];
+  Array.from(atLeast.keys()).sort((a,b)=> a-b).forEach(k=>{
+    const n = atLeast.get(k) - (atLeast.get(k+1)||0);
+    if(n > 0){ lengths.push(k); streaks.push(n); }
+  });
   const data = [{
-    x: cfValues,
-    type: 'histogram',
-    nbinsx: 30,
+    x: lengths, y: streaks,
+    type: 'bar',
     marker:{ color: (colors && colors.Fail) || CHART_SEMANTIC.Fail },
-    hovertemplate: 'Streak %{x}<br>Số lần: %{y}<extra></extra>'
+    hovertemplate: 'Chuỗi dài %{x} cuộc lỗi liên tiếp<br>Số chuỗi: %{y}<extra></extra>'
   }];
   const layout = {
-    title: 'Phân phối Consecutive Fail Streak (call_fail > 0)',
+    title: 'Phân phối độ dài chuỗi cuộc gọi lỗi liên tiếp',
     height: 360,
-    xaxis:{ title: 'Chuỗi Fail liên tiếp' },
-    yaxis:{ title: 'Số lượng bản ghi' }
+    xaxis:{ title: 'Độ dài chuỗi (số cuộc lỗi liên tiếp)', dtick: lengths.length <= 20 ? 1 : undefined },
+    yaxis:{ title: 'Số chuỗi' }
   };
   Plotly.react(elId, data, layout, {responsive:true});
 }
@@ -1651,34 +1658,41 @@ function plotFailStreakTimeline(rows, colors){
 // ===== 2) Hangup Cause × Telco Heatmap =====
 function plotHangupHeatmap(rows){
   const elId = 'chart_hangup_heatmap';
+  // Chỉ các nhóm lỗi (Lỗi, CID bị khóa, Lỗi ngoài hệ thống): kết thúc bình thường,
+  // không nghe, hủy không phải lỗi và sẽ lấn át thang màu.
+  const ERROR_TYPES = new Set(['Fail','CID_Blocked','Non-System Failure']);
   const map = {};
   const causeSet = new Set();
-  const telcoSet = new Set();
+  const telcoTotals = new Map();
   (rows||[]).forEach(r=>{
-    const cause = String(r.hangup_cause||'UNKNOWN').trim().toUpperCase();
-    const telco = String(r.telco || r.prefix || 'Unknown');
-    if(!cause || cause==='') return;
-    causeSet.add(cause); telcoSet.add(telco);
+    if(!ERROR_TYPES.has(r.connType)) return;
+    const cause = String(r.hangup_cause||'').trim().toUpperCase() || 'UNKNOWN';
+    const telco = String(r.telco || 'Unknown');
+    causeSet.add(cause);
+    telcoTotals.set(telco, (telcoTotals.get(telco)||0) + 1);
     const k = cause + '||' + telco;
     map[k] = (map[k]||0) + 1;
   });
   const causes = Array.from(causeSet).sort();
-  const telcos = Array.from(telcoSet).sort();
-  if(!causes.length || !telcos.length) return showNoData(elId, 'Không có dữ liệu hangup_cause');
+  const telcos = Array.from(telcoTotals.keys()).sort();
+  if(!causes.length || !telcos.length) return showNoData(elId, 'Không có cuộc gọi lỗi trong phạm vi lọc');
 
-  // Build z matrix: rows=causes, cols=telcos
-  const z = causes.map(c=> telcos.map(t=> map[c+'||'+t]||0));
+  // Màu = % trong số cuộc lỗi của từng nhà mạng, để so được nhà mạng lớn với nhà mạng nhỏ.
+  const counts = causes.map(c=> telcos.map(t=> map[c+'||'+t]||0));
+  const z = counts.map(row=> row.map((n,j)=> +(n / telcoTotals.get(telcos[j]) * 100).toFixed(1)));
   const data = [{
-    z, x: telcos, y: causes,
+    z, x: telcos, y: causes, customdata: counts,
     type: 'heatmap',
     colorscale: CHART_SCALES.fail,
-    hovertemplate: 'Telco: %{x}<br>Cause: %{y}<br>Số cuộc: %{z}<extra></extra>'
+    zmin: 0, zmax: 100, // neo thang: chênh vài điểm % không bị tô thành đậm/nhạt cực đại
+    colorbar:{ title:'% lỗi', ticksuffix:'%' },
+    hovertemplate: 'Nhà mạng: %{x}<br>Nguyên nhân: %{y}<br>%{customdata} cuộc · %{z}% số cuộc lỗi của nhà mạng<extra></extra>'
   }];
   const layout = {
-    title: 'Hangup Cause × Telco — Heatmap số cuộc',
+    title: 'Nguyên nhân lỗi × Nhà mạng (% số cuộc lỗi của từng nhà mạng)',
     height: Math.max(400, causes.length * 22 + 120),
-    xaxis:{ title:'Telco', automargin:true },
-    yaxis:{ title:'Hangup Cause', automargin:true, tickfont:{size:10} },
+    xaxis:{ title:'Nhà mạng', automargin:true },
+    yaxis:{ title:'Nguyên nhân', automargin:true, tickfont:{size:10} },
     margin:{ l:230, r:30, t:60, b:80 }
   };
   Plotly.react(elId, data, layout, {responsive:true});
@@ -2014,7 +2028,9 @@ loadRetryConfig();
 ['retryWindow','retryScope','retryMinSample','retryTopN','retryDimension'].forEach(id=>{
   document.getElementById(id)?.addEventListener('change',()=>{
     try{ localStorage.setItem(RETRY_CONFIG_KEY,JSON.stringify(readRetryConfig())); }catch(e){}
-    plotRetryPattern(retryLastRows,retryLastColors);
+    // Cửa sổ và phạm vi nằm trong cube (dựng lại); cỡ mẫu, top N, chiều chỉ là cách hiển thị.
+    if(id==='retryWindow' || id==='retryScope') refreshCubeForConfig().catch(e=>console.warn('refresh retry cube', e));
+    else plotRetryPattern(retryLastRows,retryLastColors);
   });
 });
 document.getElementById('retryExportCsv')?.addEventListener('click',exportRetryCsv);
@@ -4406,7 +4422,29 @@ async function ensureCubeSection(section){
     }
   }finally{ setReportLoading(false); }
 }
-const tablePagingState = { dataTable: { page:0, pageSize:20, rows:[] } };
+// Cube giữ cấu hình phụ (cửa sổ gọi lại, phạm vi CCU) lúc dựng: đổi các ô này phải dựng lại
+// cube với cùng bộ lọc đã áp dụng, không chỉ vẽ lại từ cube cũ.
+let cubeConfigRefreshId=0;
+async function refreshCubeForConfig(){
+  if(!dashState.cubeParams) return;
+  const requestId=++cubeConfigRefreshId;
+  const rc=readRetryConfig();
+  const params={...dashState.cubeParams, ccuScope:ccuScope(),
+    retry:{windowMinutes:rc.windowMinutes, scope:rc.scope}, sections:['common',currentTab||'overview']};
+  setReportLoading(true,'Đang tính lại theo cấu hình mới…');
+  try{
+    const cube=await computeCubeFor(params);
+    if(requestId!==cubeConfigRefreshId) return;
+    if(cube){
+      dashState.cube=cube;
+      dashState.cubeParams=params;
+      dashState.cubeSections=new Set(params.sections);
+    }
+  }finally{ setReportLoading(false); }
+  renderedTabs.clear();
+  await ensureTabRendered(currentTab, true);
+}
+const tablePagingState ={ dataTable: { page:0, pageSize:20, rows:[] } };
 
 const REPORT_ORDER_VERSION='2026-10-14-ux34-curated-defaults-v1';
 const REPORT_ORDER_VERSION_KEY='grid-layout-version';
@@ -4638,15 +4676,31 @@ function resolveReportCard(id){
   return document.getElementById(`report_${id}`) || direct;
 }
 
-function syncReportCardScopes(rows){
+// Card vẽ thẳng từ các dòng ở luồng chính (không qua cube). Khi dữ liệu vượt MAIN_ROW_CAP,
+// luồng chính chỉ giữ một phần nên các card này phải ghi rõ là tính trên mẫu.
+// shortcut: danh sách tay theo các hàm plot*/render* không gọi cubeVal; thêm card mới vẽ từ `filtered` thì thêm id vào đây.
+const SAMPLE_BASED_REPORTS=new Set([
+  'chart_direction_split','chart_minutes_account',
+  'chart_avgdur_prefix','chart_avgdur_vs_rate','chart_dur_share_prefix','chart_fail_streak_dist',
+  'chart_fail_streak_timeline','chart_hangup_heatmap','table_fail_reason','table_hangup_breakdown',
+  'report_chart_asr_time','chart_answer_delay_telco','chart_billsec_duration_gap','chart_call_funnel',
+  'chart_caller_participation_heatmap','chart_duration_hist','chart_short_call_by_account','chart_short_call_rate',
+  'chart_rn_histogram','report_rn_cf_by_account','report_rn_detail','table_card'
+]);
+function syncReportCardScopes(rows, fullTotal){
   const start=document.getElementById('startDate')?.value||'';
   const end=document.getElementById('endDate')?.value||'';
   const dates=start&&end ? `${UIFormat.dateShort(start)} – ${UIFormat.dateShort(end)}` : 'Phạm vi hiện tại';
-  const scope=`${dates} · ${UIFormat.int((rows||[]).length)} cuộc gọi`;
+  const shown=(rows||[]).length;
+  const total=Math.max(Number(fullTotal)||0, shown);
+  const scope=`${dates} · ${UIFormat.int(total)} cuộc gọi`;
+  const sampleScope=total>shown
+    ? `${dates} · tính trên mẫu ${UIFormat.int(shown)} / ${UIFormat.int(total)} cuộc gọi` : scope;
   document.querySelectorAll('#reportGrid > .card[data-tab]').forEach(card=>{
     if(card.dataset.tab==='billing') return;
-    card.dataset.reportScope=scope;
     const chart=card.querySelector(':scope > [id^="chart_"]');
+    const sampled=SAMPLE_BASED_REPORTS.has(card.id) || (chart && SAMPLE_BASED_REPORTS.has(chart.id));
+    card.dataset.reportScope=sampled ? sampleScope : scope;
     const title=REPORT_CARD_TITLES[card.id] || (chart && REPORT_CARD_TITLES[chart.id]);
     if(title) card.dataset.reportTitle=title;
     if(chart) return;
@@ -4659,7 +4713,7 @@ function syncReportCardScopes(rows){
       if(heading) heading.after(subtitle);
       else card.prepend(subtitle);
     }
-    subtitle.textContent=scope;
+    subtitle.textContent=card.dataset.reportScope;
     if(title){
       const heading=card.querySelector(':scope > h3, :scope > .table-card-details > summary h3');
       if(heading) heading.textContent=title;
@@ -5284,8 +5338,9 @@ function renderCommon(filtered, ov, colors){
   ['ccuScope','concurTelcoMode','concurTelcoLabels'].forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.addEventListener('change', ()=>{
-      try{ if(typeof ensureTabRendered==='function' && typeof currentTab!=='undefined') ensureTabRendered(currentTab, true); }
-      catch(e){ console.warn('re-render concurrent charts', e); }
+      // Phạm vi CCU nằm trong cube nên phải dựng lại; hai ô còn lại chỉ đổi cách vẽ.
+      const run = id==='ccuScope' ? refreshCubeForConfig() : ensureTabRendered(currentTab, true);
+      Promise.resolve(run).catch(e=>console.warn('re-render concurrent charts', e));
     });
   });
 })();
@@ -6249,7 +6304,8 @@ function getCidScope(){
 
   const scoped = filterCidScope({ selectedAccountIds:selectedIds, accounts:accountsForScope,
     routings:cidState.routings, events:cidState.events, mappingRows });
-  const value = Object.assign({ selectedIds, timeline:buildCidTimeline(scoped.events) }, scoped);
+  // Mốc "bây giờ" = cuối cửa sổ dữ liệu (không phải sự kiện cuối cùng), để tuổi khoá và ca chưa mở lại tính đúng.
+  const value = Object.assign({ selectedIds, timeline:buildCidTimeline(scoped.events, cidWindowBounds()) }, scoped);
   cidScopeCache = { key, eventsRef:cidState.events, routingsRef:cidState.routings, value };
   return value;
 }
@@ -6374,7 +6430,7 @@ async function loadCidEvents(sync){
     cidState.events = d.events || [];
     cidState.routings = d.routings || [];
     cidState.meta = d.meta || null;
-    cidState.timeline = buildCidTimeline(cidState.events);
+    cidState.timeline = buildCidTimeline(cidState.events, cidWindowBounds());
     cidState.loaded = true;
     cidState.profileId = pid;
     if(!sync){
@@ -8215,7 +8271,7 @@ function renderGatewayFailTable(rows){
   if(!rows || !rows.length){ if(cov) cov.textContent = ''; return; }
   const res = cubeVal('gatewayFail', ()=>computeGatewayFail(rows)) || { rows:[], coverage:{total:0,matched:0,pct:0} };
   const data = (res.rows || []).slice().sort((a,b)=>
-    b.connectRate - a.connectRate || b.total - a.total || b.failPct - a.failPct);
+    b.failPct - a.failPct || b.total - a.total);
   if(cov){
     const c = res.coverage || {};
     cov.innerHTML = `${data.length} gateway · <b>${(c.matched||0).toLocaleString('vi-VN')}</b> / ${(c.total||0).toLocaleString('vi-VN')} cuộc đã map gateway (<b>${UIFormat.pct((c.pct||0),2)}</b>).`;
@@ -9022,7 +9078,7 @@ async function updateDashboardWithFilters(){
   const ov = cached.ov || aggregateOverview(filtered);
 
   lastFiltered = filtered;
-  syncReportCardScopes(filtered);
+  syncReportCardScopes(filtered, ov && ov.totalCalls);
 
   const colors = getSeriesColors();
 
@@ -11701,23 +11757,12 @@ function plotAnswerDelayByTelco(rows, colors){
 // Cước theo đầu số gọi ra (prefix caller)
 function plotBillingByPrefix(res, cfg, metric, colors){
   const elId = 'chart_billing_by_prefix';
-  const detail = (res && res.detail) || [];
-  const map = new Map();
-  detail.forEach(d=>{
-    const p = mapPrefix(d.caller_id_number);
-    if(!map.has(p)) map.set(p, {billedSec:0, cost:0, billedCalls:0});
-    const o = map.get(p);
-    o.billedSec += (Number(d.billed_sec)||0);
-    o.cost += (Number(d.cost)||0);
-    o.billedCalls += 1;
-  });
-  const arr = Array.from(map.entries()).map(([prefix,o])=>({
-    prefix, cost:o.cost, billedSec:o.billedSec, billedCalls:o.billedCalls,
-    minutes:+(o.billedSec/60).toFixed(2)
-  })).sort((a,b)=> b.cost - a.cost);
-  if(!arr.length) return showNoData(elId, 'Chưa có cuộc gọi tính cước để chia theo prefix');
+  // Nhóm theo đầu số do computeBilling / billing.rs trả sẵn (có cả ở chế độ máy chủ, nơi không kèm detail).
   const metricObj = BILL_METRICS[cfg.metric] || BILL_METRICS.cost;
-  const x = arr.map(r=>r.prefix);
+  const arr = ((res && res.prefixes) || []).filter(r=> r.billedCalls > 0)
+    .sort((a,b)=> metricObj.get(b) - metricObj.get(a));
+  if(!arr.length) return showNoData(elId, 'Chưa có cuộc gọi tính cước để chia theo đầu số');
+  const x = arr.map(r=>r.key);
   const y = arr.map(r=> metricObj.get(r));
   const showLabels = x.length <= 20;
   Plotly.react(elId, [{
@@ -12669,8 +12714,9 @@ function llmRiskEngineSummaryRows(analysis){
 function llmRiskTypeMeta(type){
   const key = String(type || '').toUpperCase();
   if(key.includes('TYPE_C') || key.includes('STRUCTURAL')) return {level:'high', label:'Cao - cấu trúc'};
-  if(key.includes('TYPE_B') || key.includes('BURST')) return {level:'medium', label:'Trung bình - tải'};
-  if(key.includes('TYPE_A') || key.includes('RANDOM')) return {level:'medium', label:'Trung bình - ngẫu nhiên'};
+  // risk.rs: TYPE_A_LOAD_SENSITIVE (mật độ gọi cao trước khoá), TYPE_B_ERROR_SENSITIVE (tỷ lệ lỗi cứng cao).
+  if(key.includes('TYPE_A') || key.includes('LOAD')) return {level:'medium', label:'Trung bình - tải'};
+  if(key.includes('TYPE_B') || key.includes('ERROR')) return {level:'medium', label:'Trung bình - lỗi'};
   return {level:'low', label:key ? key.replaceAll('_', ' ') : 'Chưa phân loại'};
 }
 

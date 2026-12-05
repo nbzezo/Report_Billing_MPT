@@ -3077,7 +3077,7 @@ function billingPeriodKey(r, groupBy){
 
 function computeBilling(rows, cfg){
   const empty = ()=>({calls:0, billedCalls:0, rawSec:0, billedSec:0});
-  const byPeriod = new Map(), byAccount = new Map(), byTelco = new Map();
+  const byPeriod = new Map(), byAccount = new Map(), byTelco = new Map(), byPrefix = new Map();
   const totals = empty();
   const detail = [];
 
@@ -3095,6 +3095,9 @@ function computeBilling(rows, cfg){
       const tk = String(r.telco||'Unknown');
       if(!byTelco.has(tk)) byTelco.set(tk, empty());
       byTelco.get(tk).calls++;
+      const xk = mapPrefix(r.caller_id_number);
+      if(!byPrefix.has(xk)) byPrefix.set(xk, empty());
+      byPrefix.get(xk).calls++;
       continue;
     }
 
@@ -3110,6 +3113,7 @@ function computeBilling(rows, cfg){
     add(byPeriod,  billingPeriodKey(r, cfg.groupBy));
     add(byAccount, String(r.account_id||'Unknown'));
     add(byTelco,   String(r.telco||'Unknown'));
+    add(byPrefix,  mapPrefix(r.caller_id_number));
 
     detail.push({
       start_stamp: r.start_stamp, account_id: r.account_id,
@@ -3137,6 +3141,8 @@ function computeBilling(rows, cfg){
     periods: toSorted(byPeriod, false),
     accounts: toSorted(byAccount, true),
     telcos: toSorted(byTelco, true),
+    // theo đầu số gọi ra: tiền tính từ tổng giây của nhóm như các nhóm khác (không cộng tiền đã làm tròn từng cuộc)
+    prefixes: toSorted(byPrefix, true),
     totals: finish(totals),
     detail
   };
@@ -3501,7 +3507,8 @@ function buildCidTimeline(events, opts){
                         cid, routing: ev.routing||'', telco: ev.telco||'' });
   });
 
-  const windowEnd = o.windowEnd != null ? o.windowEnd : (maxTs || Date.now());
+  // Mốc cửa sổ truyền vào không được sớm hơn sự kiện cuối (tránh thời lượng âm).
+  const windowEnd = o.windowEnd != null ? Math.max(o.windowEnd, maxTs) : (maxTs || Date.now());
   const intervals = [];
   let orphanReactive = 0;
 
