@@ -6,6 +6,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Bảng điều khiển cuộc gọi MPT</title>
   <link rel="icon" href="/favicon.ico" sizes="any" />
+  <script>
+  // MAC-02: áp chế độ sáng/tối trước khi vẽ trang để không chớp nền sáng.
+  (function(){
+    var saved; try{ saved=localStorage.getItem('mpt.appearance'); }catch(e){}
+    var system=window.matchMedia('(prefers-color-scheme: dark)');
+    window.mptApplyAppearance=function(mode){
+      mode=mode==='light'||mode==='dark'?mode:'auto';
+      var dark=mode==='dark'||(mode==='auto'&&system.matches);
+      document.documentElement.dataset.appearance=dark?'dark':'light';
+      document.documentElement.dataset.appearanceMode=mode;
+      return dark;
+    };
+    window.mptApplyAppearance(saved);
+  })();
+  </script>
   
 
 <!-- ==========================================
@@ -571,7 +586,8 @@ function updateRN_CF_KPIs(rows){
           </label>
         </div>
         <div class="control-row">
-          <label>Màu sắc <select id="colorScheme"><option value="default">Mặc định</option><option value="bright">Sáng</option><option value="pastel">Pastel</option><option value="dark">Tối</option></select></label>
+          <label>Chế độ hiển thị <select id="appearanceMode"><option value="auto">Tự động (theo hệ thống)</option><option value="light">Sáng</option><option value="dark">Tối</option></select></label>
+          <label>Bảng màu biểu đồ <select id="colorScheme"><option value="default">Mặc định</option><option value="bright">Tươi</option><option value="pastel">Pastel</option><option value="dark">Đậm</option></select></label>
           <label><input type="checkbox" id="useCustomColors"/> Dùng màu tùy chỉnh</label>
         </div>
       
@@ -681,7 +697,7 @@ function updateRN_CF_KPIs(rows){
         <details id="settingsMapping" class="settings-section"><summary>Tên hiển thị tài khoản</summary><p class="settings-section-description">Đặt tên dễ nhận biết cho từng mã tài khoản trên báo cáo.</p><div id="settingsMappingContent"></div></details>
         <details id="settingsGateway" class="settings-section"><summary>Gateway ↔ Tài khoản</summary><p class="settings-section-description">Gán Gateway cho tài khoản để mở các báo cáo sức khỏe định tuyến.</p><div id="settingsGatewayContent"></div></details>
         <details id="settingsAnalysis" class="settings-section"><summary>Phân tích &amp; ngưỡng cảnh báo</summary><p class="settings-section-description">Điều chỉnh cách phân tích và ngưỡng dùng để đánh dấu KPI bất thường.</p><div id="settingsAnalysisContent"><div class="kpi-threshold-settings"><p class="adw-row-sub">Giá trị mặc định đề xuất; có thể điều chỉnh theo mục tiêu vận hành.</p><div class="threshold-grid"><label>ASR cảnh báo dưới (%)<input id="alertThreshold" type="number" min="0" max="100" step="1" value="40"></label><label>Kết nối: cảnh báo dưới (%)<input id="thresholdConnectWarn" type="number" min="0" max="100" value="40"></label><label>Kết nối: nghiêm trọng dưới (%)<input id="thresholdConnectBad" type="number" min="0" max="100" value="30"></label><label>Đích lỗi: cảnh báo trên (%)<input id="thresholdInvalidWarn" type="number" min="0" max="100" value="2"></label><label>Đích lỗi: nghiêm trọng trên (%)<input id="thresholdInvalidBad" type="number" min="0" max="100" value="5"></label><label>Đích lặp: cảnh báo trên (%)<input id="thresholdRepeatWarn" type="number" min="0" max="100" value="10"></label><label>Lỗi: cảnh báo trên (%)<input id="thresholdFailWarn" type="number" min="0" max="100" value="8"></label><label>Lỗi: nghiêm trọng trên (%)<input id="thresholdFailBad" type="number" min="0" max="100" value="15"></label></div></div></div><div class="settings-local-actions"><button type="button" class="primary-btn" data-settings-save="analysis">Lưu ngưỡng cảnh báo</button><span id="settingsAnalysisSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
-        <details id="settingsAppearance" class="settings-section"><summary>Giao diện</summary><p class="settings-section-description">Chọn chế độ sáng hoặc tối và bảng màu dùng cho biểu đồ.</p><div id="settingsAppearanceContent"></div><div class="settings-local-actions"><button type="button" class="primary-btn" data-settings-save="appearance">Lưu giao diện</button><span id="settingsAppearanceSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
+        <details id="settingsAppearance" class="settings-section"><summary>Giao diện</summary><p class="settings-section-description">Chế độ sáng/tối áp dụng ngay. Bảng màu biểu đồ và màu tùy chỉnh lưu trên thiết bị này.</p><div id="settingsAppearanceContent"></div><div class="settings-local-actions"><button type="button" class="primary-btn" data-settings-save="appearance">Lưu giao diện</button><span id="settingsAppearanceSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
         <details id="settingsAI" class="settings-section"><summary>Trợ lý AI</summary><p class="settings-section-description">Chọn nhà cung cấp, model và tính năng được phép dùng AI.</p><div id="settingsAIContent"></div><div id="settingsAIActions"></div></details>
         <details id="settingsData" class="settings-section"><summary>Dữ liệu &amp; bảo trì</summary><p class="settings-section-description">Theo dõi cơ sở dữ liệu, nhập tệp và thực hiện các tác vụ bảo trì cục bộ.</p><div id="settingsDataContent"></div></details>
         </div>
@@ -2473,6 +2489,19 @@ function initSettingsPanel(){
     const status=document.getElementById('settingsAnalysisSaved');
     if(status) status.textContent='Đã lưu trên thiết bị này.';
   });
+  const appearanceMode=document.getElementById('appearanceMode');
+  if(appearanceMode){
+    appearanceMode.value=document.documentElement.dataset.appearanceMode||'auto';
+    // Màu biểu đồ đọc từ token CSS lúc vẽ, nên đổi chế độ phải vẽ lại.
+    const redraw=()=>{ plotColors=null; try{ updateDashboardWithFilters(); }catch(_){} };
+    appearanceMode.addEventListener('change',()=>{
+      try{ localStorage.setItem('mpt.appearance',appearanceMode.value); }catch(_){}
+      window.mptApplyAppearance(appearanceMode.value); redraw();
+    });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
+      if(appearanceMode.value==='auto'){ window.mptApplyAppearance('auto'); redraw(); }
+    });
+  }
   document.querySelector('[data-settings-save="appearance"]')?.addEventListener('click',()=>{
     const status=document.getElementById('settingsAppearanceSaved');
     if(status) status.textContent='Đã lưu trên thiết bị này.';

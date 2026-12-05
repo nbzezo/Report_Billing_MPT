@@ -994,7 +994,7 @@ body.adw .ask-panel[hidden]{display:none}
 }
 body.adw .ask-panel-header{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:10px;
   padding:11px 12px;background:var(--headerbar-bg);border-bottom:1px solid var(--border)}
-body.adw .ask-panel-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:16px}
+body.adw .ask-panel-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-text);font-size:16px}
 body.adw .ask-panel-title{font-weight:800;font-size:14px}
 body.adw .ask-panel-subtitle{margin-top:1px;font-size:12px;color:var(--dim)}
 body.adw .ask-scope-bar{display:flex;align-items:center;gap:7px;padding:7px 12px;border-bottom:1px solid var(--divider);background:var(--view-bg);font-size:12px;color:var(--dim)}
@@ -1029,7 +1029,7 @@ body.adw .ask-command-menu{position:absolute;left:12px;right:12px;bottom:calc(10
 body.adw .ask-command-menu[hidden]{display:none}
 body.adw .ask-command-item{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:12px}
 body.adw .ask-command-item.active,body.adw .ask-command-item:hover{background:color-mix(in srgb,var(--accent) 13%,transparent)}
-body.adw .ask-command-name{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--accent)}
+body.adw .ask-command-name{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--accent-text)}
 body.adw .ask-command-desc{color:var(--dim)}
 body.adw .ask-msg.system{align-self:stretch;max-width:none;padding:7px 10px;font-size:12px;color:var(--dim);background:var(--view-bg);border:1px dashed var(--border);white-space:pre-wrap}
 body.adw .ask-divider{align-self:stretch;text-align:center;font-size:12px;color:var(--dim);border-top:1px dashed var(--divider);padding-top:4px}
@@ -1058,7 +1058,7 @@ body.adw .ai-chart{width:100%;height:180px;display:block;overflow:visible} body.
 body.adw .ai-diagram{display:flex;align-items:stretch;gap:6px;overflow:auto;padding-bottom:3px}
 body.adw .ai-diagram-node{min-width:118px;flex:1;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--view-bg)}
 body.adw .ai-diagram-label{font-size:12px;color:var(--dim)} body.adw .ai-diagram-value{margin-top:3px;font-weight:800}
-body.adw .ai-diagram-arrow{align-self:center;color:var(--accent);font-size:16px}
+body.adw .ai-diagram-arrow{align-self:center;color:var(--accent-text);font-size:16px}
 body.adw .ai-actions{margin:0;padding-left:19px} body.adw .ai-actions li+li{margin-top:6px}
 body.adw .ask-panel-footer{position:relative;display:grid;grid-template-columns:1fr auto;gap:7px;padding:10px 12px;border-top:1px solid var(--border);background:var(--headerbar-bg)}
 body.adw .ask-panel-footer textarea{min-height:42px;max-height:110px;resize:vertical;padding:9px 10px;font:inherit}
@@ -1788,7 +1788,7 @@ body.adw .asr-time-toolbar .report-heading,
 body.adw #asrTimeSubtitle,
 body.adw #panel_billing_config .control-title{color:var(--text)}
 body.adw .settings-saved-status{color:var(--text-2)}
-body.adw .mpt-source-status.ready{color:var(--ux-color-166534)}
+body.adw .mpt-source-status.ready{color:var(--success)}
 body.adw .skip-link{color:var(--accent-fg)}
 body.adw:not(.dark) .primary-btn:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover);color:var(--accent-fg);transition:none}
 @media(max-width:760px){
@@ -2433,7 +2433,7 @@ body.adw:not(.dark) .overview-kpi-card .kpi-secondary .kpi-value{font-size:16px;
 body.adw .overview-kpi-card .kpi:not([data-severity="warn"]):not([data-severity="bad"]) .kpi-alert{display:none}
 /* AI assistant button lives in the header bar (no longer floats over charts). */
 body.adw .ask-bubble.in-header{position:static;flex:none;width:40px;height:40px;min-height:40px;padding:0;
-  border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--accent);box-shadow:none;transform:none;cursor:pointer}
+  border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--accent-text);box-shadow:none;transform:none;cursor:pointer}
 body.adw .ask-bubble.in-header:hover{background:var(--hover);border-color:var(--ux-color-b9b1a7);box-shadow:none;transform:none}
 body.adw .ask-bubble.in-header[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent)}
 body.adw .ask-bubble.in-header svg{width:20px;height:20px}
@@ -2455,7 +2455,7 @@ body.adw .overview-comparison strong{color:var(--text)}
 body.adw .overview-highlights-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 body.adw .overview-highlight-section{min-width:0}
 body.adw .overview-section-head{margin-bottom:8px}
-body.adw .overview-section-head button{border:0;background:none;padding:4px 0;color:var(--accent);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+body.adw .overview-section-head button{border:0;background:none;padding:4px 0;color:var(--accent-text);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 body.adw .overview-summary-row{display:flex;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--divider);font-size:13px}
 body.adw .overview-summary-row:last-child{border-bottom:0}
 body.adw .overview-summary-row strong{font-weight:600}
@@ -2530,3 +2530,30 @@ body.adw:not(.dark) .card,body.adw:not(.dark) .overview-kpi-card{border-radius:1
 body.adw:not(.dark) :is(.filter-popover,.adw-popover,.dropdown-list){border-radius:10px;border:0;box-shadow:var(--shadow-pop)}
 body.adw:not(.dark) dialog{border-radius:12px;box-shadow:var(--shadow-dialog)}
 body.adw .kpi-value,body.adw table{font-variant-numeric:tabular-nums}
+
+/* ===== MAC-02: dark appearance. <html data-appearance> is set before first paint
+   (inline script in <head>). Not a body .dark class: every warm-theme rule above is
+   scoped body.adw:not(.dark) and would switch off. ===== */
+html[data-appearance=dark]{color-scheme:dark;background:#1E1E1E}
+html[data-appearance=dark] body.adw:not(.dark){
+  --bg:#1E1E1E;--surface:#2A2A2C;--surface-2:#323234;
+  --border:rgba(255,255,255,.14);--divider:rgba(255,255,255,.09);
+  --text:#F5F5F7;--text-2:#AEAEB2;--text-3:#AEAEB2;
+  /* Fill keeps #0071E3 so white labels stay at 4.7:1; links use the lighter blue. */
+  --accent:#0071E3;--accent-hover:#0062C4;--accent-active:#0058B0;--accent-text:#409CFF;--accent-fg:#FFFFFF;
+  --accent-soft:rgba(10,132,255,.20);--on-accent-soft:#8AC2FF;
+  --focus:rgba(10,132,255,.65);
+  --hover:rgba(255,255,255,.07);--active:rgba(255,255,255,.12);
+  --sidebar-bg:#252527;--toolbar-bg:rgba(42,42,44,.82);
+  --shadow-card:0 0 0 .5px rgba(255,255,255,.06),0 1px 3px rgba(0,0,0,.35);
+  --shadow-pop:0 0 0 .5px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.5);
+  --shadow-dialog:0 0 0 .5px rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.6);
+  --st-connected:#30D158;--st-connected-bg:rgba(48,209,88,.16);--st-connected-fg:#30D158;
+  --st-noanswer:#FF9F0A;--st-noanswer-bg:rgba(255,159,10,.16);--st-noanswer-fg:#FFB340;
+  --st-cancelled:#98989D;--st-cancelled-bg:rgba(152,152,157,.18);--st-cancelled-fg:#C7C7CC;
+  --st-fail:#FF453A;--st-fail-bg:rgba(255,69,58,.16);--st-fail-fg:#FF6961;
+  --st-cidblocked:#FF375F;--st-cidblocked-bg:rgba(255,55,95,.16);--st-cidblocked-fg:#FF6482;
+  --st-nonsystem:#BF5AF2;--st-nonsystem-bg:rgba(191,90,242,.16);--st-nonsystem-fg:#DA8FFF;
+}
+html[data-appearance=dark] body.adw .alert-item{background:var(--surface-2);border-color:var(--border)}
+html[data-appearance=dark] body.adw .badge{border-color:var(--border)}
