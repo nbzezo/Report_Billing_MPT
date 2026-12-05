@@ -53,6 +53,8 @@ pub struct AppState {
     /// Khóa bảo trì: yêu cầu giữ khóa đọc, sắp lại DB giữ khóa ghi (ADR-013).
     pub maintenance: tokio::sync::RwLock<()>,
     pub compact_status: std::sync::Mutex<serde_json::Value>,
+    /// Hoạt động gần nhất qua lớp chặn (lúc bắt đầu yêu cầu cuối, số yêu cầu đang chạy): chỉ tự sắp lại DB khi rảnh.
+    pub activity: maintenance::Activity,
     /// Kết nối MPT đã lưu (config/profiles.json, mật khẩu mã hóa).
     pub profiles: profiles::ProfileStore,
     /// Máy khách MPT, chế độ chiều gọi, khóa đồng bộ theo profile.
@@ -225,6 +227,7 @@ async fn main() {
         last_cleanup: std::sync::Mutex::new(Instant::now()),
         maintenance: tokio::sync::RwLock::new(()),
         compact_status: std::sync::Mutex::new(serde_json::json!({ "running": false })),
+        activity: maintenance::Activity::default(),
         profiles: profiles::ProfileStore::new(&config.root),
         mpt: sync::MptState::default(),
         llm: llm::LlmConfig::new(&config.root),
@@ -303,6 +306,9 @@ async fn main() {
         .layer(middleware::from_fn(same_site_only))
         .layer(middleware::map_response(security_headers))
         .with_state(state.clone());
+    if let Err(e) = state.store.ensure_schema() {
+        eprintln!("Không tạo được bảng trong data/calls.sqlite3: {e}");
+    }
     // Chuyển mật khẩu dạng cũ (như ProfileStore của bản Python lúc khởi động).
     if let Err(e) = state.profiles.migrate() {
         eprintln!("Không chuyển đổi được config/profiles.json: {e}");

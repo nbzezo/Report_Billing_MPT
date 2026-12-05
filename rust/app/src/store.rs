@@ -37,6 +37,64 @@ pub const COLUMNS: [&str; 26] = [
     "gateway",
 ];
 
+/// Bảng/index như CallStore._initialize của call_store.py (không có DROP index telco: compact() lo việc đó).
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS call_records (
+    profile_id TEXT NOT NULL, record_key TEXT NOT NULL, uuid TEXT NOT NULL, account_id TEXT, account_name TEXT,
+    caller_id_number TEXT, destination_number TEXT, ani TEXT, direction TEXT, calltype TEXT,
+    start_stamp TEXT NOT NULL, answer_stamp TEXT, end_stamp TEXT, duration REAL, billsec REAL, hangup_cause TEXT,
+    status_code REAL, telco TEXT, mos REAL, quality_pct REAL, jitter_min REAL, jitter_max REAL, jitter_loss_rate REAL,
+    packet_count REAL, skip_packet_count REAL, rtcp_packet_count REAL, rtcp_rtt REAL, gateway TEXT,
+    raw_json TEXT NOT NULL DEFAULT '{}', ingested_at TEXT NOT NULL,
+    PRIMARY KEY (profile_id, record_key));
+CREATE INDEX IF NOT EXISTS idx_calls_profile_time ON call_records(profile_id, start_stamp);
+CREATE INDEX IF NOT EXISTS idx_calls_time ON call_records(start_stamp);
+CREATE INDEX IF NOT EXISTS idx_calls_profile_metrics ON call_records(profile_id,start_stamp,hangup_cause,duration,billsec);
+CREATE INDEX IF NOT EXISTS idx_calls_profile_account_time ON call_records(profile_id, account_id, start_stamp);
+CREATE INDEX IF NOT EXISTS idx_calls_profile_caller_time ON call_records(profile_id, caller_id_number, start_stamp);
+CREATE TABLE IF NOT EXISTS sync_days (
+    profile_id TEXT NOT NULL, account_scope TEXT NOT NULL, day TEXT NOT NULL, synced_at TEXT NOT NULL,
+    PRIMARY KEY(profile_id, account_scope, day));
+CREATE INDEX IF NOT EXISTS idx_sync_days_profile_day_scope ON sync_days(profile_id, day, account_scope);
+CREATE TABLE IF NOT EXISTS sync_partitions (
+    profile_id TEXT NOT NULL, account_scope TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL,
+    row_count INTEGER NOT NULL DEFAULT 0, source_hash TEXT NOT NULL DEFAULT '', started_at TEXT, completed_at TEXT,
+    error TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(profile_id, account_scope, day));
+CREATE INDEX IF NOT EXISTS idx_sync_partitions_profile_day_scope ON sync_partitions(profile_id, day, account_scope);
+CREATE TABLE IF NOT EXISTS data_revisions (
+    profile_id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS call_daily_stats (
+    profile_id TEXT NOT NULL, day TEXT NOT NULL, account_id TEXT NOT NULL, telco TEXT NOT NULL, direction TEXT NOT NULL,
+    row_count INTEGER NOT NULL, total_billsec REAL NOT NULL, min_stamp TEXT NOT NULL, max_stamp TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(profile_id, day, account_id, telco, direction));
+CREATE TABLE IF NOT EXISTS daily_stats_state (profile_id TEXT PRIMARY KEY, revision INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS invalidate_moved_call_stats
+AFTER UPDATE OF start_stamp ON call_records
+WHEN substr(OLD.start_stamp,1,10) <> substr(NEW.start_stamp,1,10)
+BEGIN
+    DELETE FROM daily_stats_state WHERE profile_id=OLD.profile_id;
+END;
+CREATE TABLE IF NOT EXISTS account_name_maps (
+    profile_id TEXT NOT NULL, account_id TEXT NOT NULL, account_name TEXT NOT NULL, updated_at TEXT NOT NULL,
+    PRIMARY KEY(profile_id, account_id));
+CREATE TABLE IF NOT EXISTS gateway_mappings (
+    profile_id TEXT NOT NULL, account_id TEXT NOT NULL, routing_id TEXT NOT NULL,
+    routing_name TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,
+    PRIMARY KEY(profile_id, account_id, routing_id));
+CREATE TABLE IF NOT EXISTS gateway_cids (
+    profile_id TEXT NOT NULL, cid TEXT NOT NULL, account_id TEXT NOT NULL, routing_id TEXT NOT NULL,
+    routing_name TEXT NOT NULL DEFAULT '', gateway TEXT NOT NULL DEFAULT '', telco_status_json TEXT NOT NULL DEFAULT '{}',
+    built_at TEXT NOT NULL,
+    PRIMARY KEY(profile_id, cid));
+CREATE TABLE IF NOT EXISTS ingestion_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT NOT NULL,
+    from_day TEXT, to_day TEXT, account_scope TEXT, source_rows INTEGER NOT NULL, stored_rows INTEGER NOT NULL,
+    source_hash TEXT NOT NULL, status TEXT NOT NULL, error TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_ingestion_runs_profile_finished ON ingestion_runs(profile_id, finished_at DESC);
+";
+
 pub struct Store {
     pub path: PathBuf,
     /// Một người ghi mỗi lúc trong tiến trình: ai đến sau thì chờ ở đây thay vì hết 30 s busy_timeout rồi "database is locked".
@@ -167,6 +225,21 @@ impl Store {
     /// Giữ suốt một giao dịch ghi (khóa hỏng vì luồng khác panic thì vẫn dùng tiếp).
     pub(crate) fn write_lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.write.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// = CallStore._initialize(): tạo bảng/index còn thiếu (máy mới chưa có DB thì mọi API báo "no such table").
+    /// auto_vacuum phải đặt trước khi file có trang nào, nên dùng kết nối riêng trước khi bật WAL.
+    pub fn ensure_schema(&self) -> rusqlite::Result<()> {
+        if let Some(dir) = self.path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let raw = Connection::open(&self.path)?;
+        raw.busy_timeout(Duration::from_secs(30))?;
+        raw.execute_batch("PRAGMA auto_vacuum=INCREMENTAL;")?;
+        let _: String = raw.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+        drop(raw);
+        let _w = self.write_lock();
+        self.connect()?.execute_batch(SCHEMA)
     }
 
     /// = CallStore.connect(): WAL, busy_timeout 30 s.
@@ -402,16 +475,33 @@ impl Store {
 
     /// = stream_csv(params): BOM + header + mọi dòng theo start_stamp, đúng từng byte như csv.writer.
     pub fn csv(&self, params: &Map<String, Value>) -> rusqlite::Result<Vec<u8>> {
+        let mut all = Vec::new();
+        self.csv_stream(params, &mut |chunk| {
+            all.extend_from_slice(&chunk);
+            true
+        })?;
+        Ok(all)
+    }
+
+    /// Như `csv` nhưng gửi từng khúc ~256 KB (59 ngày thật = 648 MB, dựng cả file thì RAM đỉnh 1,8 GB).
+    /// Lỗi truy vấn xảy ra trước khúc đầu; `send` trả false (người nhận đã đi) thì dừng.
+    pub fn csv_stream(
+        &self,
+        params: &Map<String, Value>,
+        send: &mut dyn FnMut(Vec<u8>) -> bool,
+    ) -> rusqlite::Result<()> {
+        const CHUNK: usize = 256 * 1024;
         let (where_sql, values) = analytics::where_of(params);
-        let mut out = b"\xef\xbb\xbf".to_vec();
-        out.extend_from_slice(COLUMNS.join(",").as_bytes());
-        out.push(b'\n');
         let db = self.connect()?;
         let mut stmt = db.prepare(&format!(
             "SELECT {} FROM call_records WHERE {where_sql} ORDER BY start_stamp, rowid",
             COLUMNS.join(",")
         ))?;
         let mut rows = stmt.query(params_from_iter(&values))?;
+        let mut out = Vec::with_capacity(CHUNK + 4096);
+        out.extend_from_slice(b"\xef\xbb\xbf");
+        out.extend_from_slice(COLUMNS.join(",").as_bytes());
+        out.push(b'\n');
         while let Some(r) = rows.next()? {
             for i in 0..COLUMNS.len() {
                 if i > 0 {
@@ -420,8 +510,14 @@ impl Store {
                 csv_field(&mut out, r.get_ref(i)?);
             }
             out.push(b'\n');
+            if out.len() >= CHUNK
+                && !send(std::mem::replace(&mut out, Vec::with_capacity(CHUNK + 4096)))
+            {
+                return Ok(());
+            }
         }
-        Ok(out)
+        send(out);
+        Ok(())
     }
 
     /// Sắp lại bảng (ADR-010): chép `call_records` theo (profile_id, start_stamp, rowid) để dữ liệu
@@ -565,6 +661,22 @@ mod tests {
             out["missingDays"],
             serde_json::json!(["2026-12-04", "2026-12-05"])
         );
+    }
+
+    #[test]
+    fn fresh_folder_gets_schema() {
+        let root = std::env::temp_dir().join(format!("mpt-schema-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = super::Store::new(&root);
+        store.ensure_schema().unwrap();
+        store.ensure_schema().unwrap(); // chạy lại lần sau khởi động không lỗi
+        let status = store.status("p", true).unwrap();
+        let db = store.connect().unwrap();
+        let auto_vacuum: i64 = db.query_row("PRAGMA auto_vacuum", [], |r| r.get(0)).unwrap();
+        drop(db);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(status["rows"], serde_json::json!(0));
+        assert_eq!(auto_vacuum, 2, "INCREMENTAL phải đặt trước khi bật WAL");
     }
 
     #[test]

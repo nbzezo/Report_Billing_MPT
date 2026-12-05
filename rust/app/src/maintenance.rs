@@ -13,7 +13,48 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 
-const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// Kiểm tra mỗi 5 phút; chỉ sắp lại khi không có yêu cầu nào đang chạy và đã rảnh IDLE_FOR (ADR-013:
+/// "vào lúc không đồng bộ"). Sắp lại DB thật mất 4-11 phút và chặn mọi yêu cầu, nên không chạy lúc mở app.
+const CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
+const IDLE_FOR: Duration = Duration::from_secs(15 * 60);
+
+/// Thời điểm yêu cầu gần nhất bắt đầu và số yêu cầu đang chạy (qua lớp chặn).
+pub struct Activity {
+    last: std::sync::Mutex<std::time::Instant>,
+    running: std::sync::atomic::AtomicUsize,
+}
+impl Default for Activity {
+    fn default() -> Self {
+        Activity {
+            last: std::sync::Mutex::new(std::time::Instant::now()),
+            running: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+}
+impl Activity {
+    fn idle(&self) -> bool {
+        self.running.load(std::sync::atomic::Ordering::SeqCst) == 0
+            && self.last.lock().is_ok_and(|t| t.elapsed() >= IDLE_FOR)
+    }
+}
+/// Giảm số yêu cầu đang chạy kể cả khi yêu cầu bị hủy giữa chừng.
+struct Running<'a>(&'a Activity);
+impl<'a> Running<'a> {
+    fn start(a: &'a Activity) -> Self {
+        a.running.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if let Ok(mut t) = a.last.lock() {
+            *t = std::time::Instant::now();
+        }
+        Running(a)
+    }
+}
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0
+            .running
+            .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
 const WEEK_SECS: i64 = 7 * 24 * 60 * 60;
 
 fn state_file(s: &AppState) -> std::path::PathBuf {
@@ -91,25 +132,34 @@ pub async fn run(s: Arc<AppState>) -> Result<Value, String> {
     result
 }
 
-/// Tác vụ nền: kiểm tra lúc khởi động rồi mỗi 6 giờ. MPT_AUTO_COMPACT=0 để tắt (bộ so dùng).
+/// Tác vụ nền: mỗi CHECK_EVERY, nếu đến hạn và app đang rảnh thì sắp lại. MPT_AUTO_COMPACT=0 để tắt (bộ so dùng).
 pub fn spawn_auto(s: Arc<AppState>) {
     if std::env::var("MPT_AUTO_COMPACT").is_ok_and(|v| v == "0") {
         return;
     }
     tokio::spawn(async move {
         loop {
-            if due(&s)
+            tokio::time::sleep(CHECK_EVERY).await;
+            if !s.activity.idle() {
+                continue;
+            }
+            let st = s.clone();
+            let due = tokio::task::spawn_blocking(move || due(&st))
+                .await
+                .unwrap_or(false);
+            if due
+                && s.activity.idle()
                 && let Err(e) = run(s.clone()).await
             {
                 eprintln!("Sắp lại DB thất bại: {e}");
             }
-            tokio::time::sleep(CHECK_EVERY).await;
         }
     });
 }
 
 /// Lớp chặn: yêu cầu có thể đụng DB giữ khóa đọc trong lúc xử lý. Không qua khóa: file giao diện,
-/// /api/maintenance (xem tiến độ), /api/clientlog, /api/db-compact (tự lấy khóa ghi, qua lớp này sẽ tự khóa chết).
+/// /api/maintenance (xem tiến độ), /api/export-progress (chỉ đọc bộ nhớ), /api/clientlog,
+/// /api/db-compact (tự lấy khóa ghi, qua lớp này sẽ tự khóa chết).
 pub async fn gate(State(s): State<Arc<AppState>>, request: Request, next: Next) -> Response {
     // File giao diện không đụng DB: phải tải được ngay để hiện thông báo tiến độ.
     let path = request.uri().path();
@@ -118,12 +168,14 @@ pub async fn gate(State(s): State<Arc<AppState>>, request: Request, next: Next) 
         "/" | "/mpt_filter.html"
             | "/dashboard"
             | "/api/maintenance"
+            | "/api/export-progress"
             | "/api/db-compact"
             | "/api/clientlog"
     ) || crate::static_files::ALLOWED.contains(&path);
     if free {
         return next.run(request).await;
     }
+    let _busy = Running::start(&s.activity);
     let _guard = s.maintenance.read().await;
     next.run(request).await
 }

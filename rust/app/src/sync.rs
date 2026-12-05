@@ -453,45 +453,59 @@ fn tag_direction(bytes: &[u8], direction: &str) -> Result<Vec<u8>, String> {
 
 /// Gộp nhiều lát CSV (cùng header), bỏ dòng trống và dòng trùng cột "uuid" (đúng tên chữ thường).
 fn merge_exports(exports: &[Vec<u8>], mismatch: &str) -> Result<Vec<u8>, String> {
-    let mut header: Option<Vec<String>> = None;
-    let mut rows: Vec<Vec<String>> = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut merged = Merger::default();
     for data in exports {
+        merged.add(data, mismatch)?;
+    }
+    Ok(merged.finish())
+}
+
+/// Gộp dần từng lát ngay khi tải xong, để không giữ cùng lúc mọi bản thô + bản đã tách của mọi tài khoản.
+#[derive(Default)]
+struct Merger {
+    header: Option<Vec<String>>,
+    out: String,
+    seen: std::collections::HashSet<String>,
+}
+impl Merger {
+    fn add(&mut self, data: &[u8], mismatch: &str) -> Result<(), String> {
         let parsed = pycsv::read(&pycsv::decode_sig(data))?;
         let Some(first) = parsed.first() else {
-            continue;
+            return Ok(());
         };
-        let h = header.get_or_insert_with(|| first.clone());
-        if first != h {
-            return Err(mismatch.into());
+        match &self.header {
+            None => {
+                pycsv::write_row(
+                    &mut self.out,
+                    &first.iter().map(String::as_str).collect::<Vec<_>>(),
+                );
+                self.header = Some(first.clone());
+            }
+            Some(h) if h != first => return Err(mismatch.into()),
+            Some(_) => {}
         }
-        let uuid = h.iter().position(|c| c == "uuid");
-        for row in parsed.into_iter().skip(1) {
+        let uuid = first.iter().position(|c| c == "uuid");
+        for row in parsed.iter().skip(1) {
             if row.is_empty() || row.iter().all(String::is_empty) {
                 continue;
             }
             let key = uuid.and_then(|i| row.get(i)).cloned().unwrap_or_default();
-            if !key.is_empty() && !seen.insert(key) {
+            if !key.is_empty() && !self.seen.insert(key) {
                 continue;
             }
-            rows.push(row);
+            pycsv::write_row(
+                &mut self.out,
+                &row.iter().map(String::as_str).collect::<Vec<_>>(),
+            );
+        }
+        Ok(())
+    }
+    fn finish(self) -> Vec<u8> {
+        match self.header {
+            None => Vec::new(),
+            Some(_) => with_bom(self.out),
         }
     }
-    let Some(header) = header else {
-        return Ok(Vec::new());
-    };
-    let mut out = String::new();
-    pycsv::write_row(
-        &mut out,
-        &header.iter().map(String::as_str).collect::<Vec<_>>(),
-    );
-    for row in &rows {
-        pycsv::write_row(
-            &mut out,
-            &row.iter().map(String::as_str).collect::<Vec<_>>(),
-        );
-    }
-    Ok(with_bom(out))
 }
 
 /// = export_direction_aware(profile_id, client, params)
@@ -550,7 +564,7 @@ async fn merge_account_exports(
         let percent = 8 + (45 * done / n.max(1)) as i64;
         s.progress(job, done, n, current, Some("sync"), Some(percent));
     };
-    let mut exports = Vec::new();
+    let mut merged = Merger::default();
     for (index, account) in account_ids.iter().enumerate() {
         let name = names
             .iter()
@@ -569,10 +583,11 @@ async fn merge_account_exports(
         one.insert("account_id".into(), json!(account));
         let mut account_client =
             MptClient::new(&client.base_url, &client.username, &client.password)?;
-        exports.push(export_direction_aware(s, profile, &mut account_client, &one).await?);
+        let data = export_direction_aware(s, profile, &mut account_client, &one).await?;
+        merged.add(&data, "Các CSV MPT không có cùng cấu trúc cột.")?;
     }
     report(n, "");
-    merge_exports(&exports, "Các CSV MPT không có cùng cấu trúc cột.")
+    Ok(merged.finish())
 }
 
 #[cfg(test)]

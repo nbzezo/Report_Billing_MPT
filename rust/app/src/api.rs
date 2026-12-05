@@ -6,6 +6,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use futures_util::StreamExt;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -99,7 +100,15 @@ impl AppState {
         );
         message.insert("params".into(), Value::Object(source));
         let worker = self.clone();
-        tokio::task::spawn_blocking(move || worker.analytics.blocking_lock().handle(&message))
+        tokio::task::spawn_blocking(move || {
+            // Bảng chi tiết bằng SQL không cần dataset: không xếp hàng sau cube đang tính (đo: 26 s -> < 1 s).
+            if message.get("op").and_then(Value::as_str) == Some("detail")
+                && let Some(result) = analytics::detail_sql(&message)
+            {
+                return result.map_err(|e| e.to_string());
+            }
+            worker.analytics.blocking_lock().handle(&message)
+        })
             .await
             .map_err(|e| e.to_string())?
     }
@@ -388,17 +397,39 @@ pub async fn calldata_csv(State(s): State<Arc<AppState>>, req: Request) -> Respo
         .map(String::from)
         .collect();
     let st = s.clone();
-    let result = tokio::task::spawn_blocking(move || -> Result<(Value, Vec<u8>), String> {
-        let scopes = st.scopes(get(&p, "profile_id"), accounts)?;
-        let summary = st.store.scope_summary(&p, &scopes)?;
-        Ok((summary, st.store.csv(&p).map_err(|e| e.to_string())?))
+    let (p_summary, p_csv) = (p.clone(), p);
+    let summary = match tokio::task::spawn_blocking(move || -> Result<Value, String> {
+        let scopes = st.scopes(get(&p_summary, "profile_id"), accounts)?;
+        st.store.scope_summary(&p_summary, &scopes)
     })
-    .await;
-    let (summary, csv) = match result {
+    .await
+    {
         Ok(Ok(v)) => v,
         Ok(Err(e)) => return error_response(e, StatusCode::BAD_GATEWAY),
         Err(e) => return error_response(e.to_string(), StatusCode::BAD_GATEWAY),
     };
+    // Gửi CSV theo khúc: lỗi truy vấn (trước khúc đầu) vẫn thành 502 như cũ; lỗi giữa chừng thì ngắt kết nối.
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<Result<Bytes, String>>(8);
+    let st = s.clone();
+    tokio::task::spawn_blocking(move || {
+        let result = st.store.csv_stream(&p_csv, &mut |chunk| {
+            tx.blocking_send(Ok(Bytes::from(chunk))).is_ok()
+        });
+        if let Err(e) = result {
+            let _ = tx.blocking_send(Err(e.to_string()));
+        }
+    });
+    let first = match rx.recv().await {
+        Some(Ok(b)) => b,
+        Some(Err(e)) => return error_response(e, StatusCode::BAD_GATEWAY),
+        None => return error_response("", StatusCode::BAD_GATEWAY),
+    };
+    let rest = futures_util::stream::unfold(rx, |mut rx| async move {
+        rx.recv()
+            .await
+            .map(|item| (item.map_err(std::io::Error::other), rx))
+    });
+    let body = futures_util::stream::once(async move { Ok::<_, std::io::Error>(first) }).chain(rest);
     let text = |k: &str| summary[k].as_str().unwrap_or("").to_string();
     let missing = summary["missingDays"]
         .as_array()
@@ -409,7 +440,7 @@ pub async fn calldata_csv(State(s): State<Arc<AppState>>, req: Request) -> Respo
                 .join(",")
         })
         .unwrap_or_default();
-    let mut res = Response::new(Body::from(Bytes::from(csv)));
+    let mut res = Response::new(Body::from_stream(body));
     let h = res.headers_mut();
     let set = |h: &mut axum::http::HeaderMap, k: &'static str, v: String| {
         if let Ok(v) = HeaderValue::from_str(&v) {

@@ -27,6 +27,11 @@ fn account_param(p: &Map<String, Value>) -> Value {
         .find_map(|k| p.get(*k).filter(|v| js::truthy(Some(v))).cloned())
         .unwrap_or_else(|| json!("all"))
 }
+/// Số dòng theo nguyên nhân kết thúc của bộ lọc đang xem: đếm trên cả khoảng mất 7-8 s với 3 triệu dòng,
+/// nên lật trang trong cùng bộ lọc dùng lại. Khóa có datasetKey (kèm revision dữ liệu) nên dữ liệu mới là khóa mới.
+static CAUSES: std::sync::Mutex<Vec<(String, Vec<(String, i64)>)>> = std::sync::Mutex::new(Vec::new());
+const CAUSES_CACHE: usize = 8;
+
 fn int_or(v: Option<&Value>, fallback: f64) -> f64 {
     let n = js::to_number(v);
     if n == 0.0 || n.is_nan() { fallback } else { n }
@@ -106,11 +111,34 @@ pub fn query_sql(message: &Map<String, Value>) -> Option<rusqlite::Result<Value>
         }
         let mut stmt = db.prepare(&format!("SELECT COALESCE(NULLIF(UPPER(TRIM(hangup_cause,{WS})),''),'UNKNOWN') AS cause,COUNT(*) AS count \
             FROM call_records WHERE {sql} GROUP BY cause ORDER BY count DESC,cause"))?;
-        let causes: Vec<(String, i64)> = stmt
-            .query_map(rusqlite::params_from_iter(&values), |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?
-            .collect::<rusqlite::Result<_>>()?;
+        let revision = dataset::param(message, "datasetKey");
+        let cache_key = (!revision.is_empty())
+            .then(|| format!("{revision}\u{1}{sql}\u{1}{}", values.join("\u{1}")));
+        let cached = cache_key.as_ref().and_then(|k| {
+            CAUSES
+                .lock()
+                .ok()?
+                .iter()
+                .find(|(x, _)| x == k)
+                .map(|(_, v)| v.clone())
+        });
+        let causes: Vec<(String, i64)> = match cached {
+            Some(c) => c,
+            None => {
+                let c: Vec<(String, i64)> = stmt
+                    .query_map(rusqlite::params_from_iter(&values), |r| {
+                        Ok((r.get(0)?, r.get(1)?))
+                    })?
+                    .collect::<rusqlite::Result<_>>()?;
+                if let (Some(k), Ok(mut cache)) = (cache_key, CAUSES.lock()) {
+                    cache.push((k, c.clone()));
+                    if cache.len() > CAUSES_CACHE {
+                        cache.remove(0);
+                    }
+                }
+                c
+            }
+        };
         drop(stmt);
         let total: i64 = causes.iter().map(|c| c.1).sum();
         let offset = js::to_number(message.get("offset")).max(0.0);

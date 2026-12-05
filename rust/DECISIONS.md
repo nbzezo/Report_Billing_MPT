@@ -65,6 +65,7 @@ Consequences: Một file exe; không còn chuyển JSON giữa hai tiến trình
 ## ADR-013: Dọn DB tự động, có thông báo
 Status: accepted (2026-12-04)
 Decision: Lần đầu chạy bản Rust tự sắp lại DB và hiện tiến độ trên giao diện; sau đó tự dọn khi trang trống > 10% hoặc mỗi tuần, vào lúc không đồng bộ. Giữ nút "Thu gọn DB".
+Cập nhật 2026-12-06: "lúc không đồng bộ" = không có yêu cầu nào đang chạy và đã rảnh 15 phút (kiểm tra mỗi 5 phút), kể cả lần đầu; không chạy ngay lúc mở app. Đo trên bản sao DB thật 3,4 GB: sắp lại mất 4–11 phút và chặn mọi API. `/api/export-progress` không qua khóa bảo trì.
 
 ## ADR-014: Nhánh riêng, gộp sau mỗi đợt
 Status: accepted (2026-12-04)

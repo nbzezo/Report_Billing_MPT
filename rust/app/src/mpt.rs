@@ -10,6 +10,10 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 const UA: &str = "Mozilla/5.0 MPT Dashboard Local";
+/// = timeout của urllib: tính khi mạng đứng yên, không tính tổng thời gian tải (file CSV lớn tải lâu vẫn qua).
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+/// Giới hạn tổng cho một lần xuất CSV, chỉ để không treo mãi; mạng đứng thì IDLE_TIMEOUT cắt trước.
+const EXPORT_TIMEOUT_SECS: u64 = 30 * 60;
 const BOUNDARY: &str = "----mptdashboardboundary";
 const SESSION_LOST: &str = "Phiên đăng nhập MPT đã hết hạn và không thể đăng nhập lại. Hãy nhập lại mật khẩu và lưu kết nối.";
 
@@ -123,6 +127,8 @@ impl MptClient {
         reqwest::Client::builder()
             .cookie_store(true)
             .user_agent(UA)
+            .connect_timeout(Duration::from_secs(15))
+            .read_timeout(IDLE_TIMEOUT)
             .build()
             .map_err(|e| e.to_string())
     }
@@ -308,7 +314,7 @@ impl MptClient {
                 }
                 return Err(SESSION_LOST.into());
             }
-            let page = self.get("/calldata/export", 120).await?;
+            let page = self.get("/calldata/export", EXPORT_TIMEOUT_SECS).await?;
             if page.content_type.to_lowercase().contains("text/csv") {
                 return Ok(page.body);
             }
