@@ -39,6 +39,8 @@ pub const COLUMNS: [&str; 26] = [
 
 pub struct Store {
     pub path: PathBuf,
+    /// Một người ghi mỗi lúc trong tiến trình: ai đến sau thì chờ ở đây thay vì hết 30 s busy_timeout rồi "database is locked".
+    write: std::sync::Mutex<()>,
 }
 
 /// Thời điểm theo datetime.fromisoformat của Python: có múi giờ hoặc không.
@@ -158,7 +160,13 @@ impl Store {
     pub fn new(root: &Path) -> Store {
         Store {
             path: root.join("data").join("calls.sqlite3"),
+            write: std::sync::Mutex::new(()),
         }
+    }
+
+    /// Giữ suốt một giao dịch ghi (khóa hỏng vì luồng khác panic thì vẫn dùng tiếp).
+    pub(crate) fn write_lock(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.write.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// = CallStore.connect(): WAL, busy_timeout 30 s.
@@ -422,6 +430,7 @@ impl Store {
     /// `step` nhận tên bước đang chạy để báo tiến độ. Trả {beforeBytes, afterBytes} như bản Python.
     pub fn compact(&self, step: &dyn Fn(&str)) -> rusqlite::Result<Value> {
         let before = self.file_bytes();
+        let _w = self.write_lock();
         let mut db = Connection::open(&self.path)?;
         db.busy_timeout(Duration::from_secs(120))?;
         db.execute_batch("PRAGMA foreign_keys=OFF;")?;
@@ -483,6 +492,7 @@ impl Store {
             .format("%Y-%m-%d")
             .to_string();
         let stamp = format!("{cutoff} 00:00:00");
+        let _w = self.write_lock();
         let mut db = self.connect()?;
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let affected: Vec<String> = {

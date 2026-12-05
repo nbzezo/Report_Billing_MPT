@@ -160,7 +160,10 @@ fn uuid_string(v: u128) -> String {
 }
 
 pub fn open(db_path: &str) -> rusqlite::Result<Connection> {
-    Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+    let db = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    // Chờ như Store::connect: không có thì đọc báo cáo lúc đang lưu CID/sắp lại DB báo ngay "database is locked".
+    db.busy_timeout(std::time::Duration::from_secs(30))?;
+    Ok(db)
 }
 
 impl Table {

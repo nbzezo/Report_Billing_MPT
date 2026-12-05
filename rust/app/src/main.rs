@@ -159,6 +159,26 @@ fn parse_args() -> Result<Config, String> {
     Ok(config)
 }
 
+/// Khóa độc quyền `data/.server.lock`; đã có tiến trình khác giữ thì báo lỗi. Hệ thống tệp không hỗ trợ khóa thì bỏ qua.
+fn lock_data_dir(root: &std::path::Path) -> Result<Option<std::fs::File>, String> {
+    let dir = root.join("data");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Không tạo được {}: {e}", dir.display()))?;
+    let file = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(".server.lock"))
+        .map_err(|e| e.to_string())?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Err(format!(
+            "Một máy chủ khác đang dùng dữ liệu ở {}. Tắt nó trước rồi mở lại.",
+            dir.display()
+        )),
+        Err(std::fs::TryLockError::Error(_)) => Ok(None),
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -183,6 +203,18 @@ async fn main() {
         launcher::message(&format!("{} đang chạy rồi.", launcher::APP_TITLE), false);
         return;
     }
+    // Hai máy chủ trên cùng một DB tranh khóa ghi ("database is locked"): giữ khóa file suốt đời tiến trình.
+    let _data_lock = match lock_data_dir(&config.root) {
+        Ok(lock) => lock,
+        Err(msg) => {
+            if config.app {
+                launcher::message(&msg, false);
+            } else {
+                eprintln!("{msg}");
+            }
+            std::process::exit(3);
+        }
+    };
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
     let state = Arc::new(AppState {
         packaged: config.app,

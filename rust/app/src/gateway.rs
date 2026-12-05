@@ -524,6 +524,23 @@ pub struct GatewayStore<'a> {
     cache_dir: PathBuf,
 }
 
+/// Chỉ mục CID của profile như đã lưu trong DB, kèm built_at (dòng cuối).
+fn db_index(db: &rusqlite::Connection, profile: &str) -> Result<(Map<String, Value>, Option<String>), String> {
+    let mut stmt = db
+        .prepare("SELECT cid, account_id, routing_id, routing_name, gateway, telco_status_json, built_at FROM gateway_cids WHERE profile_id=?")
+        .map_err(db_err)?;
+    let mut rows = stmt.query([profile]).map_err(db_err)?;
+    let mut idx = Map::new();
+    let mut built: Option<String> = None;
+    while let Some(r) = rows.next().map_err(db_err)? {
+        let g = |i: usize| -> Result<String, String> { r.get(i).map_err(db_err) };
+        built = Some(g(6)?);
+        let ts = serde_json::from_str::<Value>(&g(5)?).unwrap_or(json!({}));
+        idx.insert(g(0)?, json!({ "account_id": g(1)?, "routing_id": g(2)?, "routing_name": g(3)?, "gateway": g(4)?, "telco_status": ts }));
+    }
+    Ok((idx, built))
+}
+
 fn db_err(e: rusqlite::Error) -> String {
     e.to_string()
 }
@@ -569,7 +586,10 @@ impl<'a> GatewayStore<'a> {
 
     fn save_db_map(&self, clean: &Map<String, Value>) -> Result<(), String> {
         let now = now_naive();
-        let db = self.store.connect().map_err(db_err)?;
+        let _w = self.store.write_lock();
+        let mut db = self.store.connect().map_err(db_err)?;
+        // Một giao dịch: lỗi giữa chừng thì mapping cũ (có phần nhập tay) còn nguyên, không mất nửa.
+        let db = db.transaction().map_err(db_err)?;
         db.execute(
             "DELETE FROM gateway_mappings WHERE profile_id=?",
             [&self.profile],
@@ -584,7 +604,7 @@ impl<'a> GatewayStore<'a> {
                 .map_err(db_err)?;
             }
         }
-        Ok(())
+        db.commit().map_err(db_err)
     }
 
     /// = load_map(): bản trong DB; file JSON cũ chỉ được nhập một lần khi DB chưa có mapping nào.
@@ -716,7 +736,7 @@ impl<'a> GatewayStore<'a> {
                 index.insert(cid, entry);
             }
         }
-        let built_at = now_naive();
+        let built_at = self.save_cids(&index)?;
         let mut ids: Vec<&String> = r2a.iter().map(|(r, _)| r).collect();
         ids.sort();
         let multi: Map<String, Value> = r2a
@@ -726,7 +746,6 @@ impl<'a> GatewayStore<'a> {
             .collect();
         let payload = json!({ "builtAt": built_at, "cidCount": index.len(), "routingIds": ids,
             "multiAccountRoutings": multi, "conflicts": conflicts, "index": index });
-        self.save_cids(&index, &built_at)?;
         std::fs::create_dir_all(&self.cache_dir).map_err(|e| e.to_string())?;
         let _ = std::fs::write(
             self.cache_dir.join("gateway-cids.json"),
@@ -735,8 +754,20 @@ impl<'a> GatewayStore<'a> {
         Ok(payload)
     }
 
-    fn save_cids(&self, index: &Map<String, Value>, built_at: &str) -> Result<(), String> {
-        let db = self.store.connect().map_err(db_err)?;
+    /// Ghi chỉ mục, trả built_at. Nội dung y hệt bản trong DB thì không ghi và giữ built_at cũ:
+    /// built_at nằm trong khóa cache phân tích, đổi nó là bắt nạp lại toàn bộ dữ liệu cuộc gọi.
+    fn save_cids(&self, index: &Map<String, Value>) -> Result<String, String> {
+        let _w = self.store.write_lock();
+        let mut db = self.store.connect().map_err(db_err)?;
+        // Một giao dịch: giữ khóa ghi một lần thay vì mỗi CID một lần, và người đọc không thấy chỉ mục nửa chừng.
+        let db = db.transaction().map_err(db_err)?;
+        if let (old, Some(built)) = db_index(&db, &self.profile)?
+            && !old.is_empty()
+            && old == *index
+        {
+            return Ok(built);
+        }
+        let built_at = now_naive();
         db.execute(
             "DELETE FROM gateway_cids WHERE profile_id=?",
             [&self.profile],
@@ -752,28 +783,18 @@ impl<'a> GatewayStore<'a> {
                 "INSERT OR REPLACE INTO gateway_cids (profile_id, cid, account_id, routing_id, routing_name, gateway, telco_status_json, built_at) \
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [&self.profile, cid, &text(item, "account_id"), &text(item, "routing_id"), &text(item, "routing_name"),
-                    &text(item, "gateway"), &py_dumps(item.get("telco_status").unwrap_or(&json!({}))), &built_at.to_string()],
+                    &text(item, "gateway"), &py_dumps(item.get("telco_status").unwrap_or(&json!({}))), &built_at],
             )
             .map_err(db_err)?;
         }
-        Ok(())
+        db.commit().map_err(db_err)?;
+        Ok(built_at)
     }
 
     /// = read_index(): chỉ mục trong DB; DB trống thì file gateway-cids.json.
     pub fn read_index(&self) -> Result<Value, String> {
         let db = self.store.connect().map_err(db_err)?;
-        let mut stmt = db
-            .prepare("SELECT cid, account_id, routing_id, routing_name, gateway, telco_status_json, built_at FROM gateway_cids WHERE profile_id=?")
-            .map_err(db_err)?;
-        let mut rows = stmt.query([&self.profile]).map_err(db_err)?;
-        let mut idx = Map::new();
-        let mut built: Option<String> = None;
-        while let Some(r) = rows.next().map_err(db_err)? {
-            let g = |i: usize| -> Result<String, String> { r.get(i).map_err(db_err) };
-            built = Some(g(6)?);
-            let ts = serde_json::from_str::<Value>(&g(5)?).unwrap_or(json!({}));
-            idx.insert(g(0)?, json!({ "account_id": g(1)?, "routing_id": g(2)?, "routing_name": g(3)?, "gateway": g(4)?, "telco_status": ts }));
-        }
+        let (idx, built) = db_index(&db, &self.profile)?;
         if !idx.is_empty() {
             return Ok(json!({ "cidCount": idx.len(), "builtAt": built, "index": idx }));
         }
@@ -924,7 +945,9 @@ impl Store {
     /// = save_account_names(name_map): thay toàn bộ bảng tên của profile "default".
     pub fn save_account_names(&self, names: &Map<String, Value>) -> Result<(), String> {
         let now = now_naive();
-        let db = self.connect().map_err(db_err)?;
+        let _w = self.write_lock();
+        let mut db = self.connect().map_err(db_err)?;
+        let db = db.transaction().map_err(db_err)?;
         db.execute(
             "DELETE FROM account_name_maps WHERE profile_id=?",
             ["default"],
@@ -946,13 +969,38 @@ impl Store {
             )
             .map_err(db_err)?;
         }
-        Ok(())
+        db.commit().map_err(db_err)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn save_cids_keeps_built_at_when_unchanged() {
+        let root = std::env::temp_dir().join(format!("mpt-gwcids-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let store = Store::new(&root);
+        store.connect().unwrap().execute_batch(
+            "CREATE TABLE gateway_cids (profile_id TEXT NOT NULL, cid TEXT NOT NULL, account_id TEXT NOT NULL,
+             routing_id TEXT NOT NULL, routing_name TEXT NOT NULL DEFAULT '', gateway TEXT NOT NULL DEFAULT '',
+             telco_status_json TEXT NOT NULL DEFAULT '{}', built_at TEXT NOT NULL, PRIMARY KEY(profile_id, cid));
+             INSERT INTO gateway_cids VALUES ('p','0281','514','7','R7','GW1','{\"VT\":\"ok\"}','2026-01-01 00:00:00');",
+        ).unwrap();
+        let gw = GatewayStore::new(&root, "p", &store);
+        let mut index = Map::new();
+        index.insert("0281".into(), json!({ "account_id": "514", "routing_id": "7", "routing_name": "R7",
+            "gateway": "GW1", "telco_status": { "VT": "ok" } }));
+        assert_eq!(gw.save_cids(&index).unwrap(), "2026-01-01 00:00:00");
+        index["0281"]["gateway"] = json!("GW2");
+        let built = gw.save_cids(&index).unwrap();
+        assert_ne!(built, "2026-01-01 00:00:00");
+        assert_eq!(db_index(&store.connect().unwrap(), "p").unwrap().0, index);
+        drop(gw);
+        drop(store);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn reads_fixture_like_python() {
