@@ -610,114 +610,68 @@ impl Store {
         }
         let now = crate::profiles::now_aware();
         let e = |e: rusqlite::Error| e.to_string();
-        let immediate = rusqlite::TransactionBehavior::Immediate;
-        // Phạm vi xóa: cả profile ("*") hoặc chỉ các tài khoản đang đồng bộ.
-        let (scope_sql, scope_values): (String, Vec<String>) = if scopes == ["*"] {
-            (String::new(), Vec::new())
+        let _w = self.write_lock();
+        let mut db = self.connect().map_err(e)?;
+        let tx = db
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(e)?;
+        let new_profile = tx
+            .query_row(
+                "SELECT 1 FROM call_records WHERE profile_id=? LIMIT 1",
+                [profile],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(e)?
+            .is_none();
+        let mut stats_ready = new_profile || Self::daily_stats_ready(&tx, profile).map_err(e)?;
+        let mut range: Vec<String> = vec![
+            profile.into(),
+            format!("{from} 00:00:00"),
+            format!("{to} 23:59:59"),
+        ];
+        if scopes == ["*"] {
+            tx.execute(
+                "DELETE FROM call_records WHERE profile_id=? AND start_stamp>=? AND start_stamp<=?",
+                params_from_iter(&range),
+            )
+            .map_err(e)?;
         } else {
             let ph = vec!["?"; scopes.len()].join(",");
-            (format!(" AND account_id IN ({ph})"), scopes.to_vec())
-        };
-        let (range_lo, range_hi) = (format!("{from} 00:00:00"), format!("{to} 23:59:59"));
-        let all_days = days(from, to)?;
-        let mut by_day: HashMap<String, Vec<&Row>> = HashMap::new();
-        for row in &rows {
-            let stamp = row.text("start_stamp");
-            if !stamp.is_empty() {
-                by_day
-                    .entry(stamp.chars().take(10).collect())
-                    .or_default()
-                    .push(row);
-            }
+            range.extend(scopes.iter().cloned());
+            tx.execute(
+                &format!("DELETE FROM call_records WHERE profile_id=? AND start_stamp>=? AND start_stamp<=? AND account_id IN ({ph})"),
+                params_from_iter(&range),
+            )
+            .map_err(e)?;
         }
-        let insert_sql = {
+        {
             let updates: Vec<String> = COLUMNS
                 .iter()
                 .skip(1)
                 .map(|c| format!("{c}=excluded.{c}"))
                 .collect();
-            format!(
+            let sql = format!(
                 "INSERT INTO call_records (profile_id, record_key, {}, raw_json, ingested_at) VALUES ({}) \
                 ON CONFLICT(profile_id, record_key) DO UPDATE SET {}, raw_json=excluded.raw_json, ingested_at=excluded.ingested_at",
                 COLUMNS.join(","),
                 vec!["?"; COLUMNS.len() + 4].join(","),
                 updates.join(", ")
-            )
-        };
-        let mut db = self.connect().map_err(e)?;
-        let (mut new_profile, mut stats_ready, mut committed) = (false, false, 0usize);
-        // Mỗi ngày một giao dịch: khóa ghi chỉ giữ trong lúc ghi một ngày, lỗi giữa chừng thì các ngày
-        // đã ghi vẫn còn. Sổ sách (revision, sync_days, sync_partitions) ghi ở giao dịch cuối, nên ngày
-        // chưa có sổ sách thì lần sau tải lại.
-        let written = (|| -> Result<(), String> {
-            for (i, day) in all_days.iter().enumerate() {
-                let _w = self.write_lock();
-                let tx = db.transaction_with_behavior(immediate).map_err(e)?;
-                if i == 0 {
-                    new_profile = tx
-                        .query_row(
-                            "SELECT 1 FROM call_records WHERE profile_id=? LIMIT 1",
-                            [profile],
-                            |_| Ok(()),
-                        )
-                        .optional()
-                        .map_err(e)?
-                        .is_none();
-                    stats_ready =
-                        new_profile || Self::daily_stats_ready(&tx, profile).map_err(e)?;
+            );
+            let mut stmt = tx.prepare(&sql).map_err(e)?;
+            for row in &rows {
+                if row.text("start_stamp").is_empty() {
+                    continue;
                 }
-                let mut values = vec![
-                    profile.to_string(),
-                    format!("{day} 00:00:00"),
-                    format!("{day} 23:59:59"),
-                ];
-                values.extend(scope_values.iter().cloned());
-                tx.execute(
-                    &format!("DELETE FROM call_records WHERE profile_id=? AND start_stamp>=? AND start_stamp<=?{scope_sql}"),
-                    params_from_iter(&values),
-                )
-                .map_err(e)?;
-                {
-                    // Như khi xóa cả khoảng trước rồi mới chèn: dòng cùng khóa còn nằm ở ngày sau trong khoảng
-                    // bị xóa rồi chèn mới, không UPDATE tại chỗ (UPDATE đổi ngày làm mất trạng thái thống kê ngày).
-                    let mut clash = tx
-                        .prepare(&format!("DELETE FROM call_records WHERE profile_id=? AND record_key=? AND start_stamp>=? AND start_stamp<=?{scope_sql}"))
-                        .map_err(e)?;
-                    let mut stmt = tx.prepare(&insert_sql).map_err(e)?;
-                    for row in by_day.get(day).into_iter().flatten() {
-                        let mut key = vec![
-                            profile.to_string(),
-                            row.text("uuid"),
-                            range_lo.clone(),
-                            range_hi.clone(),
-                        ];
-                        key.extend(scope_values.iter().cloned());
-                        clash.execute(params_from_iter(&key)).map_err(e)?;
-                        let mut values =
-                            vec![Sql::Text(profile.into()), Sql::Text(row.text("uuid"))];
-                        values.extend(COLUMNS.iter().map(|c| row.get(c).sql()));
-                        values.push(Sql::Text(row.raw_json.clone()));
-                        values.push(Sql::Text(now.clone()));
-                        stmt.execute(params_from_iter(values)).map_err(e)?;
-                    }
-                }
-                stats_ready = stats_ready
-                    && (new_profile || Self::daily_stats_ready(&tx, profile).map_err(e)?);
-                if new_profile && i == 0 {
-                    refresh_daily_stats(&tx, profile, None)?;
-                } else if new_profile || stats_ready {
-                    refresh_daily_stats(&tx, profile, Some((day, day)))?;
-                }
-                tx.commit().map_err(e)?;
-                committed += 1;
+                let mut values = vec![Sql::Text(profile.into()), Sql::Text(row.text("uuid"))];
+                values.extend(COLUMNS.iter().map(|c| row.get(c).sql()));
+                values.push(Sql::Text(row.raw_json.clone()));
+                values.push(Sql::Text(now.clone()));
+                stmt.execute(params_from_iter(values)).map_err(e)?;
             }
-            Ok(())
-        })();
-        if let Err(err) = written.as_ref()
-            && committed == 0
-        {
-            return Err(err.clone());
         }
+        stats_ready =
+            stats_ready && (new_profile || Self::daily_stats_ready(&tx, profile).map_err(e)?);
         let mut partition_counts: Vec<((String, String), i64)> = Vec::new();
         for row in &rows {
             let stamp = row.text("start_stamp");
@@ -733,13 +687,6 @@ impl Store {
                 }
             }
         }
-        let stored = rows
-            .iter()
-            .filter(|r| !r.text("start_stamp").is_empty())
-            .count();
-        let _w = self.write_lock();
-        let tx = db.transaction_with_behavior(immediate).map_err(e)?;
-        // Có ngày đã ghi thì luôn tăng revision (kể cả khi lỗi giữa chừng) để cache phân tích nạp lại.
         let revision: i64 = tx
             .query_row(
                 "SELECT revision FROM data_revisions WHERE profile_id=?",
@@ -756,47 +703,45 @@ impl Store {
             rusqlite::params![profile, revision, now],
         )
         .map_err(e)?;
-        if new_profile || stats_ready {
-            // Thống kê từng ngày đã làm mới trong giao dịch của ngày đó.
-            tx.execute(
-                "UPDATE daily_stats_state SET revision=? WHERE profile_id=?",
-                rusqlite::params![revision, profile],
-            )
-            .map_err(e)?;
-        }
-        if written.is_ok() {
-            for day in &all_days {
-                for scope in scopes {
-                    tx.execute(
-                        "INSERT INTO sync_days(profile_id,account_scope,day,synced_at) VALUES(?,?,?,?) \
-                        ON CONFLICT(profile_id,account_scope,day) DO UPDATE SET synced_at=excluded.synced_at",
-                        [profile, scope, day, &now],
-                    )
-                    .map_err(e)?;
-                    let count: i64 = partition_counts
-                        .iter()
-                        .filter(|((account, d), _)| d == day && (scope == "*" || account == scope))
-                        .map(|(_, n)| n)
-                        .sum();
-                    tx.execute(
-                        "INSERT INTO sync_partitions(profile_id,account_scope,day,status,row_count,source_hash,started_at,completed_at,error,revision) \
-                        VALUES(?,?,?,'complete',?,?,?,?,'',?) ON CONFLICT(profile_id,account_scope,day) DO UPDATE SET \
-                        status='complete',row_count=excluded.row_count,source_hash=excluded.source_hash,\
-                        completed_at=excluded.completed_at,error='',revision=excluded.revision",
-                        rusqlite::params![profile, scope, day, count, digest, started, now, revision],
-                    )
-                    .map_err(e)?;
-                }
+        for day in days(from, to)? {
+            for scope in scopes {
+                tx.execute(
+                    "INSERT INTO sync_days(profile_id,account_scope,day,synced_at) VALUES(?,?,?,?) \
+                    ON CONFLICT(profile_id,account_scope,day) DO UPDATE SET synced_at=excluded.synced_at",
+                    [profile, scope, &day, &now],
+                )
+                .map_err(e)?;
+                let count: i64 = partition_counts
+                    .iter()
+                    .filter(|((account, d), _)| *d == day && (scope == "*" || account == scope))
+                    .map(|(_, n)| n)
+                    .sum();
+                tx.execute(
+                    "INSERT INTO sync_partitions(profile_id,account_scope,day,status,row_count,source_hash,started_at,completed_at,error,revision) \
+                    VALUES(?,?,?,'complete',?,?,?,?,'',?) ON CONFLICT(profile_id,account_scope,day) DO UPDATE SET \
+                    status='complete',row_count=excluded.row_count,source_hash=excluded.source_hash,\
+                    completed_at=excluded.completed_at,error='',revision=excluded.revision",
+                    rusqlite::params![profile, scope, day, count, digest, started, now, revision],
+                )
+                .map_err(e)?;
             }
-            tx.execute(
-                "INSERT INTO ingestion_runs(profile_id,started_at,finished_at,from_day,to_day,account_scope,source_rows,stored_rows,source_hash,status,error) \
-                VALUES(?,?,?,?,?,?,?,?,?,?,'')",
-                rusqlite::params![profile, started, now, from, to, scopes.join(","), rows.len() as i64, stored as i64, digest, "ok"],
-            )
-            .map_err(e)?;
+        }
+        let stored = rows
+            .iter()
+            .filter(|r| !r.text("start_stamp").is_empty())
+            .count();
+        tx.execute(
+            "INSERT INTO ingestion_runs(profile_id,started_at,finished_at,from_day,to_day,account_scope,source_rows,stored_rows,source_hash,status,error) \
+            VALUES(?,?,?,?,?,?,?,?,?,?,'')",
+            rusqlite::params![profile, started, now, from, to, scopes.join(","), rows.len() as i64, stored as i64, digest, "ok"],
+        )
+        .map_err(e)?;
+        if new_profile {
+            refresh_daily_stats(&tx, profile, None)?;
+        } else if stats_ready {
+            refresh_daily_stats(&tx, profile, Some((from, to)))?;
         }
         tx.commit().map_err(e)?;
-        written?;
         Ok(
             json!({ "sourceRows": rows.len(), "storedRows": stored, "sourceHash": digest, "revision": revision }),
         )
