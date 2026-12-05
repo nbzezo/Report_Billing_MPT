@@ -503,11 +503,18 @@ class FrontendRegressionTests(unittest.TestCase):
     def test_woff2_is_served_with_a_font_mime_type(self):
         self.assertIn('"woff2" => "font/woff2"', self.server_source)
 
-    def test_app_is_light_only(self):
-        # Chế độ tối từng chỉ áp một nửa (khung sáng, chip tối), nên đã bỏ hẳn.
-        for token in ("prefers-color-scheme", "toggleDark", "classList.add('dark')", "CHART_CATEGORY_COLORS_DARK"):
+    def test_dark_appearance_is_whole_page_via_html_attribute(self):
+        # Chế độ tối cũ chỉ áp một nửa (khung sáng, chip tối). MAC-02 làm lại bằng
+        # <html data-appearance>, đặt trước lần vẽ đầu; không dùng class .dark trên body
+        # vì toàn bộ lớp giao diện viết body.adw:not(.dark).
+        css = (ROOT / "dashboard.css").read_text(encoding="utf-8")
+        for token in ("window.mptApplyAppearance", "dataset.appearance", "localStorage.getItem('mpt.appearance')", 'id="appearanceMode"'):
+            self.assertIn(token, self.dashboard_html)
+        self.assertLess(self.dashboard_html.index("window.mptApplyAppearance"), self.dashboard_html.index("<body"))
+        for token in ("toggleDark", "classList.add('dark')", "CHART_CATEGORY_COLORS_DARK"):
             self.assertNotIn(token, self.dashboard_html)
-        self.assertIsNone(re.search(r"body(\.adw)?\.dark\b", self.dashboard_html))
+        self.assertIsNone(re.search(r"body(\.adw)?\.dark", self.dashboard_html + css))
+        self.assertIn("html[data-appearance=dark] body.adw:not(.dark){", css)
 
     def test_charts_follow_the_yaru_theme(self):
         for token in ("function adwPlotTheme", "function plotLayout", "__adwThemed"):

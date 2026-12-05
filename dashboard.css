@@ -175,6 +175,64 @@
   --ux-color-fffbeb:#fffbeb;
   --ux-color-fffdfa:#FFFDFA;
   --ux-color-ffffff:#ffffff;
+  /* MAC-01/02: macOS palette, referenced by the semantic tokens at the end of the file. */
+  --mac-bg:#F5F5F7;
+  --mac-surface:#FFFFFF;
+  --mac-surface-2:#F2F2F7;
+  --mac-text:#1D1D1F;
+  --mac-text-2:#636366;
+  --mac-text-3:#636366;
+  --mac-accent:#0071E3;
+  --mac-accent-hover:#0062C4;
+  --mac-accent-active:#0058B0;
+  --mac-accent-text:#0066CC;
+  --mac-accent-fg:#FFFFFF;
+  --mac-on-accent-soft:#0058B0;
+  --mac-brand:#E95420;
+  --mac-sidebar-bg:#EDEDF0;
+  --mac-st-connected:#34C759;
+  --mac-st-connected-bg:#E8F8EC;
+  --mac-st-connected-fg:#1F7F38;
+  --mac-st-noanswer:#FF9500;
+  --mac-st-noanswer-bg:#FFF4E5;
+  --mac-st-noanswer-fg:#C93400;
+  --mac-st-cancelled:#8E8E93;
+  --mac-st-cancelled-bg:#F2F2F7;
+  --mac-st-cancelled-fg:#636366;
+  --mac-st-fail:#FF3B30;
+  --mac-st-fail-bg:#FFEBEA;
+  --mac-st-fail-fg:#D70015;
+  --mac-st-cidblocked:#FF2D55;
+  --mac-st-cidblocked-bg:#FFEAEF;
+  --mac-st-cidblocked-fg:#D30F45;
+  --mac-st-nonsystem:#AF52DE;
+  --mac-st-nonsystem-bg:#F7EEFC;
+  --mac-st-nonsystem-fg:#8944AB;
+  --mac-dark-bg:#1E1E1E;
+  --mac-dark-surface:#2A2A2C;
+  --mac-dark-surface-2:#323234;
+  --mac-dark-text:#F5F5F7;
+  --mac-dark-text-2:#AEAEB2;
+  --mac-dark-text-3:#AEAEB2;
+  --mac-dark-accent:#0071E3;
+  --mac-dark-accent-hover:#0062C4;
+  --mac-dark-accent-active:#0058B0;
+  --mac-dark-accent-text:#409CFF;
+  --mac-dark-accent-fg:#FFFFFF;
+  --mac-dark-on-accent-soft:#8AC2FF;
+  --mac-dark-sidebar-bg:#252527;
+  --mac-dark-st-connected:#30D158;
+  --mac-dark-st-connected-fg:#30D158;
+  --mac-dark-st-noanswer:#FF9F0A;
+  --mac-dark-st-noanswer-fg:#FFB340;
+  --mac-dark-st-cancelled:#98989D;
+  --mac-dark-st-cancelled-fg:#C7C7CC;
+  --mac-dark-st-fail:#FF453A;
+  --mac-dark-st-fail-fg:#FF6961;
+  --mac-dark-st-cidblocked:#FF375F;
+  --mac-dark-st-cidblocked-fg:#FF6482;
+  --mac-dark-st-nonsystem:#BF5AF2;
+  --mac-dark-st-nonsystem-fg:#DA8FFF;
 }
 /* /UX-30: centralized legacy and chart color tokens. */
 :root{--bg:var(--ux-color-f4f6f9);--card:var(--ux-color-fff);--muted:var(--ux-color-6b7785);--line:var(--ux-color-e6ebf2);--ink:var(--ux-color-0f1720);--blue:var(--ux-color-2563eb);--green:var(--ux-color-16a34a);--orange:var(--ux-color-f97316);--red:var(--ux-color-dc2626)}
@@ -620,14 +678,14 @@ body.adw .adw-filterbar .control-group{border:0;background:transparent;box-shado
 body.adw .adw-filterbar .control-title{display:none}
 body.adw .adw-filterbar .control-row{gap:6px 10px}
 body.adw .adw-filterbar .control-row+.control-row{margin-top:6px}
-body.adw .adw-filterbar .quick-range button:not(.primary-btn){border-radius:999px;padding:4px 11px;min-height:30px;font-size:12px}
-body.adw .adw-filterbar label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+body.adw :is(.adw-filterbar,.hb-filters) .quick-range button:not(.primary-btn){border-radius:999px;padding:4px 11px;min-height:30px;font-size:12px}
+body.adw :is(.adw-filterbar,.hb-filters) label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
 /* Mọi ô nhập/chọn trên thanh lọc cùng một chiều cao để hai dòng thẳng hàng. */
 body.adw .adw-filterbar .control-row input:not([type=checkbox]),body.adw .adw-filterbar .control-row select{min-height:32px;height:32px;padding:4px 8px;font-size:13px;color:var(--text)}
 body.adw .adw-filterbar .control-row input[type=time]{width:112px}
-body.adw .adw-filterbar #mainHangup{max-width:170px}
+body.adw :is(.adw-filterbar,.hb-filters) #mainHangup{max-width:170px}
 body.adw .adw-filterbar #mainMptProfile{max-width:170px}
-body.adw .adw-filterbar #mainCaller,body.adw .adw-filterbar #mainDestination{width:116px}
+body.adw :is(.adw-filterbar,.hb-filters) #mainCaller,body.adw :is(.adw-filterbar,.hb-filters) #mainDestination{width:116px}
 body.adw .adw-filterbar .filter-group{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 body.adw .adw-filterbar .filter-arrow{color:var(--dim)}
 body.adw .adw-filterbar .filter-sep{width:1px;height:22px;background:var(--divider);margin:0 2px}
@@ -1936,7 +1994,7 @@ body.adw #reportEmptyState h2{
 body.adw #reportGrid .js-plotly-plot text,
 body.adw #reportGrid .plotly text,
 body.adw #reportGrid .svg-container text{
-  font-family:Gilroy,"Segoe UI",Arial,sans-serif !important;
+  font-family:var(--font-ui) !important;
 }
 
 /* Billing: a compact calculator first, reconciliation before charts. */
@@ -2490,23 +2548,23 @@ body.adw .ops-report-modes small{display:block;color:var(--text-2);margin-top:2p
    System font: SF on macOS, Segoe UI Variable on Windows (SF can't ship on Windows). ===== */
 body.adw:not(.dark){
   --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,"Noto Sans VN",sans-serif;
-  --bg:#F5F5F7;--surface:#FFFFFF;--surface-2:#F2F2F7;
+  --bg:var(--mac-bg);--surface:var(--mac-surface);--surface-2:var(--mac-surface-2);
   --border:rgba(0,0,0,.12);--divider:rgba(0,0,0,.08);
-  --text:#1D1D1F;--text-2:#6E6E73;--text-3:#6E6E73;
-  --accent:#0071E3;--accent-hover:#0062C4;--accent-active:#0058B0;--accent-text:#0066CC;--accent-fg:#FFFFFF;
-  --accent-soft:rgba(0,113,227,.10);--on-accent-soft:#0058B0;
-  --brand:#E95420;--focus:rgba(0,113,227,.55);
+  --text:var(--mac-text);--text-2:var(--mac-text-2);--text-3:var(--mac-text-3);
+  --accent:var(--mac-accent);--accent-hover:var(--mac-accent-hover);--accent-active:var(--mac-accent-active);--accent-text:var(--mac-accent-text);--accent-fg:var(--mac-accent-fg);
+  --accent-soft:rgba(0,113,227,.10);--on-accent-soft:var(--mac-on-accent-soft);
+  --brand:var(--mac-brand);--focus:rgba(0,113,227,.55);
   --hover:rgba(0,0,0,.05);--active:rgba(0,0,0,.09);
-  --sidebar-bg:#EDEDF0;--toolbar-bg:rgba(255,255,255,.82);
+  --sidebar-bg:var(--mac-sidebar-bg);--toolbar-bg:rgba(255,255,255,.82);
   --shadow-card:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.06);
   --shadow-pop:0 0 0 .5px rgba(0,0,0,.12),0 10px 30px rgba(0,0,0,.16);
   --shadow-dialog:0 0 0 .5px rgba(0,0,0,.12),0 20px 50px rgba(0,0,0,.25);
-  --st-connected:#34C759;--st-connected-bg:#E8F8EC;--st-connected-fg:#248A3D;
-  --st-noanswer:#FF9500;--st-noanswer-bg:#FFF4E5;--st-noanswer-fg:#C93400;
-  --st-cancelled:#8E8E93;--st-cancelled-bg:#F2F2F7;--st-cancelled-fg:#636366;
-  --st-fail:#FF3B30;--st-fail-bg:#FFEBEA;--st-fail-fg:#D70015;
-  --st-cidblocked:#FF2D55;--st-cidblocked-bg:#FFEAEF;--st-cidblocked-fg:#D30F45;
-  --st-nonsystem:#AF52DE;--st-nonsystem-bg:#F7EEFC;--st-nonsystem-fg:#8944AB;
+  --st-connected:var(--mac-st-connected);--st-connected-bg:var(--mac-st-connected-bg);--st-connected-fg:var(--mac-st-connected-fg);
+  --st-noanswer:var(--mac-st-noanswer);--st-noanswer-bg:var(--mac-st-noanswer-bg);--st-noanswer-fg:var(--mac-st-noanswer-fg);
+  --st-cancelled:var(--mac-st-cancelled);--st-cancelled-bg:var(--mac-st-cancelled-bg);--st-cancelled-fg:var(--mac-st-cancelled-fg);
+  --st-fail:var(--mac-st-fail);--st-fail-bg:var(--mac-st-fail-bg);--st-fail-fg:var(--mac-st-fail-fg);
+  --st-cidblocked:var(--mac-st-cidblocked);--st-cidblocked-bg:var(--mac-st-cidblocked-bg);--st-cidblocked-fg:var(--mac-st-cidblocked-fg);
+  --st-nonsystem:var(--mac-st-nonsystem);--st-nonsystem-bg:var(--mac-st-nonsystem-bg);--st-nonsystem-fg:var(--mac-st-nonsystem-fg);
   /* Text uses of these aliases need the high-contrast variants. */
   --success:var(--st-connected-fg);--warning:var(--st-noanswer-fg);--error:var(--st-fail-fg);
   --green:var(--st-connected-fg);--red:var(--st-fail-fg);--orange:var(--st-noanswer-fg);
@@ -2517,9 +2575,6 @@ body.adw button,body.adw input,body.adw select,body.adw textarea,body.adw label,
 body.adw h1,body.adw h2,body.adw h3,body.adw .settings-title,body.adw .adw-dialog-title,body.adw .report-title,
 body.adw .ai-answer-title,body.adw .hb-title,body.adw .kpi .kpi-value,body.adw .empty-state-title,body.adw #reportEmptyState h2{
   font-family:var(--font-ui);letter-spacing:0;
-}
-body.adw #reportGrid .js-plotly-plot text,body.adw #reportGrid .plotly text,body.adw #reportGrid .svg-container text{
-  font-family:var(--font-ui) !important;
 }
 body.adw:not(.dark) input:not([type=checkbox]):not([type=radio]):not([type=color]),body.adw:not(.dark) select,body.adw:not(.dark) textarea{
   border-radius:6px;border:.5px solid var(--border);background:var(--surface);color:var(--text);font-size:13px}
@@ -2534,26 +2589,98 @@ body.adw .kpi-value,body.adw table{font-variant-numeric:tabular-nums}
 /* ===== MAC-02: dark appearance. <html data-appearance> is set before first paint
    (inline script in <head>). Not a body .dark class: every warm-theme rule above is
    scoped body.adw:not(.dark) and would switch off. ===== */
-html[data-appearance=dark]{color-scheme:dark;background:#1E1E1E}
+html[data-appearance=dark]{color-scheme:dark;background:var(--mac-dark-bg)}
 html[data-appearance=dark] body.adw:not(.dark){
-  --bg:#1E1E1E;--surface:#2A2A2C;--surface-2:#323234;
+  --bg:var(--mac-dark-bg);--surface:var(--mac-dark-surface);--surface-2:var(--mac-dark-surface-2);
   --border:rgba(255,255,255,.14);--divider:rgba(255,255,255,.09);
-  --text:#F5F5F7;--text-2:#AEAEB2;--text-3:#AEAEB2;
-  /* Fill keeps #0071E3 so white labels stay at 4.7:1; links use the lighter blue. */
-  --accent:#0071E3;--accent-hover:#0062C4;--accent-active:#0058B0;--accent-text:#409CFF;--accent-fg:#FFFFFF;
-  --accent-soft:rgba(10,132,255,.20);--on-accent-soft:#8AC2FF;
+  --text:var(--mac-dark-text);--text-2:var(--mac-dark-text-2);--text-3:var(--mac-dark-text-3);
+  /* Fill keeps the light accent so white labels stay at 4.7:1; links use the lighter blue. */
+  --accent:var(--mac-dark-accent);--accent-hover:var(--mac-dark-accent-hover);--accent-active:var(--mac-dark-accent-active);--accent-text:var(--mac-dark-accent-text);--accent-fg:var(--mac-dark-accent-fg);
+  --accent-soft:rgba(10,132,255,.20);--on-accent-soft:var(--mac-dark-on-accent-soft);
   --focus:rgba(10,132,255,.65);
   --hover:rgba(255,255,255,.07);--active:rgba(255,255,255,.12);
-  --sidebar-bg:#252527;--toolbar-bg:rgba(42,42,44,.82);
+  --sidebar-bg:var(--mac-dark-sidebar-bg);--toolbar-bg:rgba(42,42,44,.82);
   --shadow-card:0 0 0 .5px rgba(255,255,255,.06),0 1px 3px rgba(0,0,0,.35);
   --shadow-pop:0 0 0 .5px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.5);
   --shadow-dialog:0 0 0 .5px rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.6);
-  --st-connected:#30D158;--st-connected-bg:rgba(48,209,88,.16);--st-connected-fg:#30D158;
-  --st-noanswer:#FF9F0A;--st-noanswer-bg:rgba(255,159,10,.16);--st-noanswer-fg:#FFB340;
-  --st-cancelled:#98989D;--st-cancelled-bg:rgba(152,152,157,.18);--st-cancelled-fg:#C7C7CC;
-  --st-fail:#FF453A;--st-fail-bg:rgba(255,69,58,.16);--st-fail-fg:#FF6961;
-  --st-cidblocked:#FF375F;--st-cidblocked-bg:rgba(255,55,95,.16);--st-cidblocked-fg:#FF6482;
-  --st-nonsystem:#BF5AF2;--st-nonsystem-bg:rgba(191,90,242,.16);--st-nonsystem-fg:#DA8FFF;
+  --st-connected:var(--mac-dark-st-connected);--st-connected-bg:rgba(48,209,88,.16);--st-connected-fg:var(--mac-dark-st-connected-fg);
+  --st-noanswer:var(--mac-dark-st-noanswer);--st-noanswer-bg:rgba(255,159,10,.16);--st-noanswer-fg:var(--mac-dark-st-noanswer-fg);
+  --st-cancelled:var(--mac-dark-st-cancelled);--st-cancelled-bg:rgba(152,152,157,.18);--st-cancelled-fg:var(--mac-dark-st-cancelled-fg);
+  --st-fail:var(--mac-dark-st-fail);--st-fail-bg:rgba(255,69,58,.16);--st-fail-fg:var(--mac-dark-st-fail-fg);
+  --st-cidblocked:var(--mac-dark-st-cidblocked);--st-cidblocked-bg:rgba(255,55,95,.16);--st-cidblocked-fg:var(--mac-dark-st-cidblocked-fg);
+  --st-nonsystem:var(--mac-dark-st-nonsystem);--st-nonsystem-bg:rgba(191,90,242,.16);--st-nonsystem-fg:var(--mac-dark-st-nonsystem-fg);
 }
 html[data-appearance=dark] body.adw .alert-item{background:var(--surface-2);border-color:var(--border)}
 html[data-appearance=dark] body.adw .badge{border-color:var(--border)}
+
+/* ===== MAC-03: unified toolbar, macOS sidebar, sentence case.
+   Filters live in the header (.hb-filters); .adw-filterbar only shows active-filter
+   chips / billing badge and collapses to 0 px otherwise. ===== */
+body.adw:not(.dark) .adw-headerbar{min-height:52px;height:52px;padding:0 12px 0 16px;gap:10px;box-shadow:none;
+  background:var(--toolbar-bg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--border)}
+@media (prefers-reduced-transparency:reduce){body.adw:not(.dark) .adw-headerbar{background:var(--surface);backdrop-filter:none}}
+body.adw .hb-brand{flex:0 0 auto;gap:8px}
+body.adw .hb-logo svg{width:20px;height:20px}
+body.adw:not(.dark) .hb-title{font-size:13px;font-weight:600;line-height:1.25}
+body.adw:not(.dark) .hb-subtitle{font-size:12px;max-width:200px}
+body.adw .hb-filters{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}
+body.adw:not(.dark) .hb-filters .compact-filter-row{min-height:0;gap:6px;flex-wrap:nowrap;min-width:0}
+body.adw .hb-filters .filter-popover-wrap,body.adw .hb-filters .compact-account{min-width:0}
+body.adw:not(.dark) .hb-filters .filter-trigger{min-width:0;max-width:260px;height:28px;min-height:28px;padding:0 9px;gap:6px;
+  justify-content:flex-start;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+body.adw .filter-trigger::after{content:"";flex:0 0 auto;width:10px;height:10px;margin-left:auto;padding:0;background:currentColor;opacity:.55;
+  -webkit-mask:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="%23000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat;
+  mask:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="%23000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat}
+body.adw .hb-end{flex:0 0 auto;gap:6px}
+body.adw:not(.dark) :is(.hb-end>button,.hb-end>.update-split>button,.hb-end>.adw-menu-wrap>button,.hb-end>.ask-bubble.in-header){height:28px;min-height:28px;padding-block:0}
+body.adw:not(.dark) .hb-end>.adw-menu-wrap>button,body.adw .ask-bubble.in-header{width:28px;min-width:28px;padding-inline:0;border-color:transparent;background:transparent;box-shadow:none}
+body.adw:not(.dark) .hb-freshness{border-color:transparent;background:transparent;box-shadow:none}
+body.adw .report-finder.in-header input{width:200px;height:28px;min-height:28px;padding:0 8px 0 26px;border:0;background:var(--surface-2) no-repeat 8px center/13px 13px;
+  background-image:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="%238E8E93" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="%238E8E93" stroke-width="1.6" stroke-linecap="round"/></svg>')}
+body.adw:not(.dark) .adw-filterbar{padding:0 24px;border-bottom:0;background:var(--bg);backdrop-filter:none}
+body.adw:not(.dark) .adw-filterbar:has(>#activeFilterRow:not([hidden])),
+body.adw[data-active-tab="billing"][data-billing-own-range="true"]:not(.dark) .adw-filterbar{padding:8px 24px;border-bottom:.5px solid var(--border)}
+body.adw .adw-filterbar>.active-filter-row{border-top:0;padding-top:0}
+/* Sidebar: grouped list, accent selection, connection picker pinned to the bottom. */
+body.adw:not(.dark) .adw-sidebar{background:var(--sidebar-bg);border-right:.5px solid var(--border);padding:8px 10px 12px}
+@media(min-width:1280px){body.adw:not(.dark) .adw-sidebar{flex-basis:220px;width:220px}}
+body.adw .adw-navlist{flex:0 0 auto;gap:1px}
+body.adw .sidebar-group{padding:14px 10px 4px;font-size:12px;font-weight:600;color:var(--text-2)}
+body.adw .sidebar-group:first-child{padding-top:4px}
+body.adw:not(.dark) .adw-navlist .tab-btn{min-height:30px;margin:0;padding:5px 10px;gap:8px;border:0;border-radius:6px;background:transparent;color:var(--text);font-weight:400;box-shadow:none}
+body.adw:not(.dark) .adw-navlist .tab-btn .tab-icon{width:16px;height:16px;color:var(--accent-text);opacity:1}
+body.adw:not(.dark) .adw-navlist .tab-btn:hover{background:var(--hover);color:var(--text)}
+body.adw:not(.dark) .adw-navlist .tab-btn.active,body.adw:not(.dark) .adw-navlist .tab-btn.active:hover{background:var(--accent);color:var(--accent-fg);font-weight:600}
+body.adw:not(.dark) .adw-navlist .tab-btn.active .tab-icon{color:var(--accent-fg)}
+body.adw .adw-sidebar-note{display:none}
+body.adw .sidebar-conn{margin-top:auto;padding:10px 2px 0;border-top:.5px solid var(--border)}
+body.adw .sidebar-conn .compact-profile{display:grid;gap:4px}
+body.adw .sidebar-conn .compact-profile span{padding-left:8px;font-size:12px;font-weight:600;color:var(--text-2)}
+body.adw:not(.dark) .sidebar-conn select{width:100%;max-width:none;height:28px;min-height:28px;padding:0 8px;line-height:26px}
+/* macOS uses sentence case; uppercase also hurts Vietnamese diacritics. */
+body.adw :is(.hb-title,.kpi-group-title,.mpt-source-block-title,.control-title,.asr-time-kpi-label,.retry-kpi-label,.retry-controls label,.cid-window-control,.cid-insight-kicker,.adw-group-title),
+body.adw #settingsAIContent .mpt-source-block-title{text-transform:none;letter-spacing:0}
+/* Narrow windows: subtitle and freshness label give way first, then the search box. */
+@media(max-width:1439px){body.adw:not(.dark) .hb-subtitle{display:none}}
+body.adw .hb-filters #moreFiltersButton{flex-shrink:0}
+@media(max-width:1279px){
+  body.adw .report-finder.in-header input{width:130px}
+  /* Icon only; the full text stays in the accessible name and tooltip. */
+  body.adw:not(.dark) .hb-freshness{width:28px;max-width:28px;padding-inline:6px;color:transparent}
+  body.adw:not(.dark) .hb-freshness::before{color:var(--text-2);background:var(--text-2)}
+  body.adw:not(.dark) .hb-filters .filter-trigger{max-width:210px}
+}
+@media(min-width:900px) and (max-width:1023px){
+  body.adw .sidebar-group,body.adw .sidebar-conn .compact-profile span{display:none}
+  body.adw:not(.dark) .adw-navlist .tab-btn{justify-content:center;padding-inline:6px}
+}
+@media(max-width:899px){
+  body.adw:not(.dark) .adw-sidebar{display:block;padding:6px 12px}
+  body.adw .sidebar-group{display:none}
+  body.adw .sidebar-conn{margin-top:6px;padding:6px 0 0}
+  body.adw .sidebar-conn .compact-profile{grid-template-columns:auto 1fr;align-items:center}
+  body.adw:not(.dark) .adw-navlist .tab-btn{border-radius:999px}
+  body.adw:not(.dark) .adw-headerbar{height:auto;min-height:52px;flex-wrap:wrap;row-gap:6px;padding-block:8px}
+  body.adw .hb-end{margin-left:auto}
+  body.adw .hb-filters{order:3;flex:1 1 100%}
+}

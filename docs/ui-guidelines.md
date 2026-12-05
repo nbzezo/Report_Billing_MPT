@@ -6,7 +6,7 @@ Tài liệu này là điểm tham chiếu ngắn cho mọi thay đổi UI sau đ
 
 - Dùng token trong `dashboard.css`, không thêm mã màu trực tiếp nếu đã có token tương ứng.
 - Nền dùng `--bg`, `--surface`, `--surface-2`; chữ dùng `--text`, `--text-2`; đường phân cách dùng `--border`/`--divider`.
-- `--accent` dành cho hành động và trạng thái chọn; `--brand` dành cho nhận diện.
+- Hệ màu theo macOS (xem `docs/macos-redesign-plan.md` §4): `--accent` `#0071E3` cho hành động và mục chọn, `--accent-text` cho chữ/link (không dùng `--accent` làm màu chữ: trượt AA ở chế độ tối), `--brand` (cam MPT) chỉ cho logo. Font: `--font-ui` (font hệ thống).
 - Trạng thái nghiệp vụ dùng `--st-connected`, `--st-noanswer`, `--st-cancelled`, `--st-fail`. Không dùng màu phân loại để thay cho ý nghĩa tốt/xấu.
 - Cỡ chữ tối thiểu 12 px. Các phần tử tương tác phải có `:focus-visible` và vùng bấm tối thiểu phù hợp màn hình cảm ứng.
 
@@ -17,9 +17,11 @@ Tài liệu này là điểm tham chiếu ngắn cho mọi thay đổi UI sau đ
 - Mỗi tab mở mặc định 4–6 báo cáo quyết định. Phần còn lại dùng `report-more-toggle` với nhãn **Hiển thị thêm N báo cáo**.
 - Card báo cáo dùng tiêu đề là câu hỏi/kết luận ngắn và dòng phụ `ngày · số cuộc gọi`. Card rỗng phải nêu nguyên nhân và hành động tiếp theo.
 - Nút hành động chính và các nút mở bộ lọc có biểu tượng: thêm class `btn-ico` (hoặc `btn-ico-inline` khi nhãn cần cắt bằng `text-overflow`) rồi khai báo `--btn-ico` trong `dashboard.css`. Icon vẽ bằng `mask` + `currentColor` nên nhãn do JS đặt lại bằng `textContent` không xóa mất icon.
-- Khối chủ đề `body.adw:not(.dark)` / `body.adw.dark` có độ ưu tiên cao hơn phần Responsive. Khi đổi kích thước theo breakpoint, phải khai báo cho cả hai chủ đề ở cuối `dashboard.css`, nếu không breakpoint sẽ bị chủ đề ghi đè.
+- Khối chủ đề `body.adw:not(.dark)` có độ ưu tiên cao hơn phần Responsive. Khi đổi kích thước theo breakpoint, khai báo lại ở cuối `dashboard.css`, nếu không breakpoint sẽ bị chủ đề ghi đè.
+- Chế độ tối dùng `html[data-appearance=dark]` (đặt bởi script trong `<head>`), **không** dùng class `.dark` trên body. Token tối nằm trong khối MAC-02 cuối `dashboard.css`; màu mới phải có giá trị cho cả hai chế độ.
 - Dùng skeleton khi đọc lại dữ liệu đã lưu hoặc lọc; modal tiến độ chỉ dành cho quá trình tải/cập nhật có thể hủy.
-- Ở 600 px, bộ lọc mở thành sheet và sidebar thành thanh điều hướng ngang. Không được tạo tràn ngang tài liệu.
+- Bộ lọc nằm trên toolbar (`.hb-filters`); ô Kết nối ở chân sidebar. Ở 600 px, bộ lọc mở thành sheet và sidebar thành thanh điều hướng ngang. Không được tạo tràn ngang tài liệu.
+- Tiêu đề viết sentence case, không `text-transform: uppercase`.
 
 ## Thuật ngữ
 
@@ -42,4 +44,4 @@ node --test tests/core.test.mjs
 node tests/ui/snap.mjs
 ```
 
-`snap.mjs` đối chiếu KPI với `tests/ui/baseline/kpi.json`, chụp 7 màn hình ở light/dark và 1440/1024/600 px, đồng thời chạy axe WCAG 2.1 A/AA trên cả 7 màn hình.
+`snap.mjs` đối chiếu KPI với `tests/ui/baseline/kpi.json`, chụp 7 màn hình và 1440/1024/600 px, chạy axe WCAG 2.1 A/AA. Chạy cả `--theme=light` và `--theme=dark` (mặc định chỉ light).

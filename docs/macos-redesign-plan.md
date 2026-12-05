@@ -40,7 +40,7 @@ App chạy trên **Windows** (cửa sổ Edge/Chrome `--app` trong bản Rust). 
 - **Giữ của Windows / không giả mạo:**
   - **Không vẽ nút đèn giao thông (đỏ/vàng/xanh).** Thanh tiêu đề Windows vẫn có nút đóng/thu nhỏ thật; vẽ thêm bộ nút giả sẽ gây bấm nhầm.
   - Phím tắt hiển thị **Ctrl** (không phải ⌘).
-  - **Font:** SF Pro và SF Symbols chỉ được cấp phép dùng trên nền tảng Apple, không được đóng gói vào app Windows. Dùng **Inter** (giấy phép OFL, có tiếng Việt, metric gần SF) vendor offline. Icon dùng bộ nét mảnh 1,5 px (Lucide, ISC) theo cơ chế `mask` + `currentColor` sẵn có.
+  - **Font:** SF Pro và SF Symbols chỉ được cấp phép dùng trên nền tảng Apple, không được đóng gói vào app Windows. Dùng **font hệ thống** (`--font-ui`: SF trên macOS, Segoe UI Variable trên Windows), đúng nguyên tắc macOS "dùng font của hệ thống", không phải tải hay đóng gói file. Icon giữ cơ chế `mask` + `currentColor` sẵn có.
 - **Giữ ràng buộc dự án:** offline, vanilla JS, Plotly 2.24.2, không đổi id DOM, chữ tối thiểu 12 px (macOS dùng caption 10–11 px, ở đây **không** theo), KPI không đổi.
 
 ## 4. Đặc tả hệ thống thiết kế
@@ -54,7 +54,7 @@ App chạy trên **Windows** (cửa sổ Edge/Chrome `--app` trong bản Rust). 
 | `--surface` | `#FFFFFF` | `#2A2A2C` | controlBackground / card |
 | `--surface-2` | `#F2F2F7` | `#323234` | grouped secondary, hàng xen kẽ |
 | `--label` | `#1D1D1F` | `#F5F5F7` | labelColor |
-| `--label-2` | `#6E6E73` (5,1:1) | `#AEAEB2` | secondaryLabel. Không dùng `#8E8E93` cho chữ (3,3:1, trượt AA) |
+| `--label-2` | `#636366` (≥ 5:1 cả trên nền sidebar) | `#AEAEB2` | secondaryLabel. `#6E6E73` chỉ đạt 4,34:1 trên `#EDEDF0`; không dùng `#8E8E93` cho chữ |
 | `--separator` | `rgba(0,0,0,.10)` | `rgba(255,255,255,.12)` | separatorColor |
 | `--accent` | `#0071E3` (chữ trắng 4,7:1) | `#0A84FF` | controlAccent, cho nút chính và mục chọn |
 | `--link` | `#0066CC` | `#409CFF` | linkColor |
@@ -64,7 +64,7 @@ Màu trạng thái lấy theo màu hệ thống Apple. **Màu nền/biểu đồ
 
 | Trạng thái | Fill sáng | Chữ sáng | Fill/chữ tối |
 |---|---|---|---|
-| Kết nối (`--st-connected`) | `#34C759` | `#248A3D` | `#30D158` |
+| Kết nối (`--st-connected`) | `#34C759` | `#1F7F38` (`#248A3D` chỉ 4,4:1) | `#30D158` |
 | Không nghe (`--st-noanswer`) | `#FF9500` | `#C93400` | `#FF9F0A` |
 | Hủy (`--st-cancelled`) | `#8E8E93` | `#636366` | `#98989D` |
 | CID bị khóa | `#FF2D55` | `#D30F45` | `#FF375F` |
@@ -73,7 +73,7 @@ Màu trạng thái lấy theo màu hệ thống Apple. **Màu nền/biểu đồ
 
 Màu cam MPT `#E95420` chỉ còn ở **logo**, không dùng cho điều khiển.
 
-### 4.2 Chữ (Inter, thang theo macOS, tối thiểu 12 px)
+### 4.2 Chữ (font hệ thống, thang theo macOS, tối thiểu 12 px)
 
 | Vai trò | Cỡ/độ đậm | Dùng cho |
 |---|---|---|
@@ -136,9 +136,9 @@ Mỗi đợt là một commit `ui(MAC-xx): …`, chạy `node --test tests/core.
 
 | Đợt | Nội dung | Phạm vi file | Rủi ro | Phụ thuộc |
 |---|---|---|---|---|
-| **MAC-01** Nền token | Thêm token mục 4.1–4.3 trên `body.adw`, cho alias cũ (`--bg`, `--surface`, `--text`, `--accent`, `--st-*`…) trỏ sang. Vendor Inter (woff2, subset Latin + Vietnamese) và khai báo file tĩnh ở `rust/app` + build. Bỏ Georgia/Gilroy/Ubuntu. | `dashboard.css`, `vendor/`, server static list | Thấp | — |
-| **MAC-02** Chế độ tối thật | `color-scheme: light dark`, theo `prefers-color-scheme` + lựa chọn Tự động/Sáng/Tối lưu `localStorage`. Viết bộ token tối. Sửa `snap.mjs` để ảnh tối thật sự khác. | CSS, phần Cài đặt › Giao diện | Trung bình | 01 |
-| **MAC-03** Khung cửa sổ | Toolbar thống nhất, sidebar mờ có nhóm + ô kết nối ở chân, nút …, chevron SVG, sentence case. | HTML header/sidebar, CSS | Trung bình (id DOM giữ nguyên, chỉ dời vị trí) | 01 |
+| **MAC-01** Nền token ✅ | Thêm token mục 4.1–4.3, cho alias cũ (`--bg`, `--surface`, `--text`, `--accent`, `--st-*`…) trỏ sang. Font hệ thống thay Gilroy. | `dashboard.css` | Thấp | — |
+| **MAC-02** Chế độ tối thật ✅ | `<html data-appearance>` đặt trước lần vẽ đầu (script trong `<head>`), theo `prefers-color-scheme` hoặc lựa chọn Tự động/Sáng/Tối lưu `localStorage['mpt.appearance']`. Không dùng class `.dark` vì toàn bộ lớp giao diện cũ viết `body.adw:not(.dark)`. | CSS, Cài đặt › Giao diện | Trung bình | 01 |
+| **MAC-03** Khung cửa sổ ✅ | Toolbar thống nhất 52 px (bộ lọc trong `.hb-filters`), sidebar có nhóm + ô kết nối ở chân, nút …, chevron SVG, sentence case. Dưới 900 px bộ lọc xuống dòng thứ hai. | HTML header/sidebar, CSS | Trung bình (id DOM giữ nguyên, chỉ dời vị trí) | 01 |
 | **MAC-04** Bộ điều khiển | Button (primary/secondary/borderless), search field, segmented, switch, popover có mũi tên, sheet, bảng xen kẽ màu hàng. | CSS + vài chỗ HTML | Thấp | 01 |
 | **MAC-05** Trang | KPI Overview, Settings kiểu System Settings (áp dụng ngay), ẩn card rỗng, nút card chỉ hiện khi hover. | HTML/JS giao diện | Trung bình | 03, 04 |
 | **MAC-06** Biểu đồ | Template Plotly theo token, sửa heatmap và biểu đồ đồng thời. | JS vẽ biểu đồ | Trung bình (kiểm memory *chart-sizing-authorities*) | 02 |

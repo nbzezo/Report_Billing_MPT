@@ -168,8 +168,62 @@ function updateRN_CF_KPIs(rows){
     <div class="hb-brand">
       <span class="hb-logo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="var(--brand)"/><path d="M7 15.5V11m4 4.5V8m4 7.5v-3" fill="none" stroke="var(--ux-color-fff)" stroke-width="2" stroke-linecap="round"/></svg></span>
       <div class="hb-titles">
-        <div class="hb-title">Bảng điều khiển cuộc gọi MPT</div>
+        <div class="hb-title">Cuộc gọi MPT</div>
         <div class="hb-subtitle" id="mptSourceSummary">Chọn kết nối và phạm vi để cập nhật báo cáo</div>
+      </div>
+    </div>
+    <div class="hb-filters">
+      <button id="mobileFilterToggle" type="button" class="btn-ico" aria-expanded="false" aria-controls="mobileFilterSheet">Bộ lọc</button>
+      <div id="mobileFilterSheet" class="compact-filter-row">
+        <div class="filter-popover-wrap">
+          <button type="button" id="dateRangeButton" class="filter-trigger btn-ico" aria-haspopup="dialog" aria-expanded="false" aria-controls="dateRangePopover">Thời gian</button>
+          <div id="dateRangePopover" class="filter-popover date-range-popover" role="dialog" aria-label="Chọn khoảng thời gian" hidden>
+            <div class="quick-range" role="group" aria-label="Chọn nhanh khoảng ngày">
+              <button id="qr_today" type="button">Hôm nay</button><button id="qr_yesterday" type="button">Hôm qua</button><button id="qr_7" type="button">7 ngày qua</button><button id="qr_this_month" type="button">Từ đầu tháng</button><button id="qr_last_month" type="button">Tháng trước</button>
+            </div>
+            <section class="date-time-section" aria-labelledby="dateRangeTitle">
+              <div id="dateRangeTitle" class="date-time-section-title">Khoảng ngày</div>
+              <div class="date-range-grid">
+                <label>Từ ngày<input id="startDate" type="date"/></label><span class="range-arrow" aria-hidden="true">→</span><label>Đến ngày<input id="endDate" type="date"/></label>
+              </div>
+            </section>
+            <section class="date-time-section" aria-labelledby="dailyTimeTitle">
+              <div class="daily-time-heading"><div id="dailyTimeTitle" class="date-time-section-title">Khung giờ mỗi ngày</div><label class="all-day-toggle"><input id="allDayTime" type="checkbox" checked/> Cả ngày</label></div>
+              <div id="timeRangeFields" class="time-range-fields" hidden>
+                <label>Từ giờ<input id="startTime" class="clock-input" type="text" value="00:00" inputmode="numeric" maxlength="5" pattern="(?:[01]\d|2[0-3]):[0-5]\d" placeholder="HH:mm" aria-describedby="timeFormatHint"/></label><span class="range-arrow" aria-hidden="true">→</span><label>Đến giờ<input id="endTime" class="clock-input" type="text" value="23:59" inputmode="numeric" maxlength="5" pattern="(?:[01]\d|2[0-3]):[0-5]\d" placeholder="HH:mm" aria-describedby="timeFormatHint"/></label>
+              </div>
+              <div id="timeFormatHint" class="time-format-hint">Định dạng 24 giờ. Khung giờ được áp dụng cho từng ngày.</div>
+              <div class="time-presets" role="group" aria-label="Chọn nhanh khung giờ">
+                <button type="button" data-time-preset="08:00,17:00">08:00–17:00</button><button type="button" data-time-preset="06:00,11:59">Buổi sáng</button><button type="button" data-time-preset="18:00,23:59">Buổi tối</button>
+              </div>
+            </section>
+            <div class="filter-popover-actions"><button type="button" id="cancelDateRange" data-filter-close>Hủy</button><button type="button" id="applyDateRange" class="primary-btn">Áp dụng</button></div>
+          </div>
+        </div>
+        <label class="compact-account" title="Tài khoản đang xem"><span class="sr-only">Tài khoản</span>
+          <span class="dropdown" id="accountDropdown">
+            <button type="button" id="accountDropdownBtn" class="filter-trigger btn-ico" aria-haspopup="dialog" aria-expanded="false" aria-controls="accountDropdownList">Tài khoản: Tất cả</button><span id="accountCount" class="muted"></span>
+            <div id="accountDropdownList" class="dropdown-list u-inline-6b99de8b" role="dialog" aria-label="Chọn tài khoản">
+              <div class="controls-row account-dropdown-toolbar"><input id="accountSearch" type="text" placeholder="Tìm tài khoản…" /><button id="selectAllAccounts" type="button">Tất cả</button><button id="clearAllAccounts" type="button">Bỏ chọn</button></div>
+              <div class="u-inline-25d1b69a" id="accountListCheckboxes"></div>
+              <div class="controls-row account-dropdown-actions"><button id="applyAccounts" type="button" class="primary-btn">Áp dụng</button></div>
+            </div>
+          </span>
+        </label>
+        <div class="filter-popover-wrap">
+          <button type="button" id="moreFiltersButton" class="filter-trigger btn-ico" aria-haspopup="dialog" aria-expanded="false" aria-controls="moreFiltersPopover">Bộ lọc khác</button>
+          <div id="moreFiltersPopover" class="filter-popover more-filters-popover" role="dialog" aria-label="Bộ lọc khác" hidden>
+            <div class="more-filter-grid">
+              <label>Hướng gọi<select id="mainDirection"><option value="">Tất cả</option><option value="1">Gọi ra</option><option value="2">Gọi vào</option></select></label>
+              <label>Nhà mạng<select id="mainTelco"><option value="0">Tất cả</option><option>Viettel</option><option>Mobi</option><option>Vina</option><option>Vietnammobile</option><option>Gmobile</option><option>Itel</option><option>Reddi</option><option>Unknown</option></select></label>
+              <label>Nguyên nhân<select id="mainHangup"><option value="0">Tất cả</option><option>NORMAL_CLEARING</option><option>ORIGINATOR_CANCEL</option><option>USER_BUSY</option><option>NO_USER_RESPONSE</option><option>UNALLOCATED_NUMBER</option><option>CALL_REJECTED</option><option>NO_ANSWER</option><option>RECOVERY_ON_TIMER_EXPIRE</option><option>NORMAL_TEMPORARY_FAILURE</option><option>NORMAL_UNSPECIFIED</option><option>INCOMPATIBLE_DESTINATION</option><option>NO_ROUTE_DESTINATION</option><option>SUBSCRIBER_ABSENT</option><option>SERVICE_NOT_IMPLEMENTED</option><option>SERVICE_UNAVAILABLE</option><option>ALLOTTED_TIMEOUT</option><option>NETWORK_OUT_OF_ORDER</option><option>GATEWAY_DOWN</option><option>DESTINATION_OUT_OF_ORDER</option><option>PROTOCOL_ERROR</option><option>FACILITY_REJECTED</option><option>SWITCH_CONGESTION</option><option>MEDIA_TIMEOUT</option><option>VOICEMAIL</option><option>INVALID_NUMBER_FORMAT</option><option>UNKNOWN</option><option>NONE</option></select></label>
+              <label>Loại gọi<select id="mainCallType"><option value="">Tất cả</option><option value="2">Nội bộ</option><option value="3">Bên ngoài</option><option value="1">Không xác định</option></select></label>
+              <label>Số gọi<input id="mainCaller" inputmode="tel" placeholder="Tất cả"></label><label>Số nhận<input id="mainDestination" inputmode="tel" placeholder="Tất cả"></label>
+            </div>
+            <div class="filter-popover-actions"><button type="button" id="resetMoreFilters">Đặt lại</button><button type="button" id="applyMoreFilters" class="primary-btn">Áp dụng</button></div>
+          </div>
+        </div>
+        <button id="applyFilter" type="button" hidden>Áp dụng bộ lọc</button>
       </div>
     </div>
     <div class="hb-end">
@@ -188,7 +242,7 @@ function updateRN_CF_KPIs(rows){
       </div>
       <button id="headerCancelUpdate" type="button" class="flat-btn btn-ico" hidden>Hủy</button>
       <div class="adw-menu-wrap">
-        <button id="appMenuBtn" type="button" class="flat-btn icon-only" aria-haspopup="true" aria-expanded="false" aria-controls="appMenu" title="Menu chính"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+        <button id="appMenuBtn" type="button" class="flat-btn icon-only" aria-haspopup="true" aria-expanded="false" aria-controls="appMenu" title="Thêm" aria-label="Thêm"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor"/></svg></button>
         <div id="appMenu" class="adw-popover" role="menu" hidden>
           <button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="settings">Cài đặt</button>
           <button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="view-db">Chỉ xem dữ liệu đã lưu</button>
@@ -203,59 +257,6 @@ function updateRN_CF_KPIs(rows){
   </header>
 
   <div class="adw-filterbar">
-    <button id="mobileFilterToggle" type="button" class="btn-ico" aria-expanded="false" aria-controls="mobileFilterSheet">Bộ lọc</button>
-    <div id="mobileFilterSheet" class="compact-filter-row">
-      <label class="compact-profile" title="Kết nối MPT"><span>Kết nối</span><select id="mainMptProfile"><option value="">-- Chọn kết nối --</option></select></label>
-      <div class="filter-popover-wrap">
-        <button type="button" id="dateRangeButton" class="filter-trigger btn-ico" aria-haspopup="dialog" aria-expanded="false" aria-controls="dateRangePopover">Thời gian</button>
-        <div id="dateRangePopover" class="filter-popover date-range-popover" role="dialog" aria-label="Chọn khoảng thời gian" hidden>
-          <div class="quick-range" role="group" aria-label="Chọn nhanh khoảng ngày">
-            <button id="qr_today" type="button">Hôm nay</button><button id="qr_yesterday" type="button">Hôm qua</button><button id="qr_7" type="button">7 ngày qua</button><button id="qr_this_month" type="button">Từ đầu tháng</button><button id="qr_last_month" type="button">Tháng trước</button>
-          </div>
-          <section class="date-time-section" aria-labelledby="dateRangeTitle">
-            <div id="dateRangeTitle" class="date-time-section-title">Khoảng ngày</div>
-            <div class="date-range-grid">
-              <label>Từ ngày<input id="startDate" type="date"/></label><span class="range-arrow" aria-hidden="true">→</span><label>Đến ngày<input id="endDate" type="date"/></label>
-            </div>
-          </section>
-          <section class="date-time-section" aria-labelledby="dailyTimeTitle">
-            <div class="daily-time-heading"><div id="dailyTimeTitle" class="date-time-section-title">Khung giờ mỗi ngày</div><label class="all-day-toggle"><input id="allDayTime" type="checkbox" checked/> Cả ngày</label></div>
-            <div id="timeRangeFields" class="time-range-fields" hidden>
-              <label>Từ giờ<input id="startTime" class="clock-input" type="text" value="00:00" inputmode="numeric" maxlength="5" pattern="(?:[01]\d|2[0-3]):[0-5]\d" placeholder="HH:mm" aria-describedby="timeFormatHint"/></label><span class="range-arrow" aria-hidden="true">→</span><label>Đến giờ<input id="endTime" class="clock-input" type="text" value="23:59" inputmode="numeric" maxlength="5" pattern="(?:[01]\d|2[0-3]):[0-5]\d" placeholder="HH:mm" aria-describedby="timeFormatHint"/></label>
-            </div>
-            <div id="timeFormatHint" class="time-format-hint">Định dạng 24 giờ. Khung giờ được áp dụng cho từng ngày.</div>
-            <div class="time-presets" role="group" aria-label="Chọn nhanh khung giờ">
-              <button type="button" data-time-preset="08:00,17:00">08:00–17:00</button><button type="button" data-time-preset="06:00,11:59">Buổi sáng</button><button type="button" data-time-preset="18:00,23:59">Buổi tối</button>
-            </div>
-          </section>
-          <div class="filter-popover-actions"><button type="button" id="cancelDateRange" data-filter-close>Hủy</button><button type="button" id="applyDateRange" class="primary-btn">Áp dụng</button></div>
-        </div>
-      </div>
-      <label class="compact-account" title="Tài khoản đang xem"><span class="sr-only">Tài khoản</span>
-        <span class="dropdown" id="accountDropdown">
-          <button type="button" id="accountDropdownBtn" class="filter-trigger btn-ico" aria-haspopup="dialog" aria-expanded="false" aria-controls="accountDropdownList">Tài khoản: Tất cả</button><span id="accountCount" class="muted"></span>
-          <div id="accountDropdownList" class="dropdown-list u-inline-6b99de8b" role="dialog" aria-label="Chọn tài khoản">
-            <div class="controls-row account-dropdown-toolbar"><input id="accountSearch" type="text" placeholder="Tìm tài khoản…" /><button id="selectAllAccounts" type="button">Tất cả</button><button id="clearAllAccounts" type="button">Bỏ chọn</button></div>
-            <div class="u-inline-25d1b69a" id="accountListCheckboxes"></div>
-            <div class="controls-row account-dropdown-actions"><button id="applyAccounts" type="button" class="primary-btn">Áp dụng</button></div>
-          </div>
-        </span>
-      </label>
-      <div class="filter-popover-wrap">
-        <button type="button" id="moreFiltersButton" class="filter-trigger btn-ico" aria-haspopup="dialog" aria-expanded="false" aria-controls="moreFiltersPopover">Bộ lọc khác</button>
-        <div id="moreFiltersPopover" class="filter-popover more-filters-popover" role="dialog" aria-label="Bộ lọc khác" hidden>
-          <div class="more-filter-grid">
-            <label>Hướng gọi<select id="mainDirection"><option value="">Tất cả</option><option value="1">Gọi ra</option><option value="2">Gọi vào</option></select></label>
-            <label>Nhà mạng<select id="mainTelco"><option value="0">Tất cả</option><option>Viettel</option><option>Mobi</option><option>Vina</option><option>Vietnammobile</option><option>Gmobile</option><option>Itel</option><option>Reddi</option><option>Unknown</option></select></label>
-            <label>Nguyên nhân<select id="mainHangup"><option value="0">Tất cả</option><option>NORMAL_CLEARING</option><option>ORIGINATOR_CANCEL</option><option>USER_BUSY</option><option>NO_USER_RESPONSE</option><option>UNALLOCATED_NUMBER</option><option>CALL_REJECTED</option><option>NO_ANSWER</option><option>RECOVERY_ON_TIMER_EXPIRE</option><option>NORMAL_TEMPORARY_FAILURE</option><option>NORMAL_UNSPECIFIED</option><option>INCOMPATIBLE_DESTINATION</option><option>NO_ROUTE_DESTINATION</option><option>SUBSCRIBER_ABSENT</option><option>SERVICE_NOT_IMPLEMENTED</option><option>SERVICE_UNAVAILABLE</option><option>ALLOTTED_TIMEOUT</option><option>NETWORK_OUT_OF_ORDER</option><option>GATEWAY_DOWN</option><option>DESTINATION_OUT_OF_ORDER</option><option>PROTOCOL_ERROR</option><option>FACILITY_REJECTED</option><option>SWITCH_CONGESTION</option><option>MEDIA_TIMEOUT</option><option>VOICEMAIL</option><option>INVALID_NUMBER_FORMAT</option><option>UNKNOWN</option><option>NONE</option></select></label>
-            <label>Loại gọi<select id="mainCallType"><option value="">Tất cả</option><option value="2">Nội bộ</option><option value="3">Bên ngoài</option><option value="1">Không xác định</option></select></label>
-            <label>Số gọi<input id="mainCaller" inputmode="tel" placeholder="Tất cả"></label><label>Số nhận<input id="mainDestination" inputmode="tel" placeholder="Tất cả"></label>
-          </div>
-          <div class="filter-popover-actions"><button type="button" id="resetMoreFilters">Đặt lại</button><button type="button" id="applyMoreFilters" class="primary-btn">Áp dụng</button></div>
-        </div>
-      </div>
-      <button id="applyFilter" type="button" hidden>Áp dụng bộ lọc</button>
-    </div>
     <div id="activeFilterRow" class="active-filter-row" hidden><span>Đang áp dụng:</span><div id="activeFilterChips" class="active-filter-chips"></div><button type="button" id="clearActiveFilters" class="flat-btn btn-ico">Xóa tất cả</button></div>
     <span id="billingIndependentBadge" class="billing-independent-badge"><span>Cước phí đang dùng khoảng thời gian riêng.</span><button type="button" id="quickSyncBillingFromTop">Dùng khoảng chính</button></span>
     <div class="filter-status-line sr-status"><div id="mainFilterScope" role="status" aria-live="polite"></div><div id="databaseStatus" role="status" aria-live="polite"></div><div id="rowCapNotice" role="status" aria-live="polite" hidden></div></div>
@@ -273,7 +274,11 @@ function updateRN_CF_KPIs(rows){
   </div>
 
   <div class="adw-body">
-    <nav id="adwSidebar" class="adw-sidebar" aria-label="Nhóm báo cáo"></nav>
+    <nav id="adwSidebar" class="adw-sidebar" aria-label="Nhóm báo cáo">
+      <div class="sidebar-conn">
+  <label class="compact-profile" title="Kết nối MPT"><span>Kết nối</span><select id="mainMptProfile"><option value="">-- Chọn kết nối --</option></select></label>
+      </div>
+    </nav>
     <main id="adwMain" class="adw-main"><div id="adwClamp" class="adw-clamp"></div></main>
   </div>
 
@@ -2401,7 +2406,11 @@ function initAdwShell(){
       button.removeAttribute('role');
       button.removeAttribute('aria-selected');
     });
-    sidebar.appendChild(tabs);
+    // Nhóm như sidebar macOS: báo cáo ở trên, cấu hình ở dưới.
+    const group=(text,before)=>{ if(!before) return; const h=document.createElement('div'); h.className='sidebar-group'; h.textContent=text; tabs.insertBefore(h,before); };
+    group('Báo cáo',tabs.querySelector('.tab-btn[data-tab="overview"]'));
+    group('Hệ thống',tabs.querySelector('.tab-btn[data-tab="settings"]'));
+    sidebar.insertBefore(tabs,sidebar.firstChild);
   }
   if(clamp){
     const kpi=document.querySelector('.kpi-shell');
