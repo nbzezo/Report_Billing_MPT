@@ -2621,7 +2621,7 @@ function adwPlotTheme(){
   const text=token('--text',uiColor('--ux-color-1c1b19')), surface=token('--surface',uiColor('--ux-color-ffffff'));
   const grid=token('--border',uiColor('--ux-color-e4e1da'));
   return {
-    font:{family:"Gilroy, 'Segoe UI', Arial, sans-serif",size:12,color:text},
+    font:{family:token('--font-ui',"'Segoe UI', system-ui, sans-serif"),size:12,color:text},
     paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',
     colorway:CHART_CATEGORY_COLORS,
     separators:',.',gridcolor:grid,

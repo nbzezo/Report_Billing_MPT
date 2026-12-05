@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup giao diện lai macOS — MPT Call Dashboard</title>
+<!-- Mockup tĩnh minh họa docs/macos-redesign-plan.md mục 4; số liệu lấy từ bộ giả lập 8.000 cuộc. -->
+<style>
+:root{color-scheme:light dark;
+  --window:#F5F5F7;--sidebar:rgba(236,236,240,.78);--surface:#fff;--surface-2:#F2F2F7;
+  --label:#1D1D1F;--label-2:#6E6E73;--separator:rgba(0,0,0,.10);
+  --accent:#0071E3;--link:#0066CC;--focus:rgba(0,113,227,.45);
+  --conn:#34C759;--conn-t:#248A3D;--noans:#FF9500;--noans-t:#C93400;--canc:#8E8E93;
+  --cid:#FF2D55;--nonsys:#AF52DE;--fail:#FF3B30;--fail-t:#D70015;--warn-bg:#FFF4E0;
+  --shadow:0 1px 2px rgba(0,0,0,.06);--brand:#E95420}
+.dark{--window:#1E1E1E;--sidebar:rgba(44,44,46,.72);--surface:#2A2A2C;--surface-2:#323234;
+  --label:#F5F5F7;--label-2:#AEAEB2;--separator:rgba(255,255,255,.12);
+  --accent:#0A84FF;--link:#409CFF;--focus:rgba(10,132,255,.55);
+  --conn:#30D158;--conn-t:#30D158;--noans:#FF9F0A;--noans-t:#FF9F0A;--canc:#98989D;
+  --cid:#FF375F;--nonsys:#BF5AF2;--fail:#FF453A;--fail-t:#FF453A;--warn-bg:rgba(255,159,10,.16);
+  --shadow:0 1px 2px rgba(0,0,0,.3)}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--label);background:var(--window);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+.win{display:grid;grid-template-columns:220px 1fr;grid-template-rows:52px 1fr;height:100vh}
+/* Toolbar thống nhất */
+.toolbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;background:var(--surface);
+  border-bottom:.5px solid var(--separator)}
+.brand{display:flex;align-items:center;gap:8px;width:196px;font-weight:600}
+.logo{width:20px;height:20px;border-radius:5px;background:var(--brand)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:.5px solid var(--separator);
+  background:var(--surface);box-shadow:var(--shadow);cursor:pointer}
+.pill:hover{background:var(--surface-2)}
+.chev{width:9px;height:9px;opacity:.6}
+.spacer{flex:1}
+.search{display:flex;align-items:center;gap:6px;height:28px;width:220px;padding:0 8px;border-radius:6px;background:var(--surface-2);color:var(--label-2)}
+.search input{border:0;background:none;outline:none;width:100%}
+.primary{height:28px;padding:0 12px;border:0;border-radius:6px;background:var(--accent);color:#fff;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.icon-btn{width:28px;height:28px;border:0;border-radius:6px;background:none;display:grid;place-items:center;cursor:pointer;color:var(--label-2)}
+.icon-btn:hover{background:var(--surface-2)}
+svg{stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* Sidebar mờ */
+.sidebar{background:var(--sidebar);backdrop-filter:blur(20px) saturate(180%);border-right:.5px solid var(--separator);
+  padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+@media (prefers-reduced-transparency:reduce){.sidebar{backdrop-filter:none;background:var(--surface-2)}}
+.group{font-size:12px;font-weight:600;color:var(--label-2);padding:10px 8px 4px}
+.item{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;cursor:pointer}
+.item svg{width:16px;height:16px;color:var(--accent)}
+.item:hover{background:rgba(127,127,127,.12)}
+.item.sel{background:var(--accent);color:#fff;font-weight:600}.item.sel svg{color:#fff}
+.conn{margin-top:auto;border-top:.5px solid var(--separator);padding-top:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--conn)}
+/* Nội dung */
+main{overflow:auto;padding:20px 24px 32px}
+.clamp{max-width:1280px;margin:0 auto}
+.head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+h1{font-size:17px;font-weight:600;margin:0}
+.sub{color:var(--label-2);font-size:12px}
+.card{background:var(--surface);border:.5px solid var(--separator);border-radius:10px;box-shadow:var(--shadow);padding:16px;position:relative}
+.card .more{position:absolute;top:10px;right:10px;opacity:0;transition:opacity .15s ease-out}
+.card:hover .more,.card:focus-within .more{opacity:1}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr)}
+.kpi+.kpi{border-left:.5px solid var(--separator);padding-left:16px}
+.kpi .lbl{font-size:12px;color:var(--label-2)}
+.kpi .val{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.kpi .delta{font-size:12px;color:var(--conn-t)}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:16px 0 10px;gap:2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--label-2)}
+.legend b{color:var(--label);font-weight:600}
+.sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.minor{display:grid;grid-template-columns:repeat(7,1fr);margin-top:14px;padding-top:12px;border-top:.5px solid var(--separator)}
+.minor div{font-size:12px;color:var(--label-2)}.minor b{display:block;font-size:13px;color:var(--label);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+h2{font-size:13px;font-weight:600;margin:0 0 2px}
+.link{color:var(--link);text-decoration:none;font-size:12px}
+.title-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.alert{display:flex;gap:10px;padding:10px;border-radius:8px;background:var(--warn-bg)}
+.tag{font-size:12px;font-weight:600;color:var(--noans-t);white-space:nowrap}
+.list{margin:0;padding:0;list-style:none}
+.list li{display:flex;justify-content:space-between;padding:7px 8px;border-radius:6px}
+.list li:nth-child(odd){background:var(--surface-2)}
+.seg{display:inline-flex;padding:2px;border-radius:7px;background:var(--surface-2);gap:2px}
+.seg button{border:0;background:none;height:22px;padding:0 10px;border-radius:5px;font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.15);font-weight:600}
+.empty{color:var(--label-2);font-size:12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="win">
+  <header class="toolbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>Cuộc gọi MPT</div>
+    <button class="pill"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>01/10 – 12/10<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+    <button class="pill">Tài khoản: Tất cả (6)<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+    <button class="pill"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Lọc</button>
+    <span class="spacer"></span>
+    <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input placeholder="Tìm báo cáo (Ctrl K)" aria-label="Tìm báo cáo"></label>
+    <button class="primary"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Cập nhật</button>
+    <button class="icon-btn" aria-label="Trợ lý AI"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></button>
+    <button class="icon-btn" id="theme" aria-label="Đổi sáng/tối"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button>
+    <button class="icon-btn" aria-label="Thêm"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+  </header>
+
+  <nav class="sidebar" aria-label="Nhóm báo cáo">
+    <div class="group">Báo cáo</div>
+    <div class="item sel"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Tổng quan</div>
+    <div class="item"><svg viewBox="0 0 24 24"><path d="M5 17a8 8 0 1 1 14 0M12 13l4-4"/></svg>Chất lượng</div>
+    <div class="item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Vận hành</div>
+    <div class="item"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/></svg>Dữ liệu &amp; Tài khoản</div>
+    <div class="item"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2"/></svg>Cước phí</div>
+    <div class="item"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/></svg>Vòng đời CID</div>
+    <div class="group">Hệ thống</div>
+    <div class="item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Cài đặt</div>
+    <div class="conn"><div class="item"><span class="dot" aria-hidden="true"></span>Billing 01<svg class="chev" style="margin-left:auto;color:var(--label-2)" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></div></div>
+  </nav>
+
+  <main><div class="clamp">
+    <div class="head"><h1>Tổng quan</h1><span class="sub">01/10 – 12/10/2026 · 6 tài khoản · Dữ liệu từ tệp · 8.000 dòng</span></div>
+
+    <section class="card" aria-label="Chỉ số chính">
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">Tổng cuộc</div><div class="val">8.000</div></div>
+        <div class="kpi"><div class="lbl">Tỷ lệ kết nối</div><div class="val">54,5%</div><div class="delta">▲ 0,3 điểm so với kỳ trước</div></div>
+        <div class="kpi"><div class="lbl">ASR hợp lệ</div><div class="val">70,1%</div></div>
+        <div class="kpi"><div class="lbl">Tổng phút gọi</div><div class="val">21.881</div><div class="sub">≈ 365 giờ</div></div>
+      </div>
+      <div class="bar" role="img" aria-label="Phân bổ trạng thái cuộc gọi">
+        <span style="flex:54.5;background:var(--conn)"></span><span style="flex:23.2;background:var(--noans)"></span><span style="flex:7.2;background:var(--canc)"></span><span style="flex:7.6;background:var(--cid)"></span><span style="flex:7.6;background:var(--nonsys)"></span>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--conn)"></i><b>Kết nối</b> 4.357 · 54,5%</span>
+        <span><i class="sw" style="background:var(--noans)"></i><b>Không nghe</b> 1.855 · 23,2%</span>
+        <span><i class="sw" style="background:var(--canc)"></i><b>Hủy</b> 573 · 7,2%</span>
+        <span><i class="sw" style="background:var(--cid)"></i><b>CID bị khóa</b> 606 · 7,6%</span>
+        <span><i class="sw" style="background:var(--nonsys)"></i><b>Lỗi ngoài hệ thống</b> 609 · 7,6%</span>
+        <span><i class="sw" style="background:var(--fail)"></i><b>Lỗi</b> 0 · 0,0%</span>
+      </div>
+      <div class="minor">
+        <div>Đồng thời cao nhất<b>10</b></div><div>Tính cước TB<b>301,3 giây</b></div><div>Chuỗi lỗi dài nhất<b>0</b></div>
+        <div>Trung vị RN<b>—</b></div><div>Số đích lặp<b>0,0%</b></div><div>Số đích lỗi<b>0,0%</b></div><div>Kết nối trừ lỗi<b>58,9%</b></div>
+      </div>
+    </section>
+
+    <div class="row2">
+      <section class="card">
+        <button class="icon-btn more" aria-label="Tùy chọn card"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        <div class="title-row"><h2>Cảnh báo ưu tiên</h2><a class="link" href="#">Xem chi tiết</a></div>
+        <div class="alert"><span class="tag">⚠ Theo dõi</span><div><b>Lưu lượng theo tài khoản biến động bất thường</b><div class="sub">Tài khoản 106: 95 → 666 cuộc/ngày (+599%) · Tài khoản 105: 190 → 0 (−100%) · so với 7 ngày trước.</div></div></div>
+      </section>
+      <section class="card">
+        <div class="title-row"><h2>Sức khỏe CID</h2><a class="link" href="#">Mở vòng đời CID</a></div>
+        <p class="empty">Chưa tải lịch sử CID cho kết nối này. Mở tab Vòng đời CID để đọc cache hoặc cập nhật.</p>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px">
+      <div class="title-row"><h2>Vấn đề tập trung ở đâu?</h2>
+        <div class="seg" role="group" aria-label="Nhóm theo"><button aria-pressed="true">Tài khoản</button><button aria-pressed="false">Nhà mạng</button><button aria-pressed="false">Gateway</button></div></div>
+      <ul class="list">
+        <li><span>Tài khoản 101</span><span class="sub">1.334 cuộc · Lỗi 0,0% · Kết nối 55,1%</span></li>
+        <li><span>Tài khoản 102</span><span class="sub">1.334 cuộc · Lỗi 0,0% · Kết nối 55,3%</span></li>
+        <li><span>Tài khoản 103</span><span class="sub">1.333 cuộc · Lỗi 0,0% · Kết nối 54,7%</span></li>
+      </ul>
+    </section>
+  </div></main>
+</div>
+<script>
+const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
+root.classList.toggle('dark',mq.matches);
+document.getElementById('theme').onclick=()=>root.classList.toggle('dark');
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)));
+</script>
+</body>
+</html>
