@@ -2329,10 +2329,10 @@ class GatewayHangupCauseChartTests(unittest.TestCase):
         self.assertIn("Không gộp nguyên nhân nhỏ", self.HTML)
         self.assertIn("customdata[1]:.2f", self.HTML)
         self.assertIn(":not(#chart_gateway_hangup_cause_pie)", self.HTML)
-        self.assertIn(".chart-report-card>#chart_gateway_hangup_cause_pie{height:auto;min-height:430px;display:block}", self.HTML)
+        self.assertIn(".chart-report-card>#chart_gateway_hangup_cause_pie{height:auto;min-height:330px;display:block}", self.HTML)
         self.assertIn("#report_chart_gateway_hangup_cause_pie{height:auto;min-height:0;overflow:hidden}", self.HTML)
         self.assertIn("function fitGatewayHangupCauseCard(plot)", self.HTML)
-        self.assertIn("card.style.height=`${chartHeight + detailsHeight + 16}px`", self.HTML)
+        self.assertIn("card.style.height=`${chartHeight + legendBoxHeight + detailsHeight + 16}px`", self.HTML)
         self.assertIn("layout-full>[id^=\"chart_\"]:not(#chart_gateway_hangup_cause_pie)", self.HTML)
 
     def test_bieu_do_dung_chung_cube_va_render_trong_tab_advanced(self):

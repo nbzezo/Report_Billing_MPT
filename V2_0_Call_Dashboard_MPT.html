@@ -5359,19 +5359,67 @@ function scheduleVisiblePlotResize(){
 window.addEventListener('resize',scheduleVisiblePlotResize);
 
 const gatewayHangupCauseCardObservers=new WeakMap();
+const GATEWAY_CAUSE_LEGEND_MIN_WIDTH=900;
+
+function syncGatewayCauseLegendDropdown(plot,narrow){
+  let box=plot.parentElement?.querySelector(':scope > details.gateway-cause-legend');
+  if(!box){
+    if(!narrow) return;
+    box=document.createElement('details');
+    box.className='gateway-cause-legend';
+    box.addEventListener('toggle',()=>fitGatewayHangupCauseCard(plot));
+    plot.after(box);
+  }
+  box.hidden=!narrow;
+  const traces=(plot._fullData||plot.data||[]).map(t=>({name:t.name,color:t.marker?.color||''}));
+  const sig=traces.map(t=>`${t.name}\u0000${t.color}`).join('\u0001');
+  if(box.dataset.sig===sig) return;
+  box.dataset.sig=sig;
+  box.innerHTML=`<summary>Chú thích nguyên nhân (${traces.length})</summary><ul>${traces.map(t=>
+    `<li><span style="background:${reportTableEscape(t.color)}"></span>${reportTableEscape(t.name)}</li>`).join('')}</ul>`;
+}
+function refitGatewayHangupCauseCard(){
+  const plot=document.getElementById('chart_gateway_hangup_cause_pie');
+  requestAnimationFrame(()=>fitGatewayHangupCauseCard(plot));
+}
 
 function fitGatewayHangupCauseCard(plot){
   if(!plot || plot.id!=='chart_gateway_hangup_cause_pie') return;
+  // Thẻ rộng: legend Plotly dưới trục, đo thật rồi nới lề dưới (giữ nguyên vùng vẽ).
+  // Thẻ hẹp: legend dài thành một cột, nên ẩn đi và thay bằng hộp "Chú thích" thả xuống.
+  const plotAreaHeight=Number(plot.dataset.plotAreaHeight)||0;
+  const width=plot.clientWidth; // 0 khi tab đang ẩn
+  if(plotAreaHeight && width && plot.layout && window.Plotly){
+    const narrow=width<GATEWAY_CAUSE_LEGEND_MIN_WIDTH;
+    syncGatewayCauseLegendDropdown(plot,narrow);
+    const legend=plot.querySelector('.legend');
+    const legendHeight=narrow ? 0 : (legend ? Math.ceil(legend.getBBox().height) : 0);
+    const update={};
+    if((plot.layout.showlegend!==false)===narrow) update.showlegend=!narrow;
+    else if(narrow || legendHeight){
+      const need=legendHeight+48;
+      if(Math.abs(need-(Number(plot.layout.margin?.b)||0))>6){
+        update['margin.b']=need;
+        update.height=(Number(plot.layout.margin?.t)||70)+plotAreaHeight+need;
+      }
+    }
+    if(Object.keys(update).length){
+      try{ Plotly.relayout(plot,{...update,width:null,autosize:true}); }catch(e){}
+      return; // plotly_afterplot gọi lại sau khi vẽ xong
+    }
+  }
   const card=plot.closest('.chart-report-card');
   if(!card) return;
   // Plotly may finish sizing the inner canvas after the render promise. Observe
   // that canvas and set the actual grid-item height so the next card starts
   // after the complete chart instead of overlapping its lower rows.
   const details=card.querySelector('.report-statistics');
+  const legendBox=card.querySelector(':scope > .gateway-cause-legend:not([hidden])');
   const chartHeight=Math.ceil(plot.getBoundingClientRect().height || plot.offsetHeight || Number(plot.layout?.height) || 0);
   if(chartHeight>0){
     const detailsHeight=details ? Math.max(36, details.offsetHeight || 0) : 0;
-    card.style.height=`${chartHeight + detailsHeight + 16}px`;
+    const legendBoxHeight=legendBox ? legendBox.offsetHeight+8 : 0;
+    card.style.height=`${chartHeight + legendBoxHeight + detailsHeight + 16}px`;
     card.style.minHeight='0';
   }
   if(!gatewayHangupCauseCardObservers.has(plot) && typeof ResizeObserver==='function'){
@@ -8927,18 +8975,26 @@ function plotGatewayHangupCausePie(rows, colors){
     textfont:{size:11},
     legendgroup:cause, showlegend:true
   }));
+  // Vùng vẽ cao cố định theo số Gateway; lề dưới do fitGatewayHangupCauseCard
+  // đo chiều cao legend thật rồi nới ra, nên legend không đè lên thanh.
+  const plotAreaHeight=Math.max(220,gateways.length*54);
+  document.getElementById(elId).dataset.plotAreaHeight=plotAreaHeight;
   Plotly.react(elId,traces,{
     title:'Phân bố nguyên nhân kết thúc theo Gateway (%)',
     barmode:'stack', barnorm:'percent',
-    height:Math.max(430,gateways.length*54+190),
+    height:70+plotAreaHeight+155,
     margin:{t:70,r:24,b:155,l:190},
     xaxis:{range:[0,100],ticksuffix:'%',fixedrange:true,showgrid:true,gridcolor:'rgba(128,128,128,.22)'},
     yaxis:{type:'category',autorange:'reversed',fixedrange:true,tickfont:{size:12}},
     uniformtext:{minsize:10,mode:'hide'},
-    legend:{orientation:'h',x:0,y:-0.20,xanchor:'left',yanchor:'top'},
+    legend:{orientation:'h',x:0,y:-36/plotAreaHeight,xanchor:'left',yanchor:'top'},
     paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)'
   },{responsive:true,displaylogo:false}).then(()=>{
-    requestAnimationFrame(()=>fitGatewayHangupCauseCard(document.getElementById(elId)));
+    const plot=document.getElementById(elId);
+    // Mỗi lần Plotly vẽ lại (resize đổi số hàng legend) thì đo lại; đăng ký một lần.
+    plot.removeListener?.('plotly_afterplot',refitGatewayHangupCauseCard);
+    plot.on('plotly_afterplot',refitGatewayHangupCauseCard);
+    requestAnimationFrame(()=>fitGatewayHangupCauseCard(plot));
   }).catch(()=>{});
 }
 
