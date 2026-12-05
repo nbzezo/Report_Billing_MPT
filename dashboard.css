@@ -233,6 +233,9 @@
   --mac-dark-st-cidblocked-fg:#FF6482;
   --mac-dark-st-nonsystem:#BF5AF2;
   --mac-dark-st-nonsystem-fg:#DA8FFF;
+  --mac-dark-scale-volume-1:#1F3A5F;
+  --mac-dark-scale-volume-2:#3A78C2;
+  --mac-dark-scale-volume-3:#8EC5FF;
 }
 /* /UX-30: centralized legacy and chart color tokens. */
 :root{--bg:var(--ux-color-f4f6f9);--card:var(--ux-color-fff);--muted:var(--ux-color-6b7785);--line:var(--ux-color-e6ebf2);--ink:var(--ux-color-0f1720);--blue:var(--ux-color-2563eb);--green:var(--ux-color-16a34a);--orange:var(--ux-color-f97316);--red:var(--ux-color-dc2626)}
@@ -2684,3 +2687,65 @@ body.adw .hb-filters #moreFiltersButton{flex-shrink:0}
   body.adw .hb-end{margin-left:auto}
   body.adw .hb-filters{order:3;flex:1 1 100%}
 }
+
+/* ===== MAC-04: macOS controls ===== */
+/* Segmented control (adwSegmented() in the HTML replaces the look of short <select>s). */
+body.adw select.adw-segmented-source{display:none}
+body.adw .adw-segmented{display:inline-flex;align-items:stretch;gap:2px;padding:2px;border-radius:7px;background:var(--surface-2);box-shadow:inset 0 0 0 .5px var(--border)}
+body.adw:not(.dark) .adw-segmented>button{min-height:24px;height:24px;padding:0 12px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:var(--text);font-size:12px;font-weight:500;white-space:nowrap}
+body.adw:not(.dark) .adw-segmented>button:hover{background:var(--hover)}
+body.adw:not(.dark) .adw-segmented>button[aria-checked="true"]{background:var(--surface);box-shadow:0 .5px 2px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.06);font-weight:600}
+html[data-appearance=dark] body.adw:not(.dark) .adw-segmented>button[aria-checked="true"]{background:var(--mac-dark-surface-3,rgba(255,255,255,.16))}
+/* Switch for on/off settings (still a native checkbox for keyboard and screen readers). */
+body.adw:not(.dark) :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:0 0 auto;position:relative;width:32px;height:18px;min-height:18px;margin:0;padding:0;border:0;border-radius:9px;background:var(--switch-off,rgba(120,120,128,.32));cursor:pointer;transition:background-color .2s ease-out}
+body.adw:not(.dark) :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--accent-fg);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s ease-out}
+body.adw:not(.dark) :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox]:checked{background:var(--accent)}
+body.adw:not(.dark) :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox]:checked::after{transform:translateX(14px)}
+body.adw:not(.dark) :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox]:disabled{opacity:.45;cursor:default}
+/* Popover arrow pointing at its toolbar trigger. */
+@media(min-width:900px){
+  body.adw .hb-filters .filter-popover::before{content:"";position:absolute;top:-6px;left:22px;width:10px;height:10px;transform:rotate(45deg);background:inherit;border-top:.5px solid var(--border);border-left:.5px solid var(--border)}
+}
+/* Sheets: dialogs slide down from under the toolbar. */
+body.adw:not(.dark) dialog.adw-dialog[open]{margin-top:calc(var(--header-h,52px) + 8px);max-height:calc(100dvh - var(--header-h,52px) - 24px);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 .5px var(--border);animation:adw-sheet-in .22s ease-out}
+@keyframes adw-sheet-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+/* Tables: alternating rows like an NSTableView. */
+body.adw:not(.dark) #reportGrid table tbody tr:nth-child(even){background:var(--row-alt,rgba(0,0,0,.025))}
+html[data-appearance=dark] body.adw:not(.dark) #reportGrid table tbody tr:nth-child(even){background:rgba(255,255,255,.035)}
+body.adw:not(.dark) #reportGrid table tbody tr:hover{background:var(--hover)}
+@media(prefers-reduced-motion:reduce){
+  body.adw dialog.adw-dialog[open]{animation:none}
+  body.adw :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox],body.adw :is(#settingsAppearance,#settingsAI,#settingsData) input[type=checkbox]::after{transition:none}
+}
+
+/* ===== MAC-05: pages ===== */
+/* Card controls appear on hover or keyboard focus only (always on touch screens). */
+body.adw:not(.dark) .card>.card-drag-handle{opacity:0;border-color:transparent;background:var(--surface);transition:opacity .15s ease-out}
+body.adw:not(.dark) .card:hover>.card-drag-handle,body.adw:not(.dark) .card:focus-within>.card-drag-handle{opacity:1;border-color:var(--border)}
+@media(hover:none){body.adw:not(.dark) .card>.card-drag-handle{opacity:1}}
+/* Group headers in Dữ liệu & Tài khoản / Vòng đời CID are section titles, not empty cards. */
+body.adw:not(.dark) #reportGrid>.card:is(.cid-tier-header,.advanced-tier-header){min-height:0;margin:14px 0 -4px;padding:0 2px;border:0;border-radius:0;background:transparent;box-shadow:none}
+body.adw:not(.dark) #reportGrid>.card:is(.cid-tier-header,.advanced-tier-header)>:not(h3){display:none}
+body.adw:not(.dark) #reportGrid>.card:is(.cid-tier-header,.advanced-tier-header) h3{margin:0;font-size:17px;font-weight:600;color:var(--text)}
+/* Settings in the System Settings style: one title, grouped rows, changes apply at once. */
+body.adw:not(.dark) .settings-catalog-item.active,body.adw:not(.dark) .settings-catalog-item.active:hover{background:var(--accent);color:var(--accent-fg);font-weight:600}
+body.adw:not(.dark) .settings-catalog-item{min-height:30px;padding:5px 10px;border-radius:6px;font-weight:400}
+body.adw .settings-section>summary{list-style:none;pointer-events:none;font-size:17px;font-weight:600}
+body.adw .settings-section>summary::-webkit-details-marker{display:none}
+body.adw:not(.dark) #settingsAppearanceContent>.control-row{display:grid;gap:0;padding:0;border:.5px solid var(--border);border-radius:10px;background:var(--surface)}
+body.adw:not(.dark) #settingsAppearanceContent>.control-row label{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;padding:6px 14px;color:var(--text);font-size:13px}
+body.adw:not(.dark) #settingsAppearanceContent>.control-row label+label{border-top:.5px solid var(--border)}
+body.adw:not(.dark) #settingsAppearanceContent>.control-row label:has(>input[type=checkbox]){flex-direction:row-reverse}
+body.adw:not(.dark) #settingsAppearanceContent>.tools-control{margin-top:12px;padding:12px 14px;border:.5px solid var(--border);border-radius:10px;background:var(--surface)}
+body.adw:not(.dark) #settingsAppearanceContent>.tools-control:not(.custom-colors-active),
+body.adw #settingsAppearanceContent .tools-control>:is(.control-title,.tool-row){display:none}
+body.adw:not(.dark) #settingsAppearanceContent .color-controls.legend-row{margin:0;padding:0;border:0}
+body.adw #settingsAppearance .settings-local-actions{margin-top:8px;padding-top:0;border-top:0}
+body.adw:not(.dark) #settingsAppearanceContent>.control-row select{height:28px;min-height:28px;padding-block:0}
+/* ASR trend KPI tiles: semantic colors so they work in both appearances. */
+body.adw:not(.dark) .asr-time-kpi{border:.5px solid var(--border);border-radius:10px;background:var(--surface-2)}
+body.adw:not(.dark) .asr-time-kpi-label{color:var(--text-2);font-weight:600}
+body.adw:not(.dark) .asr-time-kpi-value{color:var(--text);font-weight:700}
+body.adw:not(.dark) .asr-time-kpi-delta{color:var(--text-2);font-weight:600}
+body.adw:not(.dark) .asr-time-kpi-delta.up{color:var(--success)}
+body.adw:not(.dark) .asr-time-kpi-delta.down{color:var(--error)}

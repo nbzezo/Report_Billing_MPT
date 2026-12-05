@@ -702,7 +702,7 @@ function updateRN_CF_KPIs(rows){
         <details id="settingsMapping" class="settings-section"><summary>Tên hiển thị tài khoản</summary><p class="settings-section-description">Đặt tên dễ nhận biết cho từng mã tài khoản trên báo cáo.</p><div id="settingsMappingContent"></div></details>
         <details id="settingsGateway" class="settings-section"><summary>Gateway ↔ Tài khoản</summary><p class="settings-section-description">Gán Gateway cho tài khoản để mở các báo cáo sức khỏe định tuyến.</p><div id="settingsGatewayContent"></div></details>
         <details id="settingsAnalysis" class="settings-section"><summary>Phân tích &amp; ngưỡng cảnh báo</summary><p class="settings-section-description">Điều chỉnh cách phân tích và ngưỡng dùng để đánh dấu KPI bất thường.</p><div id="settingsAnalysisContent"><div class="kpi-threshold-settings"><p class="adw-row-sub">Giá trị mặc định đề xuất; có thể điều chỉnh theo mục tiêu vận hành.</p><div class="threshold-grid"><label>ASR cảnh báo dưới (%)<input id="alertThreshold" type="number" min="0" max="100" step="1" value="40"></label><label>Kết nối: cảnh báo dưới (%)<input id="thresholdConnectWarn" type="number" min="0" max="100" value="40"></label><label>Kết nối: nghiêm trọng dưới (%)<input id="thresholdConnectBad" type="number" min="0" max="100" value="30"></label><label>Đích lỗi: cảnh báo trên (%)<input id="thresholdInvalidWarn" type="number" min="0" max="100" value="2"></label><label>Đích lỗi: nghiêm trọng trên (%)<input id="thresholdInvalidBad" type="number" min="0" max="100" value="5"></label><label>Đích lặp: cảnh báo trên (%)<input id="thresholdRepeatWarn" type="number" min="0" max="100" value="10"></label><label>Lỗi: cảnh báo trên (%)<input id="thresholdFailWarn" type="number" min="0" max="100" value="8"></label><label>Lỗi: nghiêm trọng trên (%)<input id="thresholdFailBad" type="number" min="0" max="100" value="15"></label></div></div></div><div class="settings-local-actions"><button type="button" class="primary-btn" data-settings-save="analysis">Lưu ngưỡng cảnh báo</button><span id="settingsAnalysisSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
-        <details id="settingsAppearance" class="settings-section"><summary>Giao diện</summary><p class="settings-section-description">Chế độ sáng/tối áp dụng ngay. Bảng màu biểu đồ và màu tùy chỉnh lưu trên thiết bị này.</p><div id="settingsAppearanceContent"></div><div class="settings-local-actions"><button type="button" class="primary-btn" data-settings-save="appearance">Lưu giao diện</button><span id="settingsAppearanceSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
+        <details id="settingsAppearance" class="settings-section"><summary>Giao diện</summary><p class="settings-section-description">Thay đổi áp dụng và lưu ngay trên thiết bị này.</p><div id="settingsAppearanceContent"></div><div class="settings-local-actions"><span id="settingsAppearanceSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
         <details id="settingsAI" class="settings-section"><summary>Trợ lý AI</summary><p class="settings-section-description">Chọn nhà cung cấp, model và tính năng được phép dùng AI.</p><div id="settingsAIContent"></div><div id="settingsAIActions"></div></details>
         <details id="settingsData" class="settings-section"><summary>Dữ liệu &amp; bảo trì</summary><p class="settings-section-description">Theo dõi cơ sở dữ liệu, nhập tệp và thực hiện các tác vụ bảo trì cục bộ.</p><div id="settingsDataContent"></div></details>
         </div>
@@ -2422,6 +2422,50 @@ function initAdwShell(){
   }
 }
 
+// Segmented control kiểu macOS cho <select> ít lựa chọn. Select vẫn ở trong DOM (id,
+// .value và listener 'change' giữ nguyên); nút chỉ đặt giá trị rồi phát 'change'.
+function adwSegmented(select){
+  if(!select || select.dataset.segmented) return;
+  select.dataset.segmented='1';
+  const group=document.createElement('div');
+  group.className='adw-segmented';
+  group.setAttribute('role','radiogroup');
+  const label=select.closest('label') || (select.id && document.querySelector(`label[for="${select.id}"]`));
+  const name=label ? Array.from(label.childNodes).filter(node=>node.nodeType===3).map(node=>node.textContent).join(' ').trim() : '';
+  if(name) group.setAttribute('aria-label',name);
+  const buttons=Array.from(select.options).map(option=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.setAttribute('role','radio');
+    button.dataset.value=option.value;
+    button.textContent=option.textContent;
+    button.addEventListener('click',()=>{
+      if(select.value===option.value) return;
+      select.value=option.value;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    return button;
+  });
+  const sync=()=>buttons.forEach(button=>{
+    const on=button.dataset.value===select.value;
+    button.setAttribute('aria-checked',on?'true':'false');
+    button.tabIndex=on?0:-1;
+  });
+  group.addEventListener('keydown',event=>{
+    const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];
+    if(!step) return;
+    event.preventDefault();
+    const index=(buttons.findIndex(button=>button.dataset.value===select.value)+step+buttons.length)%buttons.length;
+    buttons[index].click(); buttons[index].focus();
+  });
+  group.append(...buttons);
+  select.classList.add('adw-segmented-source');
+  select.tabIndex=-1;
+  select.setAttribute('aria-hidden','true');
+  select.after(group);
+  select.addEventListener('change',sync);
+  sync();
+}
 function adwDialog(id){
   const el=document.getElementById(id);
   return (el&&typeof el.showModal==='function') ? el : null;
@@ -2490,6 +2534,8 @@ function initSettingsPanel(){
   const threshold=document.getElementById('alertThreshold')?.closest('.kpi-setting');
   if(threshold) document.getElementById('settingsAnalysisContent')?.prepend(threshold);
   document.querySelectorAll('.settings-catalog-item').forEach(button=>button.addEventListener('click',()=>showSettingsSection(button.dataset.settingsTarget)));
+  // Danh mục bên trái chọn mục; tiêu đề <summary> chỉ để đọc, không cho thu gọn mục đang mở.
+  document.querySelectorAll('.settings-section>summary').forEach(summary=>{ summary.tabIndex=-1; });
   document.querySelectorAll('.settings-section').forEach(section=>section.addEventListener('toggle',()=>{
     if(section.open) showSettingsSection(section.id);
   }));
@@ -2498,23 +2544,47 @@ function initSettingsPanel(){
     const status=document.getElementById('settingsAnalysisSaved');
     if(status) status.textContent='Đã lưu trên thiết bị này.';
   });
+  // Giao diện áp dụng và lưu ngay như System Settings, không có nút Lưu.
+  // Màu biểu đồ đọc từ token CSS lúc vẽ, nên mọi thay đổi ở đây phải vẽ lại.
+  const redraw=()=>{ plotColors=null; try{ updateDashboardWithFilters(); }catch(_){} };
+  const appearanceStatus=document.getElementById('settingsAppearanceSaved');
+  const savedNote=ok=>{ if(appearanceStatus) appearanceStatus.textContent=ok?'Đã lưu trên thiết bị này.':'Không lưu được trên thiết bị này.'; };
   const appearanceMode=document.getElementById('appearanceMode');
   if(appearanceMode){
     appearanceMode.value=document.documentElement.dataset.appearanceMode||'auto';
-    // Màu biểu đồ đọc từ token CSS lúc vẽ, nên đổi chế độ phải vẽ lại.
-    const redraw=()=>{ plotColors=null; try{ updateDashboardWithFilters(); }catch(_){} };
     appearanceMode.addEventListener('change',()=>{
-      try{ localStorage.setItem('mpt.appearance',appearanceMode.value); }catch(_){}
-      window.mptApplyAppearance(appearanceMode.value); redraw();
+      let ok=true; try{ localStorage.setItem('mpt.appearance',appearanceMode.value); }catch(_){ ok=false; }
+      window.mptApplyAppearance(appearanceMode.value); redraw(); savedNote(ok);
     });
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
       if(appearanceMode.value==='auto'){ window.mptApplyAppearance('auto'); redraw(); }
     });
   }
-  document.querySelector('[data-settings-save="appearance"]')?.addEventListener('click',()=>{
-    const status=document.getElementById('settingsAppearanceSaved');
-    if(status) status.textContent='Đã lưu trên thiết bị này.';
-  });
+  const CHART_PREF_KEY='mpt.chartColors';
+  const colorIds=['c_fail','c_noans','c_conn','c_minbar','c_minline','c_ansrate'];
+  const scheme=document.getElementById('colorScheme'), custom=document.getElementById('useCustomColors');
+  try{
+    const saved=JSON.parse(localStorage.getItem(CHART_PREF_KEY)||'null');
+    if(saved&&typeof saved==='object'){
+      if(scheme&&[...scheme.options].some(option=>option.value===saved.scheme)) scheme.value=saved.scheme;
+      if(custom) custom.checked=!!saved.custom;
+      colorIds.forEach(id=>{
+        const el=document.getElementById(id), value=saved.colors&&saved.colors[id];
+        if(el&&/^#[0-9a-f]{6}$/i.test(value||'')) el.value=value;
+      });
+      syncCustomColorControls(!!saved.custom);
+    }
+  }catch(_){}
+  const saveChartPrefs=()=>{
+    try{
+      localStorage.setItem(CHART_PREF_KEY,JSON.stringify({scheme:scheme?.value,custom:!!custom?.checked,
+        colors:Object.fromEntries(colorIds.map(id=>[id,document.getElementById(id)?.value]))}));
+      savedNote(true);
+    }catch(_){ savedNote(false); }
+  };
+  // Màu tùy chỉnh đã tự vẽ lại ở khối PERFORMANCE; bảng màu thì chưa.
+  scheme?.addEventListener('change',()=>{ saveChartPrefs(); redraw(); });
+  [custom,...colorIds.map(id=>document.getElementById(id))].forEach(el=>el?.addEventListener('change',saveChartPrefs));
   document.getElementById('settingsConnection')?.classList.add('settings-active');
 }
 
@@ -2622,10 +2692,18 @@ function uiColor(name){
 // phân loại đứng đầu tránh những tông đó, chỉ dùng tới khi có nhiều nhóm.
 const CHART_CATEGORY_COLORS=[uiColor('--ux-color-315b96'),uiColor('--ux-color-0f766e'),uiColor('--ux-color-0891b2'),uiColor('--ux-color-8baecd'),uiColor('--ux-color-57534e'),uiColor('--ux-color-a16207'),uiColor('--ux-color-4d7c0f'),uiColor('--ux-color-7e22ce')];
 // Thang tuần tự: giá trị lớn luôn đậm nhất (thang 'Blues' của Plotly đi ngược chiều).
+// Chế độ tối: ô nhỏ nhất trùng nền card tối, giá trị lớn sáng nhất (như heatmap của macOS).
+const isDarkAppearance=()=>document.documentElement.dataset.appearance==='dark';
 const CHART_SCALES={
-  volume:[[0,uiColor('--ux-color-f1f4f9')],[0.35,uiColor('--ux-color-c9d7ea')],[0.7,uiColor('--ux-color-4779ad')],[1,uiColor('--ux-color-1e3a64')]],
-  fail:[[0,uiColor('--ux-color-fbedeb')],[1,uiColor('--ux-color-b42318')]],
-  connect:[[0,uiColor('--ux-color-f1f7f2')],[1,uiColor('--ux-color-1b5e20')]]
+  get volume(){ return isDarkAppearance()
+    ? [[0,uiColor('--mac-dark-surface-2')],[0.35,uiColor('--mac-dark-scale-volume-1')],[0.7,uiColor('--mac-dark-scale-volume-2')],[1,uiColor('--mac-dark-scale-volume-3')]]
+    : [[0,uiColor('--ux-color-f1f4f9')],[0.35,uiColor('--ux-color-c9d7ea')],[0.7,uiColor('--ux-color-4779ad')],[1,uiColor('--ux-color-1e3a64')]]; },
+  get fail(){ return isDarkAppearance()
+    ? [[0,uiColor('--mac-dark-surface-2')],[1,uiColor('--mac-dark-st-fail-fg')]]
+    : [[0,uiColor('--ux-color-fbedeb')],[1,uiColor('--ux-color-b42318')]]; },
+  get connect(){ return isDarkAppearance()
+    ? [[0,uiColor('--mac-dark-surface-2')],[1,uiColor('--mac-dark-st-connected')]]
+    : [[0,uiColor('--ux-color-f1f7f2')],[1,uiColor('--ux-color-1b5e20')]]; }
 };
 const CHART_SEMANTIC={
   get Fail(){return currentPlotColors().status.Fail},
@@ -2704,6 +2782,89 @@ function fitPlotHeader(gd){
   gd.__headerFits=(gd.__headerFits||0)+1;
   try{ Plotly.relayout(gd,{'margin.t':gd._fullLayout.margin.t+overlap}); }catch(e){}
 }
+// Chế độ tối: nhiều biểu đồ ghi cứng màu cho nền sáng (lưới, chữ xám đậm, nền chú thích
+// trắng, đường xanh đậm). Đổi một lần ở đây thay vì sửa từng biểu đồ. Chế độ sáng không đi qua.
+const adwDarkPlot=(()=>{
+  const probe=document.createElement('canvas').getContext('2d');
+  const SENTINEL='rgba(1, 2, 3, 0.5)';
+  const parse=color=>{
+    if(typeof color!=='string' || !color.trim() || !probe) return null;
+    probe.fillStyle=SENTINEL; probe.fillStyle=color;
+    const value=probe.fillStyle;
+    if(value===SENTINEL && color.replace(/\s/g,'')!=='rgba(1,2,3,0.5)') return null;
+    if(value[0]==='#') return [parseInt(value.slice(1,3),16),parseInt(value.slice(3,5),16),parseInt(value.slice(5,7),16),1];
+    const parts=value.match(/[\d.]+/g);
+    return parts&&parts.length>=3 ? [+parts[0],+parts[1],+parts[2],parts.length>3?+parts[3]:1] : null;
+  };
+  const lum=([r,g,b])=>{
+    const f=v=>{ v/=255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055,2.4); };
+    return .2126*f(r)+.7152*f(g)+.0722*f(b);
+  };
+  // Pha trắng tới khi đạt độ sáng tối thiểu; giữ nguyên độ trong suốt.
+  const lift=(color,min)=>{
+    const c=parse(color);
+    if(!c || lum(c)>=min) return color;
+    let mixed=c;
+    for(let t=.05; lum(mixed)<min && t<=1; t+=.05) mixed=c.map((v,i)=>i<3?Math.round(v+(255-v)*t):v);
+    return `rgba(${mixed[0]},${mixed[1]},${mixed[2]},${mixed[3]})`;
+  };
+  const isLight=(color,min)=>{ const c=parse(color); return !!c && lum(c)>min; };
+  const isDark=(color,max)=>{ const c=parse(color); return !!c && lum(c)<max; };
+  const each=(value,fn)=>Array.isArray(value) ? value.map(v=>typeof v==='string'?fn(v):v) : typeof value==='string' ? fn(value) : value;
+  return function(data,layout){
+    const styles=getComputedStyle(document.body);
+    const token=name=>styles.getPropertyValue(name).trim();
+    const text=token('--text'), text2=token('--text-2'), surface=token('--surface'), surface2=token('--surface-2'), grid=token('--border');
+    // Nét/vùng cần 3:1 trên nền card tối (WCAG 1.4.11) -> độ sáng ≥ 0,18; chữ dùng --text-2.
+    const ink=c=>lift(c,.18);
+    const label=c=>isDark(c,.28) ? text2 : c;
+    const paper=c=>isLight(c,.6) ? surface : c;
+    const edge=c=>isLight(c,.8) ? surface : ink(c);
+    const font=f=>f&&f.color ? {...f,color:label(f.color)} : f;
+    const nextData=(Array.isArray(data)?data:[]).map(trace=>{
+      if(!trace || typeof trace!=='object') return trace;
+      const t={...trace};
+      if(t.marker){
+        t.marker={...t.marker};
+        if(t.marker.color) t.marker.color=each(t.marker.color,ink);
+        if(t.marker.colors) t.marker.colors=each(t.marker.colors,ink);
+        if(t.marker.line&&t.marker.line.color) t.marker.line={...t.marker.line,color:each(t.marker.line.color,edge)};
+      }
+      if(t.line&&t.line.color) t.line={...t.line,color:each(t.line.color,ink)};
+      if(t.fillcolor) t.fillcolor=ink(t.fillcolor);
+      // Chữ trong cột/lát nằm trên màu của chính nó: chỉ đổi chữ nằm trên nền card.
+      const onBackground=t.type==='scatter' || t.textposition==='outside';
+      if(onBackground&&t.textfont&&t.textfont.color) t.textfont={...t.textfont,color:each(t.textfont.color,label)};
+      if(t.outsidetextfont) t.outsidetextfont=font(t.outsidetextfont);
+      if(t.gauge){
+        const g={...t.gauge};
+        if(g.bgcolor) g.bgcolor=isLight(g.bgcolor,.6) ? surface2 : g.bgcolor;
+        if(g.bordercolor) g.bordercolor=grid;
+        if(Array.isArray(g.steps)) g.steps=g.steps.map(step=>step&&isLight(step.color,.6) ? {...step,color:surface2} : step);
+        if(g.bar&&g.bar.color) g.bar={...g.bar,color:ink(g.bar.color)};
+        if(g.threshold&&g.threshold.line&&g.threshold.line.color) g.threshold={...g.threshold,line:{...g.threshold.line,color:ink(g.threshold.line.color)}};
+        t.gauge=g;
+      }
+      if(t.connector&&t.connector.fillcolor) t.connector={...t.connector,fillcolor:paper(t.connector.fillcolor)};
+      return t;
+    });
+    const l={...layout};
+    l.font={...(l.font||{}),color:text};
+    if(l.title&&typeof l.title==='object') l.title={...l.title,font:font(l.title.font)};
+    ['paper_bgcolor','plot_bgcolor'].forEach(key=>{ if(l[key]) l[key]=paper(l[key]); });
+    Object.keys(l).filter(key=>/^[xy]axis\d*$/.test(key)&&l[key]).forEach(key=>{
+      const axis={...l[key],gridcolor:grid,zerolinecolor:grid,linecolor:grid};
+      if(axis.tickfont) axis.tickfont=font(axis.tickfont);
+      if(axis.title&&typeof axis.title==='object') axis.title={...axis.title,font:font(axis.title.font)};
+      l[key]=axis;
+    });
+    if(l.legend) l.legend={...l.legend,font:font(l.legend.font),...(l.legend.bgcolor?{bgcolor:paper(l.legend.bgcolor)}:{})};
+    if(Array.isArray(l.annotations)) l.annotations=l.annotations.map(a=>a&&typeof a==='object' ? {...a,font:font(a.font),
+      ...(a.bgcolor?{bgcolor:paper(a.bgcolor)}:{}),...(a.arrowcolor?{arrowcolor:ink(a.arrowcolor)}:{})} : a);
+    if(Array.isArray(l.shapes)) l.shapes=l.shapes.map(sh=>sh.line&&sh.line.color ? {...sh,line:{...sh.line,color:ink(sh.line.color)}} : sh);
+    return {data:nextData,layout:l};
+  };
+})();
 // Bọc Plotly.react/newPlot để mọi biểu đồ dùng chung nền, phông và lưới của theme.
 (function themePlotly(){
   if(!window.Plotly) return;
@@ -2776,7 +2937,13 @@ function fitPlotHeader(gd){
       if(titled){
         next.title={...next.title,yref:'container',y:1,yanchor:'top',pad:{t:12}};
       }
-      const result=original.call(this,element,data,plotLayout(next),config);
+      // Ô trống của heatmap (giờ không có cuộc gọi) hiện thành ô xám thay vì lỗ trong suốt.
+      if(Array.isArray(data) && data.some(trace=>trace&&trace.type==='heatmap') && !next.plot_bgcolor){
+        next.plot_bgcolor=uiColor('--surface-2');
+      }
+      let finalData=data, finalLayout=plotLayout(next);
+      if(isDarkAppearance()) ({data:finalData,layout:finalLayout}=adwDarkPlot(data,finalLayout));
+      const result=original.call(this,element,finalData,finalLayout,config);
       if(target){
         target.__headerFits=0;
         watchPlotWidth(target);
@@ -7676,7 +7843,8 @@ function plotConcurrentCalls(rows, colors, targetId='chart_concurrent_calls'){
   if(!res.xISO.length) return showNoData(targetId,'Không có dữ liệu');
 
   // Downsample for faster rendering on large ranges
-  const ds = downsampleSeriesMax(res.xISO, res.totalY, 1800);
+  // 600 mốc bao trên vẫn giữ đúng đỉnh mà không thành một mảng màu đặc (1.800 mốc trước đây).
+  const ds = downsampleSeriesMax(res.xISO, res.totalY, 600);
   // Worker có thể đã rút gọn trước (res.fullPoints = số mốc gốc).
   const downsampled = ds.x.length < res.xISO.length || (res.fullPoints||0) > res.xISO.length;
   const dateKeys=new Set(ds.x.map(value=>String(value||'').slice(0,10)).filter(Boolean));
@@ -13039,6 +13207,7 @@ initInfoPopover();
 initDrilldownTriggers();
 initCompactFilters();
 initAdwChrome();
+['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode'].forEach(id=>adwSegmented(document.getElementById(id)));
 initFilterDirtyState();
 loadMap();
 renderMapTable();

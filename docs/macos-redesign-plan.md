@@ -139,9 +139,9 @@ Mỗi đợt là một commit `ui(MAC-xx): …`, chạy `node --test tests/core.
 | **MAC-01** Nền token ✅ | Thêm token mục 4.1–4.3, cho alias cũ (`--bg`, `--surface`, `--text`, `--accent`, `--st-*`…) trỏ sang. Font hệ thống thay Gilroy. | `dashboard.css` | Thấp | — |
 | **MAC-02** Chế độ tối thật ✅ | `<html data-appearance>` đặt trước lần vẽ đầu (script trong `<head>`), theo `prefers-color-scheme` hoặc lựa chọn Tự động/Sáng/Tối lưu `localStorage['mpt.appearance']`. Không dùng class `.dark` vì toàn bộ lớp giao diện cũ viết `body.adw:not(.dark)`. | CSS, Cài đặt › Giao diện | Trung bình | 01 |
 | **MAC-03** Khung cửa sổ ✅ | Toolbar thống nhất 52 px (bộ lọc trong `.hb-filters`), sidebar có nhóm + ô kết nối ở chân, nút …, chevron SVG, sentence case. Dưới 900 px bộ lọc xuống dòng thứ hai. | HTML header/sidebar, CSS | Trung bình (id DOM giữ nguyên, chỉ dời vị trí) | 01 |
-| **MAC-04** Bộ điều khiển | Button (primary/secondary/borderless), search field, segmented, switch, popover có mũi tên, sheet, bảng xen kẽ màu hàng. | CSS + vài chỗ HTML | Thấp | 01 |
-| **MAC-05** Trang | KPI Overview, Settings kiểu System Settings (áp dụng ngay), ẩn card rỗng, nút card chỉ hiện khi hover. | HTML/JS giao diện | Trung bình | 03, 04 |
-| **MAC-06** Biểu đồ | Template Plotly theo token, sửa heatmap và biểu đồ đồng thời. | JS vẽ biểu đồ | Trung bình (kiểm memory *chart-sizing-authorities*) | 02 |
+| **MAC-04** Bộ điều khiển ✅ | Segmented control (`adwSegmented()`: Chế độ hiển thị, ASR theo ngày/giờ, Nhóm cước theo, CCU theo nhà mạng), switch trong Cài đặt, popover có mũi tên, dialog thành sheet trượt từ dưới toolbar, bảng xen kẽ màu hàng. Button/search field đã làm ở MAC-01/03. | CSS + vài chỗ HTML | Thấp | 01 |
+| **MAC-05** Trang ✅ | Settings kiểu System Settings: nhóm hàng, Giao diện áp dụng **và lưu** ngay (trước đây nút "Lưu giao diện" không lưu gì), màu tùy chỉnh chỉ hiện khi bật. Tiêu đề nhóm báo cáo thành tiêu đề mục thay vì card rỗng. Nút kéo card chỉ hiện khi hover/focus. KPI Overview giữ nguyên (đã đúng từ MAC-01). | HTML/JS giao diện | Trung bình | 03, 04 |
+| **MAC-06** Biểu đồ ✅ | `adwDarkPlot()` trong lớp bọc Plotly đổi màu ghi cứng cho nền sáng sang nền tối; `CHART_SCALES` có thang tối; ô trống heatmap tô `--surface-2`; tải đồng thời vẽ 600 mốc bao trên thay vì 1.800. Chưa làm: gộp 15 phút + vùng max cho tải đồng thời. | JS vẽ biểu đồ | Trung bình (kiểm memory *chart-sizing-authorities*) | 02 |
 | **MAC-07** Dọn nợ CSS | Thay 180 token `--ux-color-<hex>` bằng token ngữ nghĩa, gộp lớp rule cũ/`body.adw`, bỏ `style=""` inline, cập nhật `docs/ui-guidelines.md`. | `dashboard.css`, HTML | Thấp nhưng dài, giao Codex theo đặc tả được | 01–06 |
 
 Thứ tự đề xuất: 01 → 02 → 03 → 04 → 05 → 06 → 07. Riêng 01+02+03 đã tạo ra ~80% khác biệt nhìn thấy được.
@@ -150,4 +150,4 @@ Thứ tự đề xuất: 01 → 02 → 03 → 04 → 05 → 06 → 07. Riêng 01
 
 1. Màu nhấn: **xanh hệ thống Apple `#0071E3`** (đúng chất macOS) hay giữ **cam MPT** làm accent trên nền macOS?
 2. Chuyển ô **Kết nối** xuống chân sidebar: đồng ý không?
-3. Phần **Giao diện** áp dụng ngay, bỏ nút Lưu: đồng ý không?
+3. Phần **Giao diện** áp dụng ngay, bỏ nút Lưu: đồng ý không? (đã làm ở MAC-05)

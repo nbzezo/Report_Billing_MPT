@@ -22,6 +22,10 @@ Tài liệu này là điểm tham chiếu ngắn cho mọi thay đổi UI sau đ
 - Dùng skeleton khi đọc lại dữ liệu đã lưu hoặc lọc; modal tiến độ chỉ dành cho quá trình tải/cập nhật có thể hủy.
 - Bộ lọc nằm trên toolbar (`.hb-filters`); ô Kết nối ở chân sidebar. Ở 600 px, bộ lọc mở thành sheet và sidebar thành thanh điều hướng ngang. Không được tạo tràn ngang tài liệu.
 - Tiêu đề viết sentence case, không `text-transform: uppercase`.
+- `<select>` 2–4 lựa chọn đổi chế độ xem dùng segmented control: gọi `adwSegmented(select)`. Select vẫn nằm trong DOM (id, `.value`, listener `change` giữ nguyên); đổi `.value` bằng mã thì phải tự phát `change` để nút cập nhật.
+- Bật/tắt trong Cài đặt là switch (checkbox gốc được vẽ lại bằng CSS). Cài đặt Giao diện áp dụng và lưu ngay (`mpt.appearance`, `mpt.chartColors`), không có nút Lưu; form có mật khẩu vẫn giữ nút Lưu.
+- Điều khiển phụ của card (nút kéo) chỉ hiện khi hover/focus, luôn hiện trên màn hình cảm ứng. Tiêu đề nhóm báo cáo là tiêu đề mục, không phải card.
+- Biểu đồ: lớp bọc `Plotly.react/newPlot` áp theme từ token. Ở chế độ tối, `adwDarkPlot()` tự đổi lưới, chữ xám đậm, nền trắng và nét quá tối (độ sáng < 0,18) sang màu hợp nền tối, nên biểu đồ mới không cần nhánh tối riêng. Thang heatmap dùng `CHART_SCALES` (getter theo chế độ); ô trống của heatmap tô `--surface-2`.
 
 ## Thuật ngữ
 

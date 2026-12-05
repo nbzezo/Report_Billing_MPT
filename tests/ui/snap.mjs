@@ -114,6 +114,8 @@ try {
       await page.locator('#updateReport').focus();
       await page.keyboard.press('Enter');
       if (!(await page.evaluate(() => window.__qaUpdateTriggered))) throw new Error('Luồng bàn phím chưa kích hoạt Cập nhật.');
+      // Áp bộ lọc hẹn một lần vẽ lại sau 220 ms (debounce); lần vẽ đó đóng drilldown vì dữ liệu đã đổi.
+      await page.waitForTimeout(400);
       await totalKpi.focus();
       await page.keyboard.press('Enter');
       await page.locator('#callDrilldownDialog[open]').waitFor();
@@ -238,8 +240,13 @@ try {
       if (tab === 'settings') {
         await page.locator('[data-settings-target="settingsAppearance"]').click();
         if (!(await page.locator('#settingsAppearance').isVisible()) || await page.locator('#settingsConnection').isVisible()) throw new Error('Danh mục Cài đặt không chuyển đúng nội dung cột phải.');
-        await page.locator('[data-settings-save="appearance"]').click();
+        // Giao diện áp dụng và lưu ngay khi đổi, không có nút Lưu.
+        if (await page.locator('[data-settings-save="appearance"]').count()) throw new Error('Cài đặt Giao diện vẫn còn nút Lưu.');
+        await page.locator('#colorScheme').selectOption('pastel');
         if ((await page.locator('#settingsAppearanceSaved').textContent()).trim() !== 'Đã lưu trên thiết bị này.') throw new Error('Cài đặt Giao diện chưa báo trạng thái lưu tại chỗ.');
+        if (JSON.parse(await page.evaluate(() => localStorage.getItem('mpt.chartColors'))).scheme !== 'pastel') throw new Error('Bảng màu biểu đồ chưa được lưu khi đổi.');
+        if ((await page.locator('#settingsAppearance .adw-segmented [role=radio]').count()) !== 3) throw new Error('Chế độ hiển thị chưa thành segmented control 3 lựa chọn.');
+        await page.locator('#colorScheme').selectOption('default');
       }
       if (!auditOnly) {
         await page.screenshot({ path: path.join(out, `${theme}-${tab}.png`) });
