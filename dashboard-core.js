@@ -1637,7 +1637,7 @@ function computeOperationalInsights(cube, opts){
   const ccu = cube.concurrency && cube.concurrency.ccuByTelco;
   if(ccu && ccu.meta && ccu.meta.systemPeak) dial.push(`Tải đồng thời cao nhất ${int(ccu.meta.systemPeak)} cuộc lúc ${ccu.meta.systemPeakAtISO}; ${ccu.stats.map(s=>`${s.telco} đỉnh ${int(s.peak)}`).join(', ')}.`);
   const retry = cube.retryPattern;
-  if(retry && retry.totalRetries >= 30) dial.push(`Gọi lại sau khi lỗi: ${int(retry.totalRetries)} lượt, kết nối ${p(retry.retryASR)} ${retry.retryASR < ov.connectRate-5 ? '— thấp hơn hẳn mức chung, gọi lại ngay sau lỗi ít hiệu quả' : '— tương đương mức chung'}.`);
+  if(retry && retry.totalRetries >= 30) dial.push(`Gọi lại sau cuộc không kết nối: ${int(retry.totalRetries)} lượt, kết nối ${p(retry.retryASR)} ${retry.retryASR < ov.connectRate-5 ? '— thấp hơn hẳn mức chung, gọi lại ngay sau lỗi ít hiệu quả' : '— tương đương mức chung'}.`);
   notes.dialing = dial.length ? dial : ['Không có thông tin số đích để đánh giá hiệu quả quay số.'];
 
   const cidNotes = [];

@@ -1136,11 +1136,11 @@ function updateRN_CF_KPIs(rows){
     <div id="report_retry_pattern" class="card chart-report-card retry-report-card full" data-tab="time" draggable="true">
       <div class="retry-header">
         <div>
-          <div class="retry-title">Hiệu quả gọi lại sau Lỗi / Không nghe</div>
-          <div id="retrySubtitle" class="retry-subtitle">Đo lường lượt gọi lại, khả năng kết nối và các điểm bất thường trong phạm vi lọc hiện tại.</div>
+          <div class="retry-title">Hiệu quả gọi lại sau cuộc không kết nối</div>
+          <div id="retrySubtitle" class="retry-subtitle">Cuộc không kết nối gồm Lỗi, Không nghe, Hủy và CID bị khóa. Báo cáo cho biết gọi lại vào cùng số có giúp kết nối được không.</div>
         </div>
         <div class="retry-controls">
-          <label>Khoảng retry
+          <label>Cửa sổ gọi lại
             <select id="retryWindow">
               <option value="5" selected>5 phút</option>
               <option value="15">15 phút</option>
@@ -1151,7 +1151,7 @@ function updateRN_CF_KPIs(rows){
           <label>Phạm vi
             <select id="retryScope">
               <option value="account" selected>Cùng tài khoản</option>
-              <option value="system">Toàn hệ thống</option>
+              <option value="system">Mọi tài khoản</option>
             </select>
           </label>
           <label>Cỡ mẫu tối thiểu
@@ -1171,23 +1171,40 @@ function updateRN_CF_KPIs(rows){
           </label>
         </div>
       </div>
+      <div id="retryVerdict" class="retry-verdict" hidden></div>
       <div class="retry-kpis">
-        <div class="retry-kpi"><div class="retry-kpi-label">Lượt gọi lại</div><div id="retryKpiTotal" class="retry-kpi-value">—</div><div class="retry-kpi-note">Số lần gọi lại hợp lệ</div></div>
-        <div class="retry-kpi"><div class="retry-kpi-label">Số đích được gọi lại</div><div id="retryKpiDestinations" class="retry-kpi-value">—</div><div class="retry-kpi-note">Không tính trùng số đích</div></div>
-        <div class="retry-kpi"><div class="retry-kpi-label">Gọi lại kết nối</div><div id="retryKpiConnected" class="retry-kpi-value">—</div><div class="retry-kpi-note">Lượt gọi lại kết nối thành công</div></div>
-        <div class="retry-kpi"><div class="retry-kpi-label">ASR gọi lại</div><div id="retryKpiAsr" class="retry-kpi-value">—</div><div class="retry-kpi-note">Kết nối / tổng lượt gọi lại</div></div>
-        <div class="retry-kpi"><div class="retry-kpi-label">Tỷ lệ gọi lại</div><div id="retryKpiRate" class="retry-kpi-value">—</div><div class="retry-kpi-note">Gọi lại / (Lỗi + Không nghe)</div></div>
-        <div class="retry-kpi"><div class="retry-kpi-label">Chuỗi thành công</div><div id="retryKpiChainAsr" class="retry-kpi-value">—</div><div class="retry-kpi-note">Kết quả cuối chuỗi là Kết nối</div></div>
+        <div class="retry-kpi"><div class="retry-kpi-label">Lượt gọi lại</div><div id="retryKpiTotal" class="retry-kpi-value">—</div><div class="retry-kpi-note">Cuộc gọi vào lại cùng số, ngay sau một cuộc không kết nối</div></div>
+        <div class="retry-kpi"><div class="retry-kpi-label">Số điện thoại được gọi lại</div><div id="retryKpiDestinations" class="retry-kpi-value">—</div><div class="retry-kpi-note">Mỗi số chỉ đếm một lần</div></div>
+        <div class="retry-kpi"><div class="retry-kpi-label">Gọi lại kết nối</div><div id="retryKpiConnected" class="retry-kpi-value">—</div><div class="retry-kpi-note">Lượt gọi lại có người nghe máy</div></div>
+        <div class="retry-kpi"><div class="retry-kpi-label">Tỷ lệ kết nối khi gọi lại</div><div id="retryKpiAsr" class="retry-kpi-value">—</div><div class="retry-kpi-note">Gọi lại kết nối / Lượt gọi lại</div></div>
+        <div class="retry-kpi"><div class="retry-kpi-label">Tỷ lệ được gọi lại</div><div id="retryKpiRate" class="retry-kpi-value">—</div><div class="retry-kpi-note">Lượt gọi lại / Số cuộc không kết nối</div></div>
+        <div class="retry-kpi"><div class="retry-kpi-label">Chuỗi gọi lại thành công</div><div id="retryKpiChainAsr" class="retry-kpi-value">—</div><div class="retry-kpi-note">% chuỗi mà lượt cuối kết nối được</div></div>
       </div>
+      <details class="retry-details retry-howto">
+        <summary>Cách tính và cách đọc báo cáo</summary>
+        <ul>
+          <li><b>Lượt gọi lại</b>: cuộc gọi vào cùng số điện thoại, bắt đầu trong cửa sổ gọi lại (5–60 phút, chọn ở góc phải) tính từ lúc bắt đầu cuộc trước, và cuộc trước không kết nối (Lỗi, Không nghe, Hủy hoặc CID bị khóa).</li>
+          <li><b>Phạm vi</b>: <i>Cùng tài khoản</i> chỉ nối các cuộc của cùng một tài khoản. <i>Mọi tài khoản</i> tính cả trường hợp tài khoản B gọi vào số mà tài khoản A vừa gọi không được.</li>
+          <li><b>Chuỗi gọi lại</b>: các lượt gọi lại liên tiếp vào một số. Chuỗi dừng khi kết nối được hoặc khi cuộc kế tiếp cách quá cửa sổ gọi lại. Chuỗi thành công là chuỗi có lượt cuối kết nối được.</li>
+          <li><b>Gọi lại lần 1</b> là cuộc thứ 2 vào số đó, <b>lần 2</b> là cuộc thứ 3, v.v.</li>
+          <li><b>Độ trễ</b>: từ lúc bắt đầu cuộc trước đến lúc bắt đầu lượt gọi lại, nên gồm cả thời gian đổ chuông của cuộc trước.</li>
+          <li><b>Tỷ lệ được gọi lại</b>: mỗi cuộc không kết nối có tối đa một lượt gọi lại theo sau, nên tỷ lệ không vượt 100%. Tỷ lệ cao nghĩa là gọi lại dồn dập.</li>
+          <li><b>Mức chung</b> (đường đứt nét trên biểu đồ) là tỷ lệ kết nối của mọi cuộc gọi trong phạm vi lọc. Gọi lại thấp hơn hẳn mức chung nghĩa là gọi lại sớm ít hiệu quả.</li>
+          <li><b>Cảnh báo</b> dùng ngưỡng tham chiếu: tỷ lệ kết nối khi gọi lại dưới 20% (tài khoản: dưới 15%), tỷ lệ được gọi lại từ 30%, gọi lại lần 2 trở lên từ 20% số lượt.</li>
+        </ul>
+      </details>
+      <div class="retry-section-heading">Tài khoản nào gọi lại nhiều nhất, và gọi lại có kết nối được không?</div>
+      <div id="retryRankingNote" class="retry-chart-note">Độ dài thanh là số lượt gọi lại; số ở cuối thanh là số lượt · tỷ lệ kết nối khi gọi lại.</div>
       <div id="chart_retry_pattern" class="retry-chart-main"></div>
       <div class="retry-analysis-grid">
-        <div class="retry-analysis-panel"><div class="retry-analysis-heading">Kết quả theo độ trễ</div><div id="chart_retry_delay" class="retry-analysis-chart"></div></div>
-        <div class="retry-analysis-panel"><div class="retry-analysis-heading">Hiệu quả theo lần gọi lại</div><div id="chart_retry_attempt" class="retry-analysis-chart"></div></div>
-        <div class="retry-analysis-panel"><div class="retry-analysis-heading">Xu hướng theo ngày</div><div id="chart_retry_trend" class="retry-analysis-chart"></div></div>
+        <div class="retry-analysis-panel"><div class="retry-analysis-heading">Gọi lại sau bao lâu thì kết nối?</div><div class="retry-chart-note">Mỗi cột là số lượt gọi lại theo khoảng cách tới cuộc trước; phần xanh là lượt kết nối. Chỉ có các khoảng nằm trong cửa sổ đang chọn.</div><div id="chart_retry_delay" class="retry-analysis-chart"></div></div>
+        <div class="retry-analysis-panel"><div class="retry-analysis-heading">Gọi lại nhiều lần có còn hiệu quả?</div><div class="retry-chart-note">Cột là số lượt (trục trái), đường là tỷ lệ kết nối (trục phải). Gọi lại lần 1 là cuộc thứ 2 vào cùng số.</div><div id="chart_retry_attempt" class="retry-analysis-chart"></div></div>
+        <div class="retry-analysis-panel"><div class="retry-analysis-heading">Gọi lại theo ngày</div><div class="retry-chart-note">Cột là số lượt gọi lại (trục trái), đường là tỷ lệ kết nối khi gọi lại (trục phải).</div><div id="chart_retry_trend" class="retry-analysis-chart"></div></div>
         <div class="retry-analysis-panel">
-          <div class="retry-analysis-heading">Phân tích chiều dữ liệu
-            <select id="retryDimension"><option value="telco">Nhà mạng</option><option value="prefix">Đầu số</option><option value="hour">Khung giờ</option></select>
+          <div class="retry-analysis-heading">Gọi lại theo nhóm
+            <select id="retryDimension" aria-label="Nhóm theo"><option value="telco">Nhà mạng</option><option value="prefix">Đầu số</option><option value="hour">Khung giờ</option></select>
           </div>
+          <div class="retry-chart-note">Cột là số lượt gọi lại (trục trái), điểm là tỷ lệ kết nối (trục phải). Hiện tối đa 12 nhóm nhiều lượt nhất.</div>
           <div id="chart_retry_dimension" class="retry-analysis-chart"></div>
         </div>
       </div>
@@ -1197,7 +1214,7 @@ function updateRN_CF_KPIs(rows){
         <div class="u-inline-42f5a084"><button id="retryExportCsv" type="button">Xuất CSV</button></div>
         <div class="retry-table-scroll">
           <table id="retryDataTable" class="retry-table">
-            <thead><tr><th>Tài khoản</th><th class="num">Gọi lại</th><th class="num">Kết nối</th><th class="num">ASR gọi lại</th><th class="num">Số đích</th><th class="num">Chuỗi gọi lại</th><th class="num">Chuỗi thành công</th><th class="num">ASR chuỗi</th><th class="num">Gọi lại lần 2+</th></tr></thead>
+            <thead><tr><th>Tài khoản</th><th class="num">Lượt gọi lại</th><th class="num">Kết nối</th><th class="num">Tỷ lệ kết nối</th><th class="num">Số điện thoại</th><th class="num">Chuỗi gọi lại</th><th class="num">Chuỗi thành công</th><th class="num">% chuỗi thành công</th><th class="num">Gọi lại lần 2+</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -1883,32 +1900,41 @@ function plotRetryRanking(analysis,config,colors){
     const connected=rest.reduce((sum,item)=>sum+item.retryConnected,0);
     visible.push({name:`Khác (${rest.length} tài khoản)`,retries,retryConnected:connected,retryASR:retries?+(connected*100/retries).toFixed(2):0});
   }
+  const note=document.getElementById('retryRankingNote');
+  if(note) note.textContent=`Độ dài thanh là số lượt gọi lại; số ở cuối thanh là số lượt · tỷ lệ kết nối khi gọi lại. Chỉ hiện tài khoản có từ ${config.minSample} lượt gọi lại; tài khoản ngoài ${config.topN} đầu gộp vào "Khác".`;
   if(!visible.length) return showNoData('chart_retry_pattern',`Không có tài khoản đạt tối thiểu ${config.minSample} lượt gọi lại`);
   const names=visible.map(item=>item.name);
   const retries=visible.map(item=>item.retries);
-  const asrs=visible.map(item=>item.retryASR);
-  const traces=[
-    {
-      x:retries,y:names,type:'bar',orientation:'h',name:'Lượt gọi lại',
-      marker:{color:CHART_SEMANTIC.Warning},text:retries.map(value=>value.toLocaleString('vi-VN')),textposition:'outside',
-      customdata:visible.map(item=>[item.retryConnected,item.retryASR]),
-      hovertemplate:`<b>%{y}</b><br>Gọi lại: %{x:,}<br>${statusLabel('Connected')}: %{customdata[0]:,}<br>ASR gọi lại: %{customdata[1]:.2f}%<extra></extra>`
-    },
-    {
-      x:asrs,y:names,type:'scatter',mode:'markers',name:'ASR gọi lại',
-      marker:{size:11,color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,symbol:'diamond',line:{color:uiColor('--surface'),width:1}},
-      xaxis:'x2',customdata:retries,
-      hovertemplate:'<b>%{y}</b><br>ASR gọi lại: %{x:.2f}%<br>Cỡ mẫu: %{customdata:,}<extra></extra>'
-    }
-  ];
-  Plotly.react('chart_retry_pattern',traces,{
-    height:Math.max(390,names.length*38+150),margin:{l:150,r:68,t:68,b:58},
-    xaxis:{title:'Lượt gọi lại',domain:[0,1],rangemode:'tozero',gridcolor:uiColor('--border'),zeroline:false},
-    xaxis2:{title:'ASR gọi lại',overlaying:'x',side:'top',range:[0,100],ticksuffix:'%',showgrid:false,zeroline:false},
+  // Một trục duy nhất: tỷ lệ kết nối ghi thẳng trên thanh, tránh hai trục ngang chồng nhau dễ đọc nhầm.
+  Plotly.react('chart_retry_pattern',[{
+    x:retries,y:names,type:'bar',orientation:'h',name:'Lượt gọi lại',
+    marker:{color:CHART_SEMANTIC.Warning},
+    text:visible.map(item=>`${item.retries.toLocaleString('vi-VN')} · ${UIFormat.pct(item.retryASR,1)}`),textposition:'outside',cliponaxis:false,
+    customdata:visible.map(item=>[item.retryConnected,item.retryASR]),
+    hovertemplate:`<b>%{y}</b><br>Lượt gọi lại: %{x:,}<br>${statusLabel('Connected')}: %{customdata[0]:,}<br>Tỷ lệ kết nối khi gọi lại: %{customdata[1]:.2f}%<extra></extra>`
+  }],{
+    height:Math.max(390,names.length*38+110),margin:{l:150,r:110,t:16,b:58},showlegend:false,
+    xaxis:{title:'Lượt gọi lại',rangemode:'tozero',gridcolor:uiColor('--border'),zeroline:false},
     yaxis:{type:'category',automargin:true,autorange:'reversed'},
-    legend:{orientation:'h',x:0,y:1.2},hovermode:'closest',bargap:.34,
+    hovermode:'closest',bargap:.34,
     paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)'
   },retryPlotConfig());
+}
+
+// Tỷ lệ kết nối của mọi cuộc trong phạm vi lọc — mốc so sánh "gọi lại có đáng không".
+function retryBaseRate(){
+  const ov=(dashState.cube && dashState.cube.overview) || (retryLastRows.length ? aggregateOverview(retryLastRows) : null);
+  return ov && Number.isFinite(Number(ov.connectRate)) ? Number(ov.connectRate) : null;
+}
+
+function retryBaselineLayout(){
+  const base=retryBaseRate();
+  if(base===null) return {};
+  const color=uiColor('--text-2');
+  return {
+    shapes:[{type:'line',xref:'paper',x0:0,x1:1,yref:'y2',y0:base,y1:base,line:{dash:'dash',color,width:1}}],
+    annotations:[{xref:'paper',x:1,xanchor:'right',yref:'y2',y:base,yshift:9,showarrow:false,text:`Mức chung ${UIFormat.pct(base,1)}`,font:{size:11,color}}]
+  };
 }
 
 function plotRetryDelay(analysis,colors){
@@ -1936,12 +1962,15 @@ function plotRetryAttempts(analysis,colors){
   const lookup=new Map(rows.map(row=>[row.key,row]));
   const totals=order.map(label=>lookup.get(label).retries);
   const asrs=order.map(label=>lookup.get(label).asr);
+  // Khóa "Lần 1/2/3+" đến từ cube (JS và Rust); chỉ đổi chữ khi hiển thị.
+  const labels=order.map(label=>`Gọi lại ${label.toLowerCase()}`);
   Plotly.react('chart_retry_attempt',[
-    {x:order,y:totals,type:'bar',name:'Gọi lại',marker:{color:CHART_SEMANTIC.Warning},text:totals.map(String),textposition:'outside'},
-    {x:order,y:asrs,type:'scatter',mode:'lines+markers',name:'ASR',yaxis:'y2',line:{color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,width:2},marker:{size:8},hovertemplate:'%{x}<br>ASR: %{y:.2f}%<extra></extra>'}
+    {x:labels,y:totals,type:'bar',name:'Lượt gọi lại',marker:{color:CHART_SEMANTIC.Warning},text:totals.map(value=>value.toLocaleString('vi-VN')),textposition:'outside',cliponaxis:false},
+    {x:labels,y:asrs,type:'scatter',mode:'lines+markers',name:'Tỷ lệ kết nối',yaxis:'y2',line:{color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,width:2},marker:{size:8},hovertemplate:'%{x}<br>Tỷ lệ kết nối: %{y:.2f}%<extra></extra>'}
   ],{
+    ...retryBaselineLayout(),
     height:300,margin:{l:48,r:52,t:40,b:48},
-    yaxis:{title:'Lượt gọi lại',rangemode:'tozero'},yaxis2:{title:'ASR',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false},
+    yaxis:{title:'Lượt gọi lại',rangemode:'tozero'},yaxis2:{title:'Tỷ lệ kết nối',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false},
     legend:{orientation:'h',x:0,y:1.16},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)'
   },retryPlotConfig());
 }
@@ -1950,12 +1979,13 @@ function plotRetryTrend(analysis,colors){
   const rows=retryEventRows(analysis,'date').sort((a,b)=>a.key.localeCompare(b.key));
   if(!rows.length) return showNoData('chart_retry_trend','Không có dữ liệu');
   Plotly.react('chart_retry_trend',[
-    {x:rows.map(row=>row.key),y:rows.map(row=>row.retries),type:'bar',name:'Gọi lại',marker:{color:CHART_SEMANTIC.Warning}},
-    {x:rows.map(row=>row.key),y:rows.map(row=>row.asr),type:'scatter',mode:'lines+markers',name:'ASR',yaxis:'y2',line:{color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,width:2},hovertemplate:'%{x}<br>ASR: %{y:.2f}%<extra></extra>'}
+    {x:rows.map(row=>row.key),y:rows.map(row=>row.retries),type:'bar',name:'Lượt gọi lại',marker:{color:CHART_SEMANTIC.Warning}},
+    {x:rows.map(row=>row.key),y:rows.map(row=>row.asr),type:'scatter',mode:'lines+markers',name:'Tỷ lệ kết nối',yaxis:'y2',line:{color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,width:2},hovertemplate:'%{x}<br>Tỷ lệ kết nối: %{y:.2f}%<extra></extra>'}
   ],{
+    ...retryBaselineLayout(),
     height:300,margin:{l:48,r:52,t:40,b:58},
     xaxis:{type:'category',automargin:true},yaxis:{title:'Lượt gọi lại',rangemode:'tozero'},
-    yaxis2:{title:'ASR',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false},
+    yaxis2:{title:'Tỷ lệ kết nối',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false},
     legend:{orientation:'h',x:0,y:1.16},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)'
   },retryPlotConfig());
 }
@@ -1965,12 +1995,13 @@ function plotRetryDimension(analysis,dimension,colors){
   rows=dimension==='hour'?rows.sort((a,b)=>a.key.localeCompare(b.key)):rows.sort((a,b)=>b.retries-a.retries).slice(0,12);
   if(!rows.length) return showNoData('chart_retry_dimension','Không có dữ liệu');
   Plotly.react('chart_retry_dimension',[
-    {x:rows.map(row=>row.key),y:rows.map(row=>row.retries),type:'bar',name:'Gọi lại',marker:{color:CHART_SEMANTIC.Warning}},
-    {x:rows.map(row=>row.key),y:rows.map(row=>row.asr),type:'scatter',mode:'markers',name:'ASR',yaxis:'y2',marker:{color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,size:8,symbol:'diamond'},hovertemplate:'%{x}<br>ASR: %{y:.2f}%<extra></extra>'}
+    {x:rows.map(row=>row.key),y:rows.map(row=>row.retries),type:'bar',name:'Lượt gọi lại',marker:{color:CHART_SEMANTIC.Warning}},
+    {x:rows.map(row=>row.key),y:rows.map(row=>row.asr),type:'scatter',mode:'markers',name:'Tỷ lệ kết nối',yaxis:'y2',marker:{color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,size:8,symbol:'diamond'},hovertemplate:'%{x}<br>Tỷ lệ kết nối: %{y:.2f}%<extra></extra>'}
   ],{
+    ...retryBaselineLayout(),
     height:300,margin:{l:48,r:52,t:40,b:72},
     xaxis:{type:'category',automargin:true,tickangle:dimension==='hour'?-45:0},yaxis:{title:'Lượt gọi lại',rangemode:'tozero'},
-    yaxis2:{title:'ASR',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false},
+    yaxis2:{title:'Tỷ lệ kết nối',overlaying:'y',side:'right',range:[0,100],ticksuffix:'%',showgrid:false},
     legend:{orientation:'h',x:0,y:1.16},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)'
   },retryPlotConfig());
 }
@@ -1997,15 +2028,16 @@ function renderRetryAlerts(analysis,config){
   const el=document.getElementById('retryAlerts');
   if(!el) return;
   const alerts=[];
-  if(analysis.totalRetries<config.minSample) alerts.push(`Cỡ mẫu thấp: chỉ có ${analysis.totalRetries.toLocaleString('vi-VN')} lượt gọi lại.`);
-  if(analysis.totalRetries>=20 && analysis.retryASR<20) alerts.push(`ASR gọi lại thấp (${analysis.retryASR.toLocaleString('vi-VN')}%), cần rà soát thời điểm và danh sách gọi lại.`);
-  if(analysis.retryRate>=30) alerts.push(`Tỷ lệ gọi lại cao (${analysis.retryRate.toLocaleString('vi-VN')}%), có dấu hiệu gọi lặp nhiều sau trạng thái ${statusLabel('Fail')}/${statusLabel('No Answer')}.`);
+  const n=value=>value.toLocaleString('vi-VN');
+  if(analysis.totalRetries<config.minSample) alerts.push(`Cỡ mẫu thấp: chỉ có ${n(analysis.totalRetries)} lượt gọi lại (dưới mức tối thiểu ${config.minSample} đang chọn), các tỷ lệ chưa đủ tin cậy.`);
+  if(analysis.totalRetries>=20 && analysis.retryASR<20) alerts.push(`Gọi lại chỉ kết nối ${UIFormat.pct(analysis.retryASR,1)} (ngưỡng cảnh báo: dưới 20%). Nên giãn cách lâu hơn trước khi gọi lại, hoặc bỏ các số đã không kết nối nhiều lần.`);
+  if(analysis.retryRate>=30) alerts.push(`${UIFormat.pct(analysis.retryRate,1)} cuộc không kết nối bị gọi lại ngay trong ${config.windowMinutes} phút (ngưỡng cảnh báo: từ 30%). Gọi dồn dập làm tăng rủi ro CID bị khóa; nên giãn cách.`);
   const repeated=retryRepeatedCount(analysis);
   const repeatedRate=analysis.totalRetries?repeated*100/analysis.totalRetries:0;
-  if(analysis.totalRetries>=20 && repeatedRate>=20) alerts.push(`${UIFormat.pct(repeatedRate,1)} lượt gọi lại là lần thứ 2 trở lên.`);
+  if(analysis.totalRetries>=20 && repeatedRate>=20) alerts.push(`${UIFormat.pct(repeatedRate,1)} lượt gọi lại là lần thứ 2 trở lên (ngưỡng cảnh báo: từ 20%). Nên giới hạn số lần gọi lại cho mỗi số.`);
   const weakAccount=analysis.accArr.find(item=>item.retries>=config.minSample&&item.retryASR<15);
-  if(weakAccount) alerts.push(`${weakAccount.name}: ${weakAccount.retries} lượt gọi lại nhưng ASR chỉ ${weakAccount.retryASR}%.`);
-  if(!alerts.length) el.innerHTML='<div class="retry-alert good">Chưa phát hiện bất thường gọi lại theo các ngưỡng tham chiếu.</div>';
+  if(weakAccount) alerts.push(`Tài khoản ${weakAccount.name}: ${n(weakAccount.retries)} lượt gọi lại, chỉ ${UIFormat.pct(weakAccount.retryASR,1)} kết nối (ngưỡng cảnh báo: dưới 15%). Nên kiểm tra danh sách số và lịch gọi của tài khoản này.`);
+  if(!alerts.length) el.innerHTML='<div class="retry-alert good">Không có cảnh báo: gọi lại kết nối từ 20%, tỷ lệ được gọi lại dưới 30%, gọi lại lần 2 trở lên dưới 20% số lượt.</div>';
   else el.innerHTML=alerts.map(text=>`<div class="retry-alert">${reportTableEscape(text)}</div>`).join('');
 }
 
@@ -2014,6 +2046,24 @@ function clearRetryReport(message){
   setRetryKpis({totalRetries:0,uniqueDestinations:0,retryConnected:0,retryASR:0,retryRate:0,chainASR:0});
   renderRetryTable({accArr:[]});
   const alerts=document.getElementById('retryAlerts'); if(alerts) alerts.innerHTML='';
+  const verdict=document.getElementById('retryVerdict'); if(verdict) verdict.hidden=true;
+}
+
+// Một câu kết luận ở đầu card: gọi lại có kết nối tốt hơn mức chung không.
+function renderRetryVerdict(analysis,config){
+  const el=document.getElementById('retryVerdict');
+  if(!el) return;
+  const base=retryBaseRate();
+  const chain=`${UIFormat.pct(analysis.chainASR,1)} chuỗi gọi lại kết thúc bằng kết nối.`;
+  let tone='', text;
+  if(analysis.totalRetries<config.minSample) text=`Chưa đủ dữ liệu để kết luận: mới có ${analysis.totalRetries.toLocaleString('vi-VN')} lượt gọi lại.`;
+  else if(base===null) text=`Gọi lại kết nối ${UIFormat.pct(analysis.retryASR,1)}. ${chain}`;
+  else if(analysis.retryASR<base-5){ tone='bad'; text=`Gọi lại kết nối ${UIFormat.pct(analysis.retryASR,1)}, thấp hơn mức chung ${UIFormat.pct(base,1)}: gọi lại trong ${config.windowMinutes} phút sau cuộc không kết nối ít hiệu quả, nên giãn cách lâu hơn. ${chain}`; }
+  else if(analysis.retryASR>base+5){ tone='good'; text=`Gọi lại kết nối ${UIFormat.pct(analysis.retryASR,1)}, cao hơn mức chung ${UIFormat.pct(base,1)}: gọi lại đang có hiệu quả. ${chain}`; }
+  else text=`Gọi lại kết nối ${UIFormat.pct(analysis.retryASR,1)}, tương đương mức chung ${UIFormat.pct(base,1)}. ${chain}`;
+  el.className=`retry-verdict${tone?' '+tone:''}`;
+  el.textContent=text;
+  el.hidden=false;
 }
 
 function plotRetryPattern(rows,colors){
@@ -2025,9 +2075,10 @@ function plotRetryPattern(rows,colors){
   const analysis=(dashState.cube && dashState.cube.retryPattern) || computeRetryPattern(retryLastRows,config.windowMinutes,config.scope);
   retryLastAnalysis=analysis;
   const subtitle=document.getElementById('retrySubtitle');
-  if(subtitle) subtitle.textContent=`Gọi lại trong ${config.windowMinutes} phút • ${config.scope==='account'?'Chỉ nối các cuộc cùng tài khoản':'Nối cuộc gọi trên toàn hệ thống'} • ${analysis.eligibleFailures.toLocaleString('vi-VN')} cuộc ${statusLabel('Fail')}/${statusLabel('No Answer')} trong phạm vi lọc`;
+  if(subtitle) subtitle.textContent=`Gọi lại trong ${config.windowMinutes} phút • ${config.scope==='account'?'Chỉ nối các cuộc cùng tài khoản':'Nối cuộc gọi của mọi tài khoản'} • ${analysis.eligibleFailures.toLocaleString('vi-VN')} cuộc không kết nối (Lỗi, Không nghe, Hủy, CID bị khóa) trong phạm vi lọc`;
   if(!analysis.totalRetries){ clearRetryReport('Không phát hiện lượt gọi lại theo cấu hình hiện tại'); return; }
   setRetryKpis(analysis);
+  renderRetryVerdict(analysis,config);
   plotRetryRanking(analysis,config,colors);
   plotRetryDelay(analysis,colors);
   plotRetryAttempts(analysis,colors);
@@ -2039,7 +2090,7 @@ function plotRetryPattern(rows,colors){
 
 function exportRetryCsv(){
   if(!retryLastAnalysis||!retryLastAnalysis.accArr.length) return toast('Không thể xuất CSV vì chưa có dữ liệu gọi lại. Hãy điều chỉnh bộ lọc rồi thử lại.', true);
-  const header=['Tài khoản','Lượt gọi lại','Kết nối','ASR gọi lại (%)','Số đích duy nhất','Chuỗi gọi lại','Chuỗi thành công','ASR chuỗi (%)','Lượt gọi lại lần 2+'];
+  const header=['Tài khoản','Lượt gọi lại','Kết nối','Tỷ lệ kết nối khi gọi lại (%)','Số điện thoại được gọi lại','Chuỗi gọi lại','Chuỗi thành công','% chuỗi thành công','Lượt gọi lại lần 2+'];
   const body=retryLastAnalysis.accArr.map(item=>[item.name,item.retries,item.retryConnected,item.retryASR,item.uniqueDestinations,item.chains,item.successfulChains,item.chainASR,item.retry2Plus]);
   const csv=[header,...body].map(row=>row.map(value=>JSON.stringify(value??'')).join(',')).join('\n');
   downloadTextFile(`retry_report_${localISODate()}.csv`,csv);

@@ -286,6 +286,14 @@
   .retry-kpi-label{font-size:12px;font-weight:800;color:var(--text-2);text-transform:uppercase;letter-spacing:.035em}
   .retry-kpi-value{margin-top:4px;font-size:20px;line-height:1;font-weight:850;color:var(--text);font-variant-numeric:tabular-nums}
   .retry-kpi-note{margin-top:4px;font-size:12px;color:var(--text-2)}
+  .retry-verdict{margin:12px 16px 0;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:13px;font-weight:700;color:var(--text)}
+  .retry-verdict.bad{background:var(--st-noanswer-bg);color:var(--st-noanswer-fg)}
+  .retry-verdict.good{color:var(--st-connected-fg)}
+  .retry-howto{margin-top:12px}
+  .retry-howto ul{margin:4px 0 0;padding-left:18px;font-size:12px;line-height:1.55;color:var(--text-2)}
+  .retry-section-heading{padding:12px 16px 0;font-size:13px;font-weight:850;color:var(--text)}
+  .retry-chart-note{padding:3px 12px 0;font-size:12px;line-height:1.45;color:var(--text-2)}
+  #retryRankingNote{padding:3px 16px 0}
   .retry-chart-main{height:400px;min-height:400px}
   .retry-analysis-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 16px 14px}
   .retry-analysis-panel{min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
