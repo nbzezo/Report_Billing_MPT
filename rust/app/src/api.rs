@@ -181,7 +181,7 @@ pub async fn report_bundle(State(s): State<Arc<AppState>>, req: Request) -> Resp
     };
     if let Some(meta) = result.get_mut("meta").and_then(Value::as_object_mut) {
         meta.insert("cache".into(), json!(cache));
-        for k in ["lastCall", "syncedAt", "missingDays"] {
+        for k in ["lastCall", "syncedAt", "missingDays", "missingAccounts"] {
             meta.insert(k.into(), summary[k].clone());
         }
     }

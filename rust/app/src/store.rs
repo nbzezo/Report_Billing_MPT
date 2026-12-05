@@ -289,10 +289,14 @@ impl Store {
             Self::sync_times(&db, &s("profile_id"), &scopes, &s("from_day"), &s("to_day"))
                 .map_err(|e| e.to_string())?;
         let mut missing = Vec::new();
+        let mut missing_scope = vec![false; scopes.len()];
         let mut synced: Vec<When> = Vec::new();
         for (day, times) in coverage {
             if times.iter().any(Option::is_none) {
                 missing.push(day);
+            }
+            for (flag, t) in missing_scope.iter_mut().zip(&times) {
+                *flag |= t.is_none();
             }
             synced.extend(times.into_iter().flatten());
         }
@@ -313,7 +317,8 @@ impl Store {
             _ => return Err("can't compare offset-naive and offset-aware datetimes".into()),
         };
         Ok(
-            json!({ "rows": rows, "lastCall": last.unwrap_or_default(), "syncedAt": oldest.map(iso_seconds).unwrap_or_default(), "missingDays": missing }),
+            json!({ "rows": rows, "lastCall": last.unwrap_or_default(), "syncedAt": oldest.map(iso_seconds).unwrap_or_default(), "missingDays": missing,
+                "missingAccounts": scopes.iter().zip(&missing_scope).filter(|(s, m)| **m && s.as_str() != "*").map(|(s, _)| s).collect::<Vec<_>>() }),
         )
     }
 
@@ -520,6 +525,37 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::py_float;
+
+    #[test]
+    fn scope_summary_names_accounts_not_synced() {
+        let root = std::env::temp_dir().join(format!("mpt-scope-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let store = super::Store::new(&root);
+        let db = store.connect().unwrap();
+        db.execute_batch(
+            "CREATE TABLE call_records (profile_id TEXT, account_id TEXT, start_stamp TEXT);
+             CREATE TABLE sync_partitions (profile_id TEXT, account_scope TEXT, day TEXT, status TEXT, completed_at TEXT);
+             CREATE TABLE sync_days (profile_id TEXT, account_scope TEXT, day TEXT, synced_at TEXT);
+             INSERT INTO sync_partitions VALUES ('p','514','2026-12-04','complete','2026-12-05T10:00:00+07:00'),
+               ('p','514','2026-12-05','complete','2026-12-05T10:00:00+07:00'),
+               ('p','565','2026-12-05','complete','2026-12-05T10:00:00+07:00');",
+        )
+        .unwrap();
+        let params: serde_json::Map<String, serde_json::Value> = serde_json::from_str(
+            r#"{"profile_id":"p","from_day":"2026-12-04","to_day":"2026-12-05","account_id":"514,565,566"}"#,
+        )
+        .unwrap();
+        let scopes: Vec<String> = ["514", "565", "566"].map(String::from).to_vec();
+        let out = store.scope_summary(&params, &scopes).unwrap();
+        drop(db);
+        let _ = std::fs::remove_dir_all(&root);
+        // 565 thiếu ngày 04, 566 chưa tải ngày nào; 514 đủ.
+        assert_eq!(out["missingAccounts"], serde_json::json!(["565", "566"]));
+        assert_eq!(
+            out["missingDays"],
+            serde_json::json!(["2026-12-04", "2026-12-05"])
+        );
+    }
 
     #[test]
     fn float_repr_like_python() {

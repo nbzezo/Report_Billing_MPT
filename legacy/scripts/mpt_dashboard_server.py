@@ -1643,6 +1643,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 "lastCall": summary["lastCall"],
                 "syncedAt": summary["syncedAt"],
                 "missingDays": summary["missingDays"],
+                "missingAccounts": summary["missingAccounts"],
             })
             self.set_export_progress(job_id, 1, 1, "", stage="finalize", percent=92)
             self.json_response(result)

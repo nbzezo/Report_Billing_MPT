@@ -3162,14 +3162,16 @@ let accountNameMap = { "351": "VCLASS BOT" }; // ví dụ mặc định
 // CID (đã normalizeCidNational) -> {account_id, routing_id, routing_name, gateway, telco_status}
 // Nạp từ /api/gateway-cids khi chọn kết nối MPT; enrichData join qua caller_id_number.
 let gatewayCidIndex = {};
+let gatewayCidBuiltAt = '';
 async function loadGatewayCids(rerender){
   const pid = (typeof mptActiveProfileId !== 'undefined') ? mptActiveProfileId : '';
-  if(!pid){ gatewayCidIndex = {}; return; }
+  if(!pid){ gatewayCidIndex = {}; gatewayCidBuiltAt = ''; return; }
   try{
     const res = await fetch('/api/gateway-cids?profile_id=' + encodeURIComponent(pid));
     const d = await res.json();
     gatewayCidIndex = (d && d.index && typeof d.index === 'object') ? d.index : {};
-  }catch(_){ gatewayCidIndex = {}; }
+    gatewayCidBuiltAt = (d && d.builtAt) || '';
+  }catch(_){ gatewayCidIndex = {}; gatewayCidBuiltAt = ''; }
   if(rerender && typeof rawData !== 'undefined' && rawData && rawData.length){
     try{
       if(dashWorker.available()){
@@ -7560,6 +7562,32 @@ async function autoMapGateway(){
   finally{ clearInterval(poll); gwMapState.busy = false; renderGatewayMapPanel(); }
 }
 
+// Tự đồng bộ Gateway ↔ tài khoản khi chọn kết nối: chưa đồng bộ lần nào hoặc đã cũ quá 24 giờ
+// thì chạy automap (routing/monitoring + tải CID) ở nền. Mỗi kết nối thử tối đa một lần mỗi phiên
+// để lỗi (mất mạng, MPT không có routing) không báo lặp lại.
+const GW_AUTO_MAX_AGE_MS = 24 * 3600 * 1000;
+const gwAutoTried = new Set();
+async function autoSyncGatewayIfStale(){
+  const pid = gwProfileId();
+  if(!pid || gwAutoTried.has(pid) || gwMapState.busy) return;
+  const built = Date.parse(gatewayCidBuiltAt || '');
+  if(built && Date.now() - built < GW_AUTO_MAX_AGE_MS) return;
+  gwAutoTried.add(pid);
+  try{
+    const res = await fetch('/api/gateway-automap?profile_id=' + encodeURIComponent(pid));
+    const d = await res.json();
+    if(!res.ok || (d && d.error)) throw new Error((d && d.error) || `HTTP ${res.status}`);
+    if(gwProfileId() !== pid) return;
+    gwMapState.loaded = false;
+    renderGatewayMapPanel();
+    await loadGatewayCids(true);
+    // Routing chưa khớp tên tài khoản là bình thường (xem ở nút "Tự động từ routing/monitoring"): không báo mỗi ngày.
+    if(d.added) toast(`Đã tự đồng bộ Gateway: thêm ${d.added} cặp tài khoản–routing mới.`);
+  }catch(e){
+    if(gwProfileId() === pid) toast('Không tự đồng bộ được Gateway: ' + ((e && e.message) || e), true);
+  }
+}
+
 async function syncGateway(){
   const pid = gwProfileId();
   if(!pid){ toast('Hãy chọn kết nối MPT trước.', true); return; }
@@ -10612,7 +10640,7 @@ async function loadServerReportBundle(dataUrl, updateBrowserUrl=false){
     const body=await response.json();
     if(!body||!body.meta||!body.cube) throw new Error('Backend không trả về report bundle hợp lệ.');
     const meta=body.meta;
-    lastReportMeta={cache:meta.cache||'',lastCall:meta.lastCall||'',syncedAt:meta.syncedAt||'',missingDays:meta.missingDays||[]};
+    lastReportMeta={cache:meta.cache||'',lastCall:meta.lastCall||'',syncedAt:meta.syncedAt||'',missingDays:meta.missingDays||[],missingAccounts:meta.missingAccounts||[]};
     let rows=Array.isArray(body.rows)?body.rows:[];
     let ing=null;
     if(dashWorker.available()){
@@ -10992,7 +11020,7 @@ async function mptSelectProfile(profileId,loadAccounts=true){
     return;
   }
   if(loadAccounts) await mptFetchAccounts(false);
-  loadGatewayCids(true).catch(()=>{});
+  loadGatewayCids(true).then(autoSyncGatewayIfStale).catch(()=>{});
   updateDatabaseStatus();
 }
 
@@ -11120,11 +11148,17 @@ function relativeFreshness(value){
   if(hours<24) return `${hours} giờ trước`;
   return UIFormat.dateTime(value);
 }
+function missingAccountNames(meta){ return (meta?.missingAccounts||[]).map(id=>String(getAccountNameForId(id))); }
 function updateDataFreshnessSummary(meta,rows){
   const target=document.getElementById('dataFreshnessSummary');
   if(!target) return;
   const missing=meta?.missingDays||[];
+  const missingAccounts=missingAccountNames(meta);
   target.classList.toggle('warn',missing.length>0);
+  target.title=missingAccounts.length?'Chưa tải đủ từ MPT: '+missingAccounts.join(', '):'';
+  // Chọn tài khoản rồi bấm Xem chỉ đọc DB: ghi tên tài khoản chưa tải để người dùng biết cần bấm Cập nhật.
+  if(missingAccounts.length===1){ target.textContent=`${missingAccounts[0]} chưa tải đủ · bấm Cập nhật`; return; }
+  if(missingAccounts.length){ target.textContent=`${missingAccounts.length} tài khoản chưa tải đủ · bấm Cập nhật`; return; }
   if(missing.length){ target.textContent=`Thiếu ${missing.length} ngày · bấm Cập nhật`; return; }
   if(!meta){ target.textContent=rows?`Dữ liệu từ tệp · ${UIFormat.int(rows)} dòng`:'Chưa có dữ liệu'; return; }
   if(!meta.lastCall){ target.textContent='Chưa có dữ liệu'; return; }
@@ -11150,12 +11184,15 @@ function showDataFreshness(meta,rows){
     ['Cập nhật từ MPT lúc',meta.syncedAt?formatVnDateTime(meta.syncedAt):'Chưa từng',!meta.syncedAt],
   ];
   if(missing.length) items.push(['Ngày chưa tải',missing.map(formatVnDate).join(', '),true]);
+  const missingAccounts=missingAccountNames(meta);
+  if(missingAccounts.length) items.push(['Tài khoản chưa tải đủ',missingAccounts.length>20?missingAccounts.slice(0,20).join(', ')+` … và ${missingAccounts.length-20} tài khoản khác`:missingAccounts.join(', '),true]);
   list.replaceChildren(...items.flatMap(([label,value,warn])=>{
     const dt=document.createElement('dt'); dt.textContent=label;
     const dd=document.createElement('dd'); dd.textContent=value; if(warn) dd.className='warn';
     return [dt,dd];
   }));
   if(!rows&&!meta.syncedAt) hint.textContent='DB chưa có dữ liệu cho bộ lọc này. Bấm “Cập nhật” để tải từ MPT.';
+  else if(missingAccounts.length) hint.textContent=`${missingAccounts.length} tài khoản đang chọn chưa tải đủ từ MPT nên báo cáo thiếu hoặc chưa có số liệu của chúng. Bấm “Cập nhật” để tải bổ sung.`;
   else if(missing.length) hint.textContent=`Còn ${missing.length} ngày chưa tải từ MPT nên số liệu chưa đủ. Bấm “Cập nhật” để tải bổ sung.`;
   else if(to>=today) hint.textContent='Khoảng lọc có ngày hôm nay: dữ liệu chỉ tới thời điểm cập nhật ở trên. Bấm “Cập nhật” để lấy cuộc gọi mới nhất.';
   else hint.textContent='Dữ liệu của bộ lọc này đã đủ trong DB.';

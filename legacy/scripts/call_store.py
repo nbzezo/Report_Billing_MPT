@@ -591,7 +591,7 @@ class CallStore:
         from_day, to_day = params.get("from_day", ""), params.get("to_day", "")
         scopes = account_scopes or ["*"]
         where, values = self._where(params)
-        missing, synced_times = [], []
+        missing, synced_times, missing_scopes = [], [], set()
         with self.connect() as db:
             row = db.execute(
                 "SELECT COUNT(*) AS rows, MAX(start_stamp) AS last_call FROM call_records WHERE " + where,
@@ -603,12 +603,15 @@ class CallStore:
             for day, times in coverage.items():
                 if any(t is None for t in times):
                     missing.append(day)
+                missing_scopes.update(s for s, t in zip(scopes, times) if t is None)
                 synced_times.extend(t for t in times if t is not None)
         # Oldest sync of the range = how fresh the WHOLE filter is guaranteed to be.
         return {
             "rows": row["rows"], "lastCall": row["last_call"] or "",
             "syncedAt": min(synced_times).isoformat(timespec="seconds") if synced_times else "",
             "missingDays": missing,
+            # Tài khoản thiếu ít nhất một ngày: giao diện ghi tên để người dùng biết cần Cập nhật.
+            "missingAccounts": [s for s in scopes if s in missing_scopes and s != "*"],
         }
 
     def ingest_csv(self, profile_id, csv_bytes, account_names, account_scopes,
