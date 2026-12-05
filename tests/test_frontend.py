@@ -366,6 +366,14 @@ class FrontendRegressionTests(unittest.TestCase):
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b", css.split(token_end, 1)[1]), [])
         self.assertLessEqual(len(re.findall(r"#[0-9a-fA-F]{3,8}\b", html + core)), 10)
 
+    def test_mac07_tokens_are_named_by_role_not_hex(self):
+        html = (ROOT / "V2_0_Call_Dashboard_MPT.html").read_text(encoding="utf-8")
+        css = (ROOT / "dashboard.css").read_text(encoding="utf-8")
+        self.assertNotIn("--ux-color-", css + html)
+        for token in ("--chart-cat-1:", "--chart-pastel-1:", "--paper-bg:", "--toast-bg:", ".tone-bad{", ".tone-good{"):
+            self.assertIn(token, css)
+        self.assertLessEqual(len(re.findall(r'style="[^"]*"', html)), 12)
+
     def test_responsive_layout_covers_tablet_and_mobile_breakpoints(self):
         for token in (
             'id="mobileFilterToggle"',

@@ -166,7 +166,7 @@ function updateRN_CF_KPIs(rows){
   </div>
   <header class="adw-headerbar">
     <div class="hb-brand">
-      <span class="hb-logo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="var(--brand)"/><path d="M7 15.5V11m4 4.5V8m4 7.5v-3" fill="none" stroke="var(--ux-color-fff)" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <span class="hb-logo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="var(--brand)"/><path d="M7 15.5V11m4 4.5V8m4 7.5v-3" fill="none" stroke="var(--accent-fg)" stroke-width="2" stroke-linecap="round"/></svg></span>
       <div class="hb-titles">
         <div class="hb-title">Cuộc gọi MPT</div>
         <div class="hb-subtitle" id="mptSourceSummary">Chọn kết nối và phạm vi để cập nhật báo cáo</div>
@@ -1796,7 +1796,7 @@ function plotBillsecDurationGap(rows, colors){
   });
   // diagonal reference line
   const maxVal = Math.min(Math.max(...pts.map(p=>p.dur)), 600);
-  traces.push({ x:[0,maxVal], y:[0,maxVal], type:'scatter', mode:'lines', name:'dur=bill', line:{dash:'dash', color:uiColor('--ux-color-aaa'), width:1}, showlegend:true });
+  traces.push({ x:[0,maxVal], y:[0,maxVal], type:'scatter', mode:'lines', name:'dur=bill', line:{dash:'dash', color:uiColor('--text-3'), width:1}, showlegend:true });
   Plotly.react(elId, traces, {
     title: `Billsec và tổng thời lượng (${statusLabel('Connected')}) — Chênh lệch = thời gian chờ`,
     height: 380,
@@ -1882,14 +1882,14 @@ function plotRetryRanking(analysis,config,colors){
     },
     {
       x:asrs,y:names,type:'scatter',mode:'markers',name:'ASR gọi lại',
-      marker:{size:11,color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,symbol:'diamond',line:{color:uiColor('--ux-color-fff'),width:1}},
+      marker:{size:11,color:(colors&&colors.AnswerRate)||CHART_SEMANTIC.AnswerRate,symbol:'diamond',line:{color:uiColor('--surface'),width:1}},
       xaxis:'x2',customdata:retries,
       hovertemplate:'<b>%{y}</b><br>ASR gọi lại: %{x:.2f}%<br>Cỡ mẫu: %{customdata:,}<extra></extra>'
     }
   ];
   Plotly.react('chart_retry_pattern',traces,{
     height:Math.max(390,names.length*38+150),margin:{l:150,r:68,t:68,b:58},
-    xaxis:{title:'Lượt gọi lại',domain:[0,1],rangemode:'tozero',gridcolor:uiColor('--ux-color-e7ebf0'),zeroline:false},
+    xaxis:{title:'Lượt gọi lại',domain:[0,1],rangemode:'tozero',gridcolor:uiColor('--border'),zeroline:false},
     xaxis2:{title:'ASR gọi lại',overlaying:'x',side:'top',range:[0,100],ticksuffix:'%',showgrid:false,zeroline:false},
     yaxis:{type:'category',automargin:true,autorange:'reversed'},
     legend:{orientation:'h',x:0,y:1.2},hovermode:'closest',bargap:.34,
@@ -2690,20 +2690,20 @@ function uiColor(name){
 }
 // Cam đất nung là màu hành động, tím/hồng/cam/xanh lá/đỏ là màu trạng thái: các màu
 // phân loại đứng đầu tránh những tông đó, chỉ dùng tới khi có nhiều nhóm.
-const CHART_CATEGORY_COLORS=[uiColor('--ux-color-315b96'),uiColor('--ux-color-0f766e'),uiColor('--ux-color-0891b2'),uiColor('--ux-color-8baecd'),uiColor('--ux-color-57534e'),uiColor('--ux-color-a16207'),uiColor('--ux-color-4d7c0f'),uiColor('--ux-color-7e22ce')];
+const CHART_CATEGORY_COLORS=[uiColor('--chart-cat-1'),uiColor('--chart-cat-2'),uiColor('--chart-cat-3'),uiColor('--chart-cat-4'),uiColor('--chart-cat-5'),uiColor('--chart-cat-6'),uiColor('--chart-cat-7'),uiColor('--chart-cat-8')];
 // Thang tuần tự: giá trị lớn luôn đậm nhất (thang 'Blues' của Plotly đi ngược chiều).
 // Chế độ tối: ô nhỏ nhất trùng nền card tối, giá trị lớn sáng nhất (như heatmap của macOS).
 const isDarkAppearance=()=>document.documentElement.dataset.appearance==='dark';
 const CHART_SCALES={
   get volume(){ return isDarkAppearance()
     ? [[0,uiColor('--mac-dark-surface-2')],[0.35,uiColor('--mac-dark-scale-volume-1')],[0.7,uiColor('--mac-dark-scale-volume-2')],[1,uiColor('--mac-dark-scale-volume-3')]]
-    : [[0,uiColor('--ux-color-f1f4f9')],[0.35,uiColor('--ux-color-c9d7ea')],[0.7,uiColor('--ux-color-4779ad')],[1,uiColor('--ux-color-1e3a64')]]; },
+    : [[0,uiColor('--chart-volume-0')],[0.35,uiColor('--chart-volume-1')],[0.7,uiColor('--chart-volume-2')],[1,uiColor('--chart-volume-3')]]; },
   get fail(){ return isDarkAppearance()
     ? [[0,uiColor('--mac-dark-surface-2')],[1,uiColor('--mac-dark-st-fail-fg')]]
-    : [[0,uiColor('--ux-color-fbedeb')],[1,uiColor('--ux-color-b42318')]]; },
+    : [[0,uiColor('--chart-fail-0')],[1,uiColor('--chart-fail-1')]]; },
   get connect(){ return isDarkAppearance()
     ? [[0,uiColor('--mac-dark-surface-2')],[1,uiColor('--mac-dark-st-connected')]]
-    : [[0,uiColor('--ux-color-f1f7f2')],[1,uiColor('--ux-color-1b5e20')]]; }
+    : [[0,uiColor('--chart-connect-0')],[1,uiColor('--chart-connect-1')]]; }
 };
 const CHART_SEMANTIC={
   get Fail(){return currentPlotColors().status.Fail},
@@ -2712,9 +2712,9 @@ const CHART_SEMANTIC={
   get NoAnswer(){return currentPlotColors().status['No Answer']},
   get Connected(){return currentPlotColors().status.Connected},
   get Cancelled(){return currentPlotColors().status.Cancelled},
-  AnswerRate:uiColor('--ux-color-1d4ed8'),Volume:uiColor('--ux-color-315b96'),VolumeLight:uiColor('--ux-color-8baecd'),Trend:uiColor('--ux-color-0f766e'),
+  AnswerRate:uiColor('--chart-answer-rate'),Volume:uiColor('--chart-cat-1'),VolumeLight:uiColor('--chart-cat-4'),Trend:uiColor('--chart-cat-2'),
   get Warning(){return currentPlotColors().status['No Answer']},
-  Reference:uiColor('--ux-color-57534e')
+  get Reference(){ return uiColor('--text-2'); }
 };
 let plotColors=null;
 function currentPlotColors(){
@@ -2722,20 +2722,20 @@ function currentPlotColors(){
   const styles=getComputedStyle(document.body);
   const token=(name,fallback)=>styles.getPropertyValue(name).trim()||fallback;
   plotColors={status:{
-    Connected:token('--st-connected',uiColor('--ux-color-2e7d32')),
-    'No Answer':token('--st-noanswer',uiColor('--ux-color-d97706')),
-    Cancelled:token('--st-cancelled',uiColor('--ux-color-8a877f')),
-    CID_Blocked:token('--st-cidblocked',uiColor('--ux-color-be185d')),
-    'Non-System Failure':token('--st-nonsystem',uiColor('--ux-color-7e22ce')),
-    Fail:token('--st-fail',uiColor('--ux-color-b42318'))
+    Connected:token('--st-connected'),
+    'No Answer':token('--st-noanswer'),
+    Cancelled:token('--st-cancelled'),
+    CID_Blocked:token('--st-cidblocked'),
+    'Non-System Failure':token('--st-nonsystem'),
+    Fail:token('--st-fail')
   }};
   return plotColors;
 }
 function adwPlotTheme(){
   const styles=getComputedStyle(document.body);
   const token=(name,fallback)=>styles.getPropertyValue(name).trim()||fallback;
-  const text=token('--text',uiColor('--ux-color-1c1b19')), surface=token('--surface',uiColor('--ux-color-ffffff'));
-  const grid=token('--border',uiColor('--ux-color-e4e1da'));
+  const text=token('--text'), surface=token('--surface');
+  const grid=token('--border');
   return {
     font:{family:token('--font-ui',"'Segoe UI', system-ui, sans-serif"),size:12,color:text},
     paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',
@@ -2819,7 +2819,8 @@ const adwDarkPlot=(()=>{
     const ink=c=>lift(c,.18);
     const label=c=>isDark(c,.28) ? text2 : c;
     const paper=c=>isLight(c,.6) ? surface : c;
-    const edge=c=>isLight(c,.8) ? surface : ink(c);
+    // Viền cột là nét ngăn cách màu nền: trắng thành nền card, màu tối giữ nguyên.
+    const edge=c=>isLight(c,.8) ? surface : c;
     const font=f=>f&&f.color ? {...f,color:label(f.color)} : f;
     const nextData=(Array.isArray(data)?data:[]).map(trace=>{
       if(!trace || typeof trace!=='object') return trace;
@@ -2992,9 +2993,9 @@ const __st = document.getElementById('startTime'); if(__st && !__st.value) __st.
 const __et = document.getElementById('endTime'); if(__et && !__et.value) __et.value = '23:59';
 
 function baseScheme(name){
-  if(name==='bright') return [uiColor('--ux-color-1d4ed8'),uiColor('--ux-color-6d28d9'),uiColor('--ux-color-0d9488'),uiColor('--ux-color-a16207'),uiColor('--ux-color-0284c7'),uiColor('--ux-color-a21caf'),uiColor('--ux-color-0891b2'),uiColor('--ux-color-475569'),uiColor('--ux-color-854d0e'),uiColor('--ux-color-4338ca')];
-  if(name==='pastel') return [uiColor('--ux-color-557fc1'),uiColor('--ux-color-8971bc'),uiColor('--ux-color-4e9291'),uiColor('--ux-color-ac8552'),uiColor('--ux-color-5c9cb6'),uiColor('--ux-color-a471a8'),uiColor('--ux-color-6699a5'),uiColor('--ux-color-79879c'),uiColor('--ux-color-9b8373'),uiColor('--ux-color-7774ad')];
-  if(name==='dark') return [uiColor('--ux-color-1e40af'),uiColor('--ux-color-5b21b6'),uiColor('--ux-color-115e59'),uiColor('--ux-color-854d0e'),uiColor('--ux-color-075985'),uiColor('--ux-color-86198f'),uiColor('--ux-color-155e75'),uiColor('--ux-color-334155'),uiColor('--ux-color-57534e'),uiColor('--ux-color-3730a3')];
+  if(name==='bright') return [uiColor('--chart-bright-1'),uiColor('--chart-bright-2'),uiColor('--chart-bright-3'),uiColor('--chart-bright-4'),uiColor('--chart-bright-5'),uiColor('--chart-bright-6'),uiColor('--chart-bright-7'),uiColor('--chart-bright-8'),uiColor('--chart-bright-9'),uiColor('--chart-bright-10')];
+  if(name==='pastel') return [uiColor('--chart-pastel-1'),uiColor('--chart-pastel-2'),uiColor('--chart-pastel-3'),uiColor('--chart-pastel-4'),uiColor('--chart-pastel-5'),uiColor('--chart-pastel-6'),uiColor('--chart-pastel-7'),uiColor('--chart-pastel-8'),uiColor('--chart-pastel-9'),uiColor('--chart-pastel-10')];
+  if(name==='dark') return [uiColor('--chart-deep-1'),uiColor('--chart-deep-2'),uiColor('--chart-deep-3'),uiColor('--chart-deep-4'),uiColor('--chart-deep-5'),uiColor('--chart-deep-6'),uiColor('--chart-deep-7'),uiColor('--chart-deep-8'),uiColor('--chart-deep-9'),uiColor('--chart-deep-10')];
   return CHART_CATEGORY_COLORS;
 }
 function getColorScheme(){ const scheme=document.getElementById('colorScheme').value; return baseScheme(scheme); }
@@ -3536,7 +3537,7 @@ function plotAnswerGauge(pct, colors){
   const data=[{type:'indicator',mode:'gauge',value:pct,
     domain:{x:[0.02,0.98],y:[0.32,0.52]},
     gauge:{shape:'bullet',axis:{range:[0,100],ticksuffix:'%'},bar:{color:bar,thickness:0.55},
-      bgcolor:uiColor('--ux-color-f1f4f9'),borderwidth:0,
+      bgcolor:uiColor('--surface-2'),borderwidth:0,
       threshold:{line:{color:CHART_SEMANTIC.Reference,width:3},thickness:0.9,value:target}}}];
   const layout={height:360,margin:{l:24,r:24},
     annotations:[
@@ -3655,8 +3656,8 @@ function plotASRByTime(rows, colors){
   const connectColor=(colors&&colors.Connected)||CHART_SEMANTIC.Connected;
   const onePeriod=mode==='day' && labels.length===1;
   const xLabels=mode==='day' ? labels.map(label=>UIFormat.dateShort(label)) : labels;
-  const chartText=uiColor('--ux-color-334155');
-  const chartGrid=uiColor('--ux-color-e7ebf0');
+  const chartText=uiColor('--text-2');
+  const chartGrid=uiColor('--border');
   const annotationBg='rgba(255,255,255,.86)';
   const asrTrace={
     x:xLabels,y:rates,type:'scatter',mode:onePeriod?'markers':'lines+markers',name:'ASR hợp lệ',connectgaps:false,
@@ -3786,7 +3787,7 @@ function plotCallerParticipationHeatmap(rows, colors){
   const z = agg.telcos.map(telco=>agg.series[telco]);
   const maxValue = Math.max(0, ...z.flat());
   const heatColor = CHART_SEMANTIC.Volume;
-  const emptyColor = uiColor('--ux-color-f8fafc');
+  const emptyColor = uiColor('--surface-2');
   const text = z.map(row=>row.map(value=>String(value)));
   const showText = agg.labels.length <= 48;
   const trace = {
@@ -4960,10 +4961,10 @@ function positionReportToggles(){
    dinh vi luon bang resolveReportCard() giong het positionReportToggles() o tren,
    nen keo-tha hay doi REPORT_LAYOUT deu khong lam lech. */
 const CID_TIER_GROUPS=[
-  { id:'cidGroupAvail', icon:'🔵', label:'Hiện trạng / hồi phục', color:uiColor('--ux-color-3584e4'), anchor:'panel_cid_coverage', cards:['panel_cid_coverage','chart_cid_availability','chart_cid_recovery_survival','table_cid_mttr_telco','chart_cid_mttr','table_cid_reblock','table_cid_duty'] },
+  { id:'cidGroupAvail', icon:'🔵', label:'Hiện trạng / hồi phục', color:uiColor('--accent'), anchor:'panel_cid_coverage', cards:['panel_cid_coverage','chart_cid_availability','chart_cid_recovery_survival','table_cid_mttr_telco','chart_cid_mttr','table_cid_reblock','table_cid_duty'] },
   { id:'cidGroupLoss',  icon:'🟠', label:'Áp lực / mất mát', color:uiColor('--brand'), anchor:'chart_cid_pressure', cards:['chart_cid_pressure','chart_cid_inventory_trend','table_cid_bursts','panel_cid_waste','panel_cid_loss'] },
-  { id:'cidGroupRisk',  icon:'🟣', label:'Rủi ro & chỉ báo sớm', color:uiColor('--ux-color-9141ac'), anchor:'chart_cid_load_risk', cards:['chart_cid_load_risk','panel_cid_signals','table_cid_signals_account','panel_cid_precursors','panel_cid_risk_engine'] },
-  { id:'cidGroupAction',icon:'🔴', label:'Hành động ưu tiên', color:uiColor('--ux-color-c0392b'), anchor:'table_cid_action_queue', cards:['table_cid_action_queue','table_cid_comparison'] }
+  { id:'cidGroupRisk',  icon:'🟣', label:'Rủi ro & chỉ báo sớm', color:uiColor('--st-nonsystem'), anchor:'chart_cid_load_risk', cards:['chart_cid_load_risk','panel_cid_signals','table_cid_signals_account','panel_cid_precursors','panel_cid_risk_engine'] },
+  { id:'cidGroupAction',icon:'🔴', label:'Hành động ưu tiên', color:uiColor('--st-fail-fg'), anchor:'table_cid_action_queue', cards:['table_cid_action_queue','table_cid_comparison'] }
 ];
 function createCidExtras(){
   if(document.getElementById('panel_cid_summary')) return; // idempotent
@@ -5009,11 +5010,11 @@ function updateCidGroupHeaders(tabName){
 }
 
 const ADVANCED_TIER_GROUPS=[
-  {id:'advancedGroupOverview',label:'Tổng quan vận hành',color:uiColor('--ux-color-3584e4'),anchor:'panel_alerts',cards:['panel_alerts','table_data_quality']},
-  {id:'advancedGroupGateway',label:'Sức khỏe Gateway',color:uiColor('--ux-color-e15759'),anchor:'table_gateway_fail',cards:['table_gateway_fail','chart_gateway_call_distribution','chart_gateway_minutes','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause']},
-  {id:'advancedGroupAccount',label:'Hiệu suất Account',color:uiColor('--ux-color-59a14f'),anchor:'chart_agent_perf',cards:['chart_agent_perf','table_agent_perf','chart_account_radar','table_gateway_by_account']},
-  {id:'advancedGroupDiagnostics',label:'Chẩn đoán chuyên sâu',color:uiColor('--ux-color-af7aa1'),anchor:'table_gateway_block_reconcile',cards:['table_gateway_block_reconcile','chart_rn_histogram','report_rn_cf_by_account','report_rn_detail']},
-  {id:'advancedGroupDetail',label:'Dữ liệu chi tiết',color:uiColor('--ux-color-616161'),anchor:'table_card',cards:['table_card']}
+  {id:'advancedGroupOverview',label:'Tổng quan vận hành',color:uiColor('--accent'),anchor:'panel_alerts',cards:['panel_alerts','table_data_quality']},
+  {id:'advancedGroupGateway',label:'Sức khỏe Gateway',color:uiColor('--st-fail'),anchor:'table_gateway_fail',cards:['table_gateway_fail','chart_gateway_call_distribution','chart_gateway_minutes','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause']},
+  {id:'advancedGroupAccount',label:'Hiệu suất Account',color:uiColor('--st-connected'),anchor:'chart_agent_perf',cards:['chart_agent_perf','table_agent_perf','chart_account_radar','table_gateway_by_account']},
+  {id:'advancedGroupDiagnostics',label:'Chẩn đoán chuyên sâu',color:uiColor('--st-cidblocked'),anchor:'table_gateway_block_reconcile',cards:['table_gateway_block_reconcile','chart_rn_histogram','report_rn_cf_by_account','report_rn_detail']},
+  {id:'advancedGroupDetail',label:'Dữ liệu chi tiết',color:uiColor('--text-3'),anchor:'table_card',cards:['table_card']}
 ];
 function createAdvancedGroupHeaders(){
   const grid=document.getElementById('reportGrid');
@@ -6472,7 +6473,7 @@ function cidPct(v){ return (v==null || isNaN(v)) ? '—' : UIFormat.pct(v,1); }
    moi cho tu dinh nghia rieng mot ban giong het nhau. */
 function cidStatBox(value, label, hint, tone){
   return '<div class="u-inline-cf25bf62">'
-    + '<div style="font-size:20px;font-weight:700;'+(tone?'color:'+tone:'')+'">'+value+'</div>'
+    + '<div class="cid-stat-value '+(tone||'')+'">'+value+'</div>'
     + '<div class="u-inline-49a98f94">'+label+'</div>'
     + '<div class="muted u-inline-65480ca8">'+hint+'</div></div>';
 }
@@ -6498,20 +6499,20 @@ function renderCidSummaryStrip(){
       currentPaused == null
         ? m.presumedDead.toLocaleString('vi-VN')+' trong đó coi như đã chết (>48h)'
         : 'Theo Gateway hiện tại · lịch sử có '+m.presumedDead.toLocaleString('vi-VN')+' ca >48h chưa ReActive',
-      blockedNow ? uiColor('--ux-color-c0392b') : uiColor('--ux-color-2e7d32')),
+      blockedNow ? 'tone-bad' : 'tone-good'),
     cidStatBox(cidFmtHours(m.p50), 'Hồi phục (trung vị)',
       m.lateRecoveryPct.toFixed(1)+'% ca quay lại muộn hơn dự kiến', ''),
     cidStatBox(cov.stats.unobservable, 'Ngoài phạm vi theo dõi',
       cov.stats.unobservable
         ? cov.unobservable.map(x=>x.name).slice(0,2).join(', ') + (cov.unobservable.length>2?'…':'')
         : 'mọi account đều quan sát được',
-      cov.stats.unobservable ? uiColor('--ux-color-c0392b') : uiColor('--ux-color-2e7d32'))
+      cov.stats.unobservable ? 'tone-bad' : 'tone-good')
   ];
   if(rows.length){
     const leaks = cidLeaks(rows);
     boxes.push(cidStatBox(leaks.wastedCalls.toLocaleString('vi-VN'), 'Cuộc gọi lãng phí (đang lọc)',
       leaks.checked ? (100*leaks.wastedCalls/leaks.checked).toFixed(1)+'% lưu lượng nhắm vào số đã chết' : '',
-      leaks.wastedCalls ? uiColor('--ux-color-c0392b') : uiColor('--ux-color-2e7d32')));
+      leaks.wastedCalls ? 'tone-bad' : 'tone-good'));
   } else {
     boxes.push(cidStatBox('—', 'Cuộc gọi lãng phí',
       'cần tải dữ liệu cuộc gọi ở Nguồn dữ liệu MPT', ''));
@@ -6528,8 +6529,7 @@ function cidSampleWarning(){
     ? dashState.filtered.length : 0;
   const total = (typeof loadedRowTotal !== 'undefined' && loadedRowTotal) || shown;
   if(!shown || total <= shown) return '';
-  return '<div style="margin-bottom:8px;padding:8px 10px;border-left:3px solid var(--brand);'
-    + 'background:rgba(233,84,32,.06);font-size:11.5px">Bộ dữ liệu <b>'
+  return '<div class="cid-sample-warning">Bộ dữ liệu <b>'
     + Number(total).toLocaleString('vi-VN') + '</b> dòng nhưng luồng chính chỉ giữ <b>'
     + Number(shown).toLocaleString('vi-VN') + '</b> dòng ' + (serverBackedReport ? 'lấy đều theo thời gian' : 'đầu') + ' — các con số dưới đây tính trên '
     + '<b>mẫu bị cắt</b>, không phải toàn bộ. Thu hẹp khoảng ngày hoặc lọc bớt account để có số đầy đủ.</div>';
@@ -6679,9 +6679,9 @@ function renderCidCoverage(){
   el.innerHTML =
     '<div class="u-inline-6002dd78">'
     + box('Có block', cov.stats.withBlocks, 'account có routing và có sự kiện khoá', '')
-    + box('Sạch thật', cov.stats.clean, '0 block — quan sát được nên con số này đáng tin', uiColor('--ux-color-2e7d32'))
+    + box('Sạch thật', cov.stats.clean, '0 block — quan sát được nên con số này đáng tin', 'tone-good')
     + box('Ngoài phạm vi', cov.stats.unobservable, 'không có routing nào — "0 block" chỉ là KHÔNG THẤY',
-          cov.stats.unobservable ? uiColor('--ux-color-c0392b') : '')
+          cov.stats.unobservable ? 'tone-bad' : '')
     + box('Routing lẻ', cov.routingWithoutAccount.length, 'routing không có account trùng tên', '')
     + '</div>'
     + (cov.unobservable.length
@@ -6737,7 +6737,7 @@ function plotCidMttr(){
   const over = buckets.map(b=> b[1] >= 1440);
   Plotly.react(id, [{
     type:'bar', x: buckets.map(b=> b[0]), y: counts,
-    marker:{ color: over.map(o=> o ? uiColor('--ux-color-c0392b') : uiColor('--ux-color-3584e4')) },
+    marker:{ color: over.map(o=> o ? uiColor('--st-fail-fg') : uiColor('--accent')) },
     hovertemplate:'%{x}: %{y} lượt<extra></extra>'
   }], {
     title:'Thời gian hồi phục (đỏ = quá mốc 24h)', height:400,
@@ -6812,21 +6812,20 @@ function renderCidWaste(){
   const r = cidLeaks(rows);
   if(!r.checked){
     el.innerHTML = '<div class="muted">Không có cuộc gọi nào đủ trường (CID, nhà mạng, thời điểm) để đối chiếu.</div>'; return; }
-  const cell = 'border:1px solid var(--border);padding:6px';
   const line = (label, g, tone, hint) =>
-    '<tr><td style="'+cell+'">'+label+'</td>'
-    + '<td style="text-align:right;'+cell+'">'+g.calls.toLocaleString('vi-VN')+'</td>'
-    + '<td style="text-align:right;'+cell+';'+(tone?'color:'+tone+';font-weight:700':'')+'">'+cidPct(g.connectRate)+'</td>'
-    + '<td style="'+cell+'" class="muted">'+hint+'</td></tr>';
+    '<tr><td class="u-inline-4d2849d1">'+label+'</td>'
+    + '<td class="u-inline-12972e58">'+g.calls.toLocaleString('vi-VN')+'</td>'
+    + '<td class="u-inline-12972e58'+(tone?' cell-strong '+tone:'')+'">'+cidPct(g.connectRate)+'</td>'
+    + '<td class="u-inline-4d2849d1 muted">'+hint+'</td></tr>';
   el.innerHTML = cidSampleWarning() +
     '<table class="u-inline-6b266149"><thead><tr>'
-    + '<th style="text-align:left;'+cell+'">Trạng thái CID lúc gọi</th>'
-    + '<th style="text-align:right;'+cell+'">Cuộc gọi</th>'
-    + '<th style="text-align:right;'+cell+'">Tỷ lệ kết nối</th>'
-    + '<th style="text-align:left;'+cell+'">Ý nghĩa</th></tr></thead><tbody>'
+    + '<th class="u-inline-30130854">Trạng thái CID lúc gọi</th>'
+    + '<th class="u-inline-12972e58">Cuộc gọi</th>'
+    + '<th class="u-inline-12972e58">Tỷ lệ kết nối</th>'
+    + '<th class="u-inline-30130854">Ý nghĩa</th></tr></thead><tbody>'
     + line('Ngoài cửa sổ bị khoá', r.outside, '', 'nền để so sánh')
     + line('Trong khoảng <b>đã mở lại</b>', r.inClosed, '', 'block chỉ là cờ nghi ngờ, không chặn route')
-    + line('Trong khoảng <b>chưa mở lại</b>', r.inCensored, uiColor('--ux-color-c0392b'), 'số đã chết mà vẫn bị quay — lãng phí')
+    + line('Trong khoảng <b>chưa mở lại</b>', r.inCensored, 'tone-bad', 'số đã chết mà vẫn bị quay — lãng phí')
     + '</tbody></table>'
     + (r.wastedCalls
         ? '<div class="u-inline-80401faa">'
@@ -6849,7 +6848,7 @@ function plotCidPressure(){
   }));
   data.push({
     type:'scatter', mode:'lines', name:'TB trượt 7 ngày',
-    x:pr.days, y:pr.ma7, line:{ color:uiColor('--ux-color-111'), width:2, dash:'dot' },
+    x:pr.days, y:pr.ma7, line:{ color:uiColor('--text'), width:2, dash:'dot' },
     hovertemplate:'%{x}<br>TB7: %{y:.0f}<extra></extra>'
   });
   Plotly.react(id, data, {
@@ -6904,8 +6903,8 @@ function renderCidLoss(){
   const box = cidStatBox;
   el.innerHTML = cidSampleWarning() +
     '<div class="u-inline-6002dd78">'
-    + box(n(L.wastedCalls), 'Lượt bấm phí', L.wastedCallPct.toFixed(1)+'% lưu lượng đang lọc', uiColor('--ux-color-c0392b'))
-    + box(n(L.lostConnections), 'Kết nối mất', 'suy từ nền '+L.baseConnectRate.toFixed(1)+'% trên '+n(L.baseCalls)+' cuộc', uiColor('--ux-color-c0392b'))
+    + box(n(L.wastedCalls), 'Lượt bấm phí', L.wastedCallPct.toFixed(1)+'% lưu lượng đang lọc', 'tone-bad')
+    + box(n(L.lostConnections), 'Kết nối mất', 'suy từ nền '+L.baseConnectRate.toFixed(1)+'% trên '+n(L.baseCalls)+' cuộc', 'tone-bad')
     + box(n(L.lostMinutes), 'Phút gọi mất', 'billsec nền '+L.baseAvgBillsec.toFixed(0)+'s/kết nối', '')
     + (L.money != null
         ? box(n(L.money)+' đ', 'Cước mất', 'theo đơn giá ở tab Cước phí', '')
@@ -6923,10 +6922,10 @@ function renderCidLoss(){
 /* Nhan cua Cohen's d — de nguoi doc khong tu quy doi sai tu con so tran. */
 function cidEffectLabel(d){
   const a = Math.abs(d);
-  if(a >= 0.8) return ['rất mạnh', uiColor('--ux-color-c0392b')];
-  if(a >= 0.5) return ['trung bình', uiColor('--ux-color-e95420')];
-  if(a >= 0.2) return ['yếu', uiColor('--ux-color-8a8a8a')];
-  return ['không đáng kể', uiColor('--ux-color-8a8a8a')];
+  if(a >= 0.8) return ['rất mạnh', 'tone-bad'];
+  if(a >= 0.5) return ['trung bình', 'tone-warn'];
+  if(a >= 0.2) return ['yếu', 'tone-dim'];
+  return ['không đáng kể', 'tone-dim'];
 }
 
 function cidInsight(tone, icon, kicker, title, desc, meta){
@@ -6953,10 +6952,10 @@ function plotCidLoadRisk(){
   const labels = all.buckets.map(x=> x.label);
   const data = [
     { type:'bar', name:'Tất cả CID', x:labels, y:all.buckets.map(x=> x.blockRate),
-      marker:{ color:uiColor('--ux-color-4e79a7') },
+      marker:{ color:uiColor('--chart-series-blue') },
       hovertemplate:'%{x} cuộc/ngày<br>%{y:.1f}% bị khoá<extra>tất cả</extra>' },
     { type:'bar', name:'Chỉ CID từng bị khoá', x:labels, y:elig.buckets.map(x=> x.blockRate),
-      marker:{ color:uiColor('--ux-color-7c3aed') },
+      marker:{ color:uiColor('--chart-series-violet') },
       hovertemplate:'%{x} cuộc/ngày<br>%{y:.1f}% bị khoá<extra>cùng loại</extra>' }
   ];
   Plotly.react(id, data, {
@@ -7025,7 +7024,7 @@ function renderCidPrecursors(){
       + '<td '+td+'>'+(m.controlMean==null?'—':m.controlMean.toFixed(1))+'</td>'
       + '<td '+td+'>'+(diff==null?'—':(diff>0?'+':'')+diff.toFixed(1))+'</td>'
       + '<td '+td+'><b>'+(m.cohensD>=0?'+':'')+m.cohensD.toFixed(2)+'</b></td>'
-      + '<td '+tl+' style="color:'+color+'">'+label+'</td></tr>';
+      + '<td class="u-inline-4d2849d1 '+color+'">'+label+'</td></tr>';
   }).join('');
 }
 
@@ -7050,8 +7049,7 @@ function renderCidSignals(){
 
   const pct = v => UIFormat.pct(v,1);
   const liftCell = l => l == null ? '—'
-    : '<span style="color:'+(l>=1.3?uiColor('--ux-color-c0392b'):l<=0.77?uiColor('--ux-color-2e7d32'):'inherit')
-      +';font-weight:'+(l>=1.3||l<=0.77?'700':'400')+'">×'+l.toFixed(2)+'</span>';
+    : '<span class="'+(l>=1.3?'cell-strong tone-bad':l<=0.77?'cell-strong tone-good':'')+'">×'+l.toFixed(2)+'</span>';
   const td = 'class="u-inline-1fb56c0e"';
   const tl = 'class="u-inline-4d2849d1"';
 
@@ -7197,10 +7195,10 @@ function plotCidInventoryTrend(){
   const trend=computeCidInventoryTrend(cidTimeline(),cidWindowBounds());
   if(!trend.length) return showNoData(id,'Chưa có dữ liệu biến động kho');
   Plotly.react(id,[
-    {type:'bar',name:'Block mới',x:trend.map(d=>d.day),y:trend.map(d=>d.blocks),marker:{color:uiColor('--ux-color-e15759')}},
-    {type:'bar',name:'Reactive',x:trend.map(d=>d.day),y:trend.map(d=>-d.recovered),marker:{color:uiColor('--ux-color-59a14f')}},
-    {type:'scatter',mode:'lines+markers',name:'Đang bị khoá',x:trend.map(d=>d.day),y:trend.map(d=>d.currentlyBlocked),yaxis:'y2',line:{color:uiColor('--ux-color-111827'),width:3}},
-    {type:'scatter',mode:'markers',name:'Vượt 48h',x:trend.map(d=>d.day),y:trend.map(d=>d.crossed48h),marker:{color:uiColor('--ux-color-c0392b'),size:8,symbol:'diamond'}}
+    {type:'bar',name:'Block mới',x:trend.map(d=>d.day),y:trend.map(d=>d.blocks),marker:{color:uiColor('--st-fail')}},
+    {type:'bar',name:'Reactive',x:trend.map(d=>d.day),y:trend.map(d=>-d.recovered),marker:{color:uiColor('--st-connected')}},
+    {type:'scatter',mode:'lines+markers',name:'Đang bị khoá',x:trend.map(d=>d.day),y:trend.map(d=>d.currentlyBlocked),yaxis:'y2',line:{color:uiColor('--text'),width:3}},
+    {type:'scatter',mode:'markers',name:'Vượt 48h',x:trend.map(d=>d.day),y:trend.map(d=>d.crossed48h),marker:{color:uiColor('--st-fail-fg'),size:8,symbol:'diamond'}}
   ],{title:'Biến động kho CID theo ngày',height:420,barmode:'relative',
     yaxis:{title:'Block (+) / Reactive (−)'},yaxis2:{title:'CID đang bị khoá',overlaying:'y',side:'right',rangemode:'tozero'},
     legend:{orientation:'h',y:-0.22},margin:{t:48,r:58,b:70,l:58}}, {responsive:true});
@@ -7212,9 +7210,9 @@ function renderCidActionQueue(){
   if(!cidState.loaded||!cidState.timeline){ tb.innerHTML='<tr><td colspan="8" class="muted u-inline-e2c960fb">Chưa tải lịch sử khoá số.</td></tr>'; return; }
   const rows=(dashState&&dashState.filtered)||[];
   const data=computeCidActionQueue(cidTimeline(),rows).slice(0,100);
-  const tone={'Khẩn cấp':uiColor('--ux-color-c0392b'),'Theo dõi':uiColor('--ux-color-e95420'),'Thấp':uiColor('--ux-color-2e7d32')};
+  const tone={'Khẩn cấp':'tone-bad','Theo dõi':'tone-warn','Thấp':'tone-good'};
   tb.innerHTML=data.map(r=>`<tr>
-    <td style="border:1px solid var(--border);padding:6px;font-weight:700;color:${tone[r.priority]||''}">${r.priority}</td>
+    <td class="u-inline-4d2849d1 cell-strong ${tone[r.priority]||''}">${r.priority}</td>
     <td class="u-inline-4d2849d1">${reportTableEscape(r.cid)}</td>
     <td class="u-inline-4d2849d1">${reportTableEscape(r.telco)}</td>
     <td class="u-inline-4d2849d1">${reportTableEscape(r.gateway)}<div class="muted">${reportTableEscape(r.account)}</div></td>
@@ -7878,11 +7876,11 @@ function plotConcurrentCalls(rows, colors, targetId='chart_concurrent_calls'){
       hoverformat:'%d/%m/%Y %H:%M:%S',
       title:'Thời gian',
       automargin:true,
-      gridcolor:uiColor('--ux-color-e7ebf0')
+      gridcolor:uiColor('--border')
     },
     yaxis:{title:'Số cuộc gọi đồng thời', rangemode:'tozero'},
     margin:{t:66,r:20,b:isMultiDay?62:48,l:55},
-    hovermode:'x',plot_bgcolor:uiColor('--ux-color-fff'),paper_bgcolor:uiColor('--ux-color-fff')
+    hovermode:'x'
   };
   Plotly.react(el, data, layout,{
     responsive:true,displaylogo:false,scrollZoom:false,
@@ -7969,8 +7967,8 @@ function plotCcuByTelco(rows, colors){
   const peakVals = stats.map(s=> s.peak);
   const useFilter = meta.filterSpanSec != null;
   const avgVals = stats.map(s=> +( (useFilter ? s.avgFilter : s.avgObserved) || 0).toFixed(2));
-  const peakColor = uiColor('--ux-color-315f91');
-  const avgColor = uiColor('--ux-color-8baecd');
+  const peakColor = uiColor('--chart-rank-1');
+  const avgColor = uiColor('--chart-cat-4');
   const avgName = useFilter ? 'CCU TB (khoảng lọc)' : 'CCU TB (khoảng có dữ liệu)';
   const data = [
     {
@@ -8105,23 +8103,23 @@ function plotTopTimeSlots(rows, colors, topN=10, minAttempts=30){
   const avgRate=eligibleTotal ? 100*eligibleCon/eligibleTotal : 0;
   const maxRate=Math.max(...x,avgRate);
   const axisMax=Math.min(100,Math.max(5,Math.ceil(maxRate*1.28)));
-  const barColors=top.map((_,i)=>i===0?uiColor('--ux-color-315f91'):i===1?uiColor('--ux-color-4779ad'):i===2?uiColor('--ux-color-6f9bc5'):uiColor('--ux-color-b9cce0'));
+  const barColors=top.map((_,i)=>i===0?uiColor('--chart-rank-1'):i===1?uiColor('--chart-rank-2'):i===2?uiColor('--chart-rank-3'):uiColor('--chart-rank-4'));
   Plotly.react('chart_top_time_slots', [{
     x, y, type:'bar', orientation:'h',
     text, textposition:'outside',
     cliponaxis:false,
-    marker:{color:barColors,line:{color:uiColor('--ux-color-fff'),width:.5}},
+    marker:{color:barColors,line:{color:uiColor('--surface'),width:.5}},
     customdata:top.map(s=>[s.con,s.tot,s.tot<100?'Mẫu thấp (<100 cuộc)':'Mẫu đủ từ 100 cuộc']),
     hovertemplate:`%{y}<br>Tỷ lệ kết nối: %{x:.2f}%<br>${statusLabel('Connected')}: %{customdata[0]}<br>Tổng cuộc: %{customdata[1]}<br>%{customdata[2]}<extra></extra>`
   }], {
     title:{text:`Khung giờ có tỷ lệ kết nối cao nhất<br><span class="u-inline-2f03bac0">${topN} khung đầu • Tối thiểu ${minAttempts} cuộc/khung • Thanh xanh nhạt: ngoài 3 khung đầu</span>`,x:.03,xanchor:'left'},
-    xaxis:{title:'Tỷ lệ kết nối (%)',range:[0,axisMax],ticksuffix:'%',gridcolor:uiColor('--ux-color-e7ebf0'),zeroline:false},
+    xaxis:{title:'Tỷ lệ kết nối (%)',range:[0,axisMax],ticksuffix:'%',gridcolor:uiColor('--border'),zeroline:false},
     yaxis:{autorange:'reversed',categoryorder:'array',categoryarray:y},
     height: Math.max(450, y.length*34+130),
     margin:{l:135,r:165,t:78,b:55},
-    bargap:0.22,showlegend:false,plot_bgcolor:uiColor('--ux-color-fff'),paper_bgcolor:uiColor('--ux-color-fff'),
-    shapes:[{type:'line',xref:'x',yref:'paper',x0:avgRate,x1:avgRate,y0:0,y1:1,line:{color:uiColor('--ux-color-475569'),width:1.5,dash:'dot'}}],
-    annotations:[{xref:'x',yref:'paper',x:avgRate,y:1.04,text:`TB ${UIFormat.pct(avgRate,1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--ux-color-475569')},bgcolor:'rgba(255,255,255,.86)'}]
+    bargap:0.22,showlegend:false,
+    shapes:[{type:'line',xref:'x',yref:'paper',x0:avgRate,x1:avgRate,y0:0,y1:1,line:{color:uiColor('--text-2'),width:1.5,dash:'dot'}}],
+    annotations:[{xref:'x',yref:'paper',x:avgRate,y:1.04,text:`TB ${UIFormat.pct(avgRate,1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--text-2')},bgcolor:'rgba(255,255,255,.86)'}]
   }, {
     responsive:true,displaylogo:false,scrollZoom:false,
     modeBarButtonsToRemove:['lasso2d','select2d','toggleSpikelines','hoverClosestCartesian','hoverCompareCartesian','autoScale2d']
@@ -8145,17 +8143,17 @@ function plotCallFunnel(rows, minCompletedBillsec=30){
   const lossConnect=total-connected,lossCompleted=connected-completed;
   const data=[{
     type:'funnel',y:stages,x:values,text:stageText,textinfo:'text',textposition:'inside',insidetextanchor:'middle',
-    marker:{color:[uiColor('--ux-color-64748b'),CHART_SEMANTIC.Connected,uiColor('--ux-color-166534')]},
-    connector:{line:{color:uiColor('--ux-color-cbd5e1'),width:1},fillcolor:'rgba(203,213,225,.48)'},
+    marker:{color:[uiColor('--text-3'),CHART_SEMANTIC.Connected,uiColor('--chart-complete')]},
+    connector:{line:{color:uiColor('--border'),width:1},fillcolor:'rgba(203,213,225,.48)'},
     customdata:values.map((value,i)=>[fmt(value),previousRates[i],totalRates[i]]),
     hovertemplate:'%{y}<br>Số cuộc: %{customdata[0]}<br>Tỷ lệ từ bước trước: %{customdata[1]:.1f}%<br>Tỷ lệ trên tổng số cuộc: %{customdata[2]:.1f}%<extra></extra>'
   }];
   const layout={
     title:{text:`Phễu chất lượng cuộc gọi<br><span style="font-size:12px">Hoàn tất = ${statusLabel('Connected')} và billsec ≥ ${minCompletedBillsec} giây</span>`,x:.03,xanchor:'left'},
-    margin:{l:105,r:145,t:74,b:22},showlegend:false,plot_bgcolor:uiColor('--ux-color-fff'),paper_bgcolor:uiColor('--ux-color-fff'),
+    margin:{l:105,r:145,t:74,b:22},showlegend:false,
     annotations:[
-      {xref:'paper',yref:'paper',x:1.02,y:.66,text:`Rơi ${fmt(lossConnect)} · ${UIFormat.pct(pct(lossConnect,total),1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--ux-color-64748b')}},
-      {xref:'paper',yref:'paper',x:1.02,y:.26,text:`Rơi ${fmt(lossCompleted)} · ${UIFormat.pct(pct(lossCompleted,connected),1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--ux-color-64748b')}}
+      {xref:'paper',yref:'paper',x:1.02,y:.66,text:`Rơi ${fmt(lossConnect)} · ${UIFormat.pct(pct(lossConnect,total),1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--text-3')}},
+      {xref:'paper',yref:'paper',x:1.02,y:.26,text:`Rơi ${fmt(lossCompleted)} · ${UIFormat.pct(pct(lossCompleted,connected),1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--text-3')}}
     ]
   };
   Plotly.react('chart_call_funnel',data,layout,{
@@ -8272,10 +8270,10 @@ function plotAgentPerformance(rows, colors, topN=10){
   const totalAttempts=data.reduce((sum,a)=>sum+a.tot,0);
   const totalConnected=data.reduce((sum,a)=>sum+a.con,0);
   const avgRate=totalAttempts ? 100*totalConnected/totalAttempts : 0;
-  const barColors=data.map((_,i)=>i===0?uiColor('--ux-color-315f91'):i===1?uiColor('--ux-color-4779ad'):i===2?uiColor('--ux-color-6f9bc5'):uiColor('--ux-color-b9cce0'));
+  const barColors=data.map((_,i)=>i===0?uiColor('--chart-rank-1'):i===1?uiColor('--chart-rank-2'):i===2?uiColor('--chart-rank-3'):uiColor('--chart-rank-4'));
   Plotly.react('chart_agent_perf', [{
     x, y, type:'bar', orientation:'h',
-    marker:{color:barColors,line:{color:uiColor('--ux-color-fff'),width:.5}},cliponaxis:false,
+    marker:{color:barColors,line:{color:uiColor('--surface'),width:.5}},cliponaxis:false,
     customdata:data.map(a=>[a.tot,a.con,a.noans,a.fail,a.minutes,a.avgCon]),
     hovertemplate:`%{y}<br>Tỷ lệ kết nối: %{x:.2f}%<br>Số cuộc: %{customdata[0]:,.0f}<br>${statusLabel('Connected')}: %{customdata[1]:,.0f}<br>${statusLabel('No Answer')}: %{customdata[2]:,.0f}<br>${statusLabel('Fail')}: %{customdata[3]:,.0f}<br>Phút gọi: %{customdata[4]:.1f}<br>Billsec trung bình khi kết nối: %{customdata[5]:.1f} giây<extra></extra>`,
     text:data.map(a=>`${UIFormat.pct((100*a.rate),1)} · ${new Intl.NumberFormat('vi-VN').format(a.tot)} cuộc`),
@@ -8283,18 +8281,18 @@ function plotAgentPerformance(rows, colors, topN=10){
   }, {
     x: xAsr, y, type:'scatter', mode:'markers', name:'ASR hợp lệ',
     xaxis:'x2',
-    marker:{size:9, color:CHART_SEMANTIC.AnswerRate, symbol:'diamond', line:{color:uiColor('--ux-color-fff'),width:1}},
+    marker:{size:9, color:CHART_SEMANTIC.AnswerRate, symbol:'diamond', line:{color:uiColor('--surface'),width:1}},
     customdata: data.map(a=>[a.con, a.noans]),
     hovertemplate:`%{y}<br>ASR hợp lệ: %{x:.2f}%<br>${statusLabel('Connected')}: %{customdata[0]:,.0f} • ${statusLabel('No Answer')}: %{customdata[1]:,.0f}<extra></extra>`
   }], {
     title:{text:`Kết nối và ASR của ${topN} tài khoản có nhiều cuộc gọi nhất<br><span class="u-inline-2f03bac0">Cột = Tỷ lệ kết nối • Hình thoi = ASR hợp lệ • Sắp theo tỷ lệ kết nối</span>`,x:.03,xanchor:'left'},
-    xaxis:{title:'Tỷ lệ kết nối (%)',range:[0,100],ticksuffix:'%',gridcolor:uiColor('--ux-color-e7ebf0'),zeroline:false},
+    xaxis:{title:'Tỷ lệ kết nối (%)',range:[0,100],ticksuffix:'%',gridcolor:uiColor('--border'),zeroline:false},
     xaxis2:{title:'ASR (%)',overlaying:'x',side:'top',range:[0,100],ticksuffix:'%',showgrid:false,zeroline:false},
     yaxis:{type:'category',autorange:'reversed',categoryorder:'array',categoryarray:y,automargin:true},
     height: Math.max(400, y.length*34+130),
-    margin:{l:190,r:170,t:78,b:48},bargap:.22,showlegend:false,plot_bgcolor:uiColor('--ux-color-fff'),paper_bgcolor:uiColor('--ux-color-fff'),
-    shapes:[{type:'line',xref:'x',yref:'paper',x0:avgRate,x1:avgRate,y0:0,y1:1,line:{color:uiColor('--ux-color-475569'),width:1.5,dash:'dot'}}],
-    annotations:[{xref:'x',yref:'paper',x:avgRate,y:1.04,text:`TB ${UIFormat.pct(avgRate,1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--ux-color-475569')},bgcolor:'rgba(255,255,255,.86)'}]
+    margin:{l:190,r:170,t:78,b:48},bargap:.22,showlegend:false,
+    shapes:[{type:'line',xref:'x',yref:'paper',x0:avgRate,x1:avgRate,y0:0,y1:1,line:{color:uiColor('--text-2'),width:1.5,dash:'dot'}}],
+    annotations:[{xref:'x',yref:'paper',x:avgRate,y:1.04,text:`TB ${UIFormat.pct(avgRate,1)}`,showarrow:false,xanchor:'left',font:{size:10,color:uiColor('--text-2')},bgcolor:'rgba(255,255,255,.86)'}]
   }, {
     responsive:true,displaylogo:false,scrollZoom:false,
     modeBarButtonsToRemove:['lasso2d','select2d','toggleSpikelines','hoverClosestCartesian','hoverCompareCartesian','autoScale2d']
@@ -8362,7 +8360,7 @@ function renderGwByAccountBody(){
     tr.innerHTML = `
       <td class="u-inline-4d2849d1">${reportTableEscape(m.account_id)}</td>
       <td class="u-inline-4d2849d1">${reportTableEscape(m.account_name)}</td>
-      <td style="border:1px solid var(--border);padding:6px${unmapped?';color:var(--text-3)':''}"><button type="button" class="drilldown-trigger" data-drill-account="${reportTableEscape(String(m.account_id))}" data-drill-gateway="${reportTableEscape(String(m.gateway))}" data-drill-title="Chi tiết ${reportTableEscape(String(m.account_name))} · ${reportTableEscape(String(m.gateway))}">${reportTableEscape(m.gateway)}</button></td>
+      <td class="u-inline-4d2849d1${unmapped?' tone-dim':''}"><button type="button" class="drilldown-trigger" data-drill-account="${reportTableEscape(String(m.account_id))}" data-drill-gateway="${reportTableEscape(String(m.gateway))}" data-drill-title="Chi tiết ${reportTableEscape(String(m.account_name))} · ${reportTableEscape(String(m.gateway))}">${reportTableEscape(m.gateway)}</button></td>
       <td class="muted u-inline-4d2849d1">${reportTableEscape(m.routing_name||'')}</td>
       <td class="u-inline-12972e58">${m.total.toLocaleString('vi-VN')}</td>
       <td class="u-inline-12972e58">${m.connected.toLocaleString('vi-VN')}</td>
@@ -8443,7 +8441,7 @@ function renderGatewayFailTable(rows){
       <td class="u-inline-12972e58">${UIFormat.pct(m.connectExclFailRate,2)}</td>
       <td class="u-inline-12972e58">${m.fail.toLocaleString('vi-VN')}</td>
       <td class="u-inline-12972e58">${(m.cidBlocked||0).toLocaleString('vi-VN')}</td>
-      <td style="border:1px solid var(--border);padding:6px;text-align:right${hot?';color:var(--error);font-weight:700':''}">${UIFormat.pct(m.failPct,2)}</td>
+      <td class="u-inline-12972e58${hot?' cell-strong tone-bad':''}">${UIFormat.pct(m.failPct,2)}</td>
       <td class="u-inline-12972e58">${m.minutes.toLocaleString('vi-VN',{maximumFractionDigits:1})}</td>
     `;
     tb.appendChild(tr);
@@ -8461,7 +8459,7 @@ function plotGatewayCallDistribution(rows, colors){
 
   const mappedTotal = data.reduce((sum,item)=>sum + (Number(item.total)||0),0);
   const palette = (colors && colors.Palette && colors.Palette.length)
-    ? colors.Palette : [uiColor('--ux-color-3584e4')];
+    ? colors.Palette : [uiColor('--accent')];
   const customdata = data.map(item=>[
     mappedTotal ? item.total/mappedTotal*100 : 0,
     item.accountCount || 0,
@@ -8484,7 +8482,7 @@ function plotGatewayCallDistribution(rows, colors){
     y:data.map(item=>item.gateway),
     x:data.map(item=>item.failPct || 0),
     customdata:data.map(item=>[item.fail || 0,item.total || 0]),
-    marker:{color:uiColor('--ux-color-e15759'),size:10,symbol:'diamond',line:{color:'rgba(255,255,255,.8)',width:1}},
+    marker:{color:uiColor('--st-fail'),size:10,symbol:'diamond',line:{color:'rgba(255,255,255,.8)',width:1}},
     text:data.map(item=>`${UIFormat.pct((item.failPct||0),2)}`),
     textposition:'middle right',
     cliponaxis:false,
@@ -8512,7 +8510,7 @@ function plotGatewayMinutes(rows, colors){
   if(!data.length) return showNoData(elId, 'Không có phút gọi nào đã map gateway trong khoảng lọc');
 
   const palette = (colors && colors.Palette && colors.Palette.length)
-    ? colors.Palette : [uiColor('--ux-color-3584e4')];
+    ? colors.Palette : [uiColor('--accent')];
   const customdata = data.map(item=>[
     item.minutesShare || 0,
     item.acdSec || 0,
@@ -8778,7 +8776,7 @@ function renderGatewayBlockReconcileTable(rows){
       <td class="u-inline-12972e58">${m.total.toLocaleString('vi-VN')}</td>
       <td class="u-inline-12972e58">${UIFormat.pct(m.failPct,2)}</td>
       <td class="u-inline-12972e58">${UIFormat.pct(m.connPct,2)}</td>
-      <td style="border:1px solid var(--border);padding:6px${warn?';color:var(--error)':';color:var(--text-2)'}">${reportTableEscape(m.verdict)}</td>
+      <td class="u-inline-4d2849d1 ${warn?'tone-bad':'tone-dim'}">${reportTableEscape(m.verdict)}</td>
     `;
     tb.appendChild(tr);
   });
@@ -11884,7 +11882,7 @@ function plotAnswerDelayByTelco(rows, colors){
   const pct = (arr,p)=>{ if(!arr.length) return null; const s=[...arr].sort((a,b)=>a-b); const i=Math.min(arr.length-1, Math.max(0, Math.ceil(p*arr.length)-1)); return s[i]; };
   const tels = Object.keys(map).filter(t=> map[t].length>0).sort();
   if(!tels.length) return showNoData(elId, `Không có cuộc gọi ${statusLabel('Connected')} để tính thời gian đổ chuông`);
-  const palette = [uiColor('--ux-color-8baecd'),uiColor('--ux-color-4e79a7'),uiColor('--ux-color-315f91')];
+  const palette = [uiColor('--chart-p50'),uiColor('--chart-p90'),uiColor('--chart-p95')];
   const traces = [50,90,95].map((p,i)=>({
     x: tels.map(t=> pct(map[t], p/100)),
     y: tels,

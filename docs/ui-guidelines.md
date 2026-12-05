@@ -7,6 +7,9 @@ Tài liệu này là điểm tham chiếu ngắn cho mọi thay đổi UI sau đ
 - Dùng token trong `dashboard.css`, không thêm mã màu trực tiếp nếu đã có token tương ứng.
 - Nền dùng `--bg`, `--surface`, `--surface-2`; chữ dùng `--text`, `--text-2`; đường phân cách dùng `--border`/`--divider`.
 - Hệ màu theo macOS (xem `docs/macos-redesign-plan.md` §4): `--accent` `#0071E3` cho hành động và mục chọn, `--accent-text` cho chữ/link (không dùng `--accent` làm màu chữ: trượt AA ở chế độ tối), `--brand` (cam MPT) chỉ cho logo. Font: `--font-ui` (font hệ thống).
+- Tên token theo vai trò, không theo mã màu (không tạo lại kiểu `--ux-color-<hex>`; test chặn). Biểu đồ: `--chart-cat-1..8` (phân loại), `--chart-bright/pastel/deep-1..10` (bộ màu trong Cài đặt), `--chart-volume-0..3`, `--chart-fail-0..1`, `--chart-connect-0..1`, `--chart-rank-1..4`, `--chart-p50/p90/p95`; đọc bằng `uiColor('--chart-…')` lúc vẽ.
+- Bản in/PDF dùng `--paper-*` (luôn nền trắng, không theo chế độ tối); toast dùng `--toast-*`.
+- Ô bảng/số liệu tô theo ý nghĩa bằng class `tone-bad`, `tone-warn`, `tone-good`, `tone-dim` (+ `cell-strong` cho chữ đậm), không viết `style="color:…"` trong chuỗi HTML. Chỉ để style inline cho giá trị động (độ rộng thanh, màu chú giải theo dữ liệu).
 - Trạng thái nghiệp vụ dùng `--st-connected`, `--st-noanswer`, `--st-cancelled`, `--st-fail`. Không dùng màu phân loại để thay cho ý nghĩa tốt/xấu.
 - Cỡ chữ tối thiểu 12 px. Các phần tử tương tác phải có `:focus-visible` và vùng bấm tối thiểu phù hợp màn hình cảm ứng.
 
