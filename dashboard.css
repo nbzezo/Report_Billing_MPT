@@ -286,6 +286,7 @@
   .retry-kpi-label{font-size:12px;font-weight:800;color:var(--text-2);text-transform:uppercase;letter-spacing:.035em}
   .retry-kpi-value{margin-top:4px;font-size:20px;line-height:1;font-weight:850;color:var(--text);font-variant-numeric:tabular-nums}
   .retry-kpi-note{margin-top:4px;font-size:12px;color:var(--text-2)}
+  .chart-view-switch{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;font-size:12px;color:var(--text-2)}
   .retry-verdict{margin:12px 16px 0;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:13px;font-weight:700;color:var(--text)}
   .retry-verdict.bad{background:var(--st-noanswer-bg);color:var(--st-noanswer-fg)}
   .retry-verdict.good{color:var(--st-connected-fg)}

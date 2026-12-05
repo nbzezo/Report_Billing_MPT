@@ -3527,7 +3527,26 @@ function plotConnDonut(counts, colors){
   // Chỉ vẽ nhóm có dữ liệu để không thêm lát 0% khi nguồn không có cuộc bị huỷ.
   const shown = CONN_TYPES.filter(ct=> (counts[ct]||0) > 0);
   const total = shown.reduce((s,ct)=> s + (counts[ct]||0), 0);
+  const el = document.getElementById('chart_conn_donut');
+  if(el) el.__replot = ()=> plotConnDonut(counts, colors);
   if(!total) return showNoData('chart_conn_donut','Không có dữ liệu');
+  if((document.getElementById('connDonutView')||{}).value==='bar'){
+    // Thanh ngang xếp giảm dần, nhãn "tỷ lệ · số cuộc" ở cuối thanh, không trục số.
+    const sorted = shown.slice().sort((a,b)=> (counts[b]||0)-(counts[a]||0));
+    const values = sorted.map(ct=> counts[ct]||0);
+    const pcts = values.map(v=> UIFormat.pct(v*100/total,1));
+    Plotly.react('chart_conn_donut',[{type:'bar', orientation:'h', name:'Số cuộc',
+      y:sorted.map(statusLabel), x:values,
+      marker:{color: sorted.map(ct=> connTypeColor(ct, colors))},
+      text:values.map((v,i)=> `${pcts[i]} · ${v.toLocaleString('vi-VN')}`), textposition:'outside', cliponaxis:false,
+      customdata:pcts, hovertemplate:'%{y}<br>%{x:,} cuộc (%{customdata})<extra></extra>'}],
+      {title:'Tỷ lệ kết nối chung (%)', height:400, showlegend:false, bargap:.35,
+        margin:{l:10,r:20,b:20},
+        xaxis:{showgrid:false, zeroline:false, showticklabels:false, range:[0, Math.max(...values)*1.3]},
+        yaxis:{autorange:'reversed', automargin:true, showgrid:false}},
+      {responsive:true});
+    return;
+  }
   const data=[{type:'pie', labels:shown.map(statusLabel), values:shown.map(ct=> counts[ct]||0),
     hole:0.45, textinfo:'label+percent', insidetextorientation:'radial',
     marker:{colors: shown.map(ct=> connTypeColor(ct, colors))}, textposition:'inside',
@@ -4561,6 +4580,21 @@ function initChartReportCards(){
         wrapper.appendChild(expand);
       }
       wrapper.insertBefore(heading,chart);
+    }
+    if(chart.id==='chart_conn_donut'){
+      const VIEW_KEY='conn-donut-view';
+      const label=document.createElement('label');
+      label.className='chart-view-switch';
+      label.innerHTML='Kiểu biểu đồ <select id="connDonutView"><option value="pie">Tròn</option><option value="bar">Thanh ngang</option></select>';
+      const select=label.querySelector('select');
+      try{ if(localStorage.getItem(VIEW_KEY)==='bar') select.value='bar'; }catch(e){}
+      select.addEventListener('change',()=>{
+        try{ localStorage.setItem(VIEW_KEY,select.value); }catch(e){}
+        if(typeof chart.__replot!=='function') return;
+        chart.__replot();
+        renderPlotStatistics(chart);
+      });
+      wrapper.appendChild(label);
     }
     const details=document.createElement('details');
     details.className='report-statistics';
@@ -13347,7 +13381,7 @@ initInfoPopover();
 initDrilldownTriggers();
 initCompactFilters();
 initAdwChrome();
-['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode'].forEach(id=>adwSegmented(document.getElementById(id)));
+['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView'].forEach(id=>adwSegmented(document.getElementById(id)));
 initFilterDirtyState();
 loadMap();
 renderMapTable();
