@@ -2171,6 +2171,15 @@ body.adw #reportGrid>#report_chart_concurrent_by_telco>[id^="chart_"]{
   min-width:0;
   box-sizing:border-box;
 }
+/* Chiều cao do plotConcurrentByTelco đặt theo số nhà mạng đang hiện. */
+body.adw #reportGrid>#report_chart_concurrent_by_telco>#chart_concurrent_by_telco{height:auto;min-height:0}
+body.adw #reportGrid>#report_chart_concurrent_by_telco>.concur-telco-expand{
+  display:block;
+  margin:6px auto 0;
+  color:var(--accent);
+  font-weight:600;
+}
+body.adw #reportGrid>#report_chart_concurrent_by_telco>.concur-telco-expand[hidden]{display:none}
 body.adw #reportGrid>#report_chart_caller_participation_heatmap .modebar,
 body.adw #reportGrid>#report_chart_concurrent_by_telco .modebar{
   top:8px!important;

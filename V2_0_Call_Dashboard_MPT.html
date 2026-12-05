@@ -2939,7 +2939,7 @@ const adwDarkPlot=(()=>{
         scopeLine.textContent=scope;
         scopeLine.hidden=!scope;
         next.title={text:''};
-        next.margin={...(next.margin||{}),t:target.id==='chart_concurrent_by_telco'?96:48};
+        next.margin={...(next.margin||{}),t:target.id==='chart_concurrent_by_telco'?28:48};
       }
       // Shared chart header contract: the title/scope is pinned to the top of the
       // chart, horizontal legends sit on top of the plot area beneath it, and
@@ -4495,6 +4495,19 @@ function initChartReportCards(){
           controls.appendChild(modeLabel);
           heading.appendChild(controls);
         }
+        const expand=document.createElement('button');
+        expand.type='button';
+        expand.id='concurTelcoExpand';
+        expand.className='flat-btn concur-telco-expand';
+        expand.hidden=true;
+        expand.addEventListener('click',()=>{
+          chart.dataset.showAll=chart.dataset.showAll==='1' ? '0' : '1';
+          if(typeof chart.__replot!=='function') return;
+          chart.__replot();
+          normalizeChartHeight(chart);
+          renderPlotStatistics(chart);
+        });
+        wrapper.appendChild(expand);
       }
       wrapper.insertBefore(heading,chart);
     }
@@ -5289,7 +5302,8 @@ function normalizeChartHeight(plot){
     return;
   }
   const card=plot.closest('.chart-report-card');
-  const target=card && card.classList.contains('layout-full') ? 420 : 380;
+  // data-plot-height: biểu đồ tự quyết chiều cao theo số hàng (vd. CCU theo nhà mạng).
+  const target=Number(plot.dataset.plotHeight) || (card && card.classList.contains('layout-full') ? 420 : 380);
   plot.style.height=`${target}px`;
   if(plot.layout && Math.round(Number(plot.layout.height)||0)!==target){
     // relayout(height) tự khoá luôn width hiện tại (700px nếu tab đang ẩn);
@@ -7958,19 +7972,35 @@ function plotConcurrentByTelco(rows, colors, mode='absolute'){
   if(keys.length===0) return showNoData(elId,'Không có dữ liệu');
   const palette = (colors && colors.Palette) ? colors.Palette : baseScheme('default');
   const showLabels = ((document.getElementById('concurTelcoLabels')||{}).checked!==false);
+  const el = document.getElementById(elId);
+  el.__replot = ()=> plotConcurrentByTelco(rows, colors, (document.getElementById('concurTelcoMode')||{}).value||'absolute');
   const x = res.xISO;
-  const traces = keys.map((tel,i)=>{
+  // Mỗi nhà mạng một biểu đồ nhỏ (chung trục thời gian), xếp theo đỉnh CCU; mặc định chỉ 3 nhà mạng lớn nhất.
+  const ranked = keys.map(tel=>({tel, peak: res.series[tel].y.reduce((m,v)=> v>m ? v : m, 0)}))
+    .sort((a,b)=> b.peak-a.peak);
+  const TOP = 3;
+  const showAll = el.dataset.showAll==='1';
+  const shown = showAll ? ranked : ranked.slice(0, TOP);
+  const expandBtn = document.getElementById('concurTelcoExpand');
+  if(expandBtn){
+    expandBtn.hidden = ranked.length<=TOP;
+    expandBtn.textContent = showAll ? `Thu gọn (top ${TOP})` : `Xem tất cả ${ranked.length} nhà mạng`;
+    expandBtn.setAttribute('aria-expanded', String(showAll));
+  }
+  const n = x.length;
+  const traces = shown.map(({tel},i)=>{
     const absY = res.series[tel].y;
     // Tỷ trọng tại từng thời điểm = CCU telco / CCU toàn hệ thống cùng lúc đó.
     const pctY = absY.map((v,idx)=> res.totalY[idx] ? v*100/res.totalY[idx] : 0);
     const custom = absY.map((v,idx)=>[v, pctY[idx]]);
-    const n = x.length;
     const textArr = new Array(n).fill('');
     if(showLabels && n>0){
       textArr[n-1] = `${absY[n-1]} (${UIFormat.pct(pctY[n-1],1)})`;
     }
+    const color = categoryColor(tel, palette);
     return {
-      x, y: absY,
+      x, y: mode==='percent' ? pctY : absY,
+      xaxis:'x', yaxis: i ? `y${i+1}` : 'y',
       customdata: custom,
       type:'scatter',
       mode: showLabels ? 'lines+text' : 'lines',
@@ -7978,24 +8008,39 @@ function plotConcurrentByTelco(rows, colors, mode='absolute'){
       textposition: 'middle right',
       textfont: {size: 10},
       cliponaxis: false,
-      stackgroup:'one',
-      groupnorm: (mode==='percent') ? 'percent' : undefined,
+      fill:'tozeroy',
       name: tel,
-      line:{width:1.6, shape:'hv', color: categoryColor(tel, palette)},
+      line:{width:1.4, shape:'hv', color},
       hovertemplate: '<b>%{fullData.name}</b><br>%{x|%Y-%m-%d %H:%M:%S}'
         + '<br>Đồng thời: %{customdata[0]}'
         + '<br>Tỷ trọng: %{customdata[1]:.1f}%<extra></extra>'
     };
   });
+  const ROW_PX = 130;
+  const height = shown.length*ROW_PX + 90;
   const layout = {
     title: mode==='percent' ? 'Tỷ trọng cuộc gọi đồng thời theo nhà mạng'
                             : 'Số cuộc gọi đồng thời theo nhà mạng',
-    height: 420,
-    margin:{l:60,r:showLabels?112:36,t:96,b:58},
+    height,
+    showlegend:false,
+    margin:{l:60,r:showLabels?112:36,t:28,b:58},
+    grid:{rows:shown.length, columns:1, pattern:'coupled', roworder:'top to bottom', ygap:0.35},
     xaxis:{title:'Thời gian', type:'date'},
-    yaxis:{title: (mode==='percent' ? 'Tỷ lệ (%)' : 'Cuộc gọi đồng thời'), rangemode:'tozero'},
-    legend:{orientation:'h', x:0, y:1.02, yanchor:'bottom'}
+    hovermode:'x',
+    annotations: shown.map(({tel,peak},i)=>({
+      text:`<b>${tel}</b> · đỉnh ${peak} cuộc`, showarrow:false,
+      xref:'paper', x:0, xanchor:'left', yref:`${i ? 'y'+(i+1) : 'y'} domain`, y:1, yanchor:'bottom',
+      font:{size:12}
+    }))
   };
+  // Trục y riêng từng nhà mạng để nhà mạng nhỏ vẫn đọc được; đỉnh ghi ở nhãn để so sánh.
+  shown.forEach((_,i)=>{
+    layout[i ? `yaxis${i+1}` : 'yaxis'] = mode==='percent'
+      ? {range:[0,100], ticksuffix:'%', nticks:3}
+      : {rangemode:'tozero', nticks:3};
+  });
+  el.dataset.plotHeight = String(height);
+  el.style.height = `${height}px`;
   Plotly.react(elId, traces, layout, {responsive:true});
 }
 /**
