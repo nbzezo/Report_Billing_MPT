@@ -2101,3 +2101,19 @@ test('phân tích khóa số: hồi phục, số chết, gọi vào số chết 
   assert.equal(ins.scorecard.find(s => s.area === 'Khóa số CID').grade, 'bad');
   assert.ok(ins.notes.cid.some(x => /Lịch sử khóa: 8 lượt/.test(x)));
 });
+
+test('computeBilling — nhóm theo đầu số gọi ra cộng giây trước khi quy tiền, khớp tổng', () => {
+  const row = (caller, billsec) => ({ start_stamp: '2026-09-01 10:00:00', account_id: '1', telco: 'Viettel',
+    caller_id_number: caller, billsec });
+  const rows = [row('0241234567', 6), row('0241234568', 6), row('0281234567', 0), row('0981234567', 125)];
+  const cfg = { firstBlock: 6, nextBlock: 1, rate: 250, roundStep: 1000, onlyConnected: true, groupBy: 'day' };
+  const res = core.computeBilling(rows, cfg);
+  const byKey = Object.fromEntries(res.prefixes.map(p => [p.key, p]));
+  assert.equal(byKey[core.mapPrefix('0241234567')].billedSec, 12);
+  assert.equal(byKey[core.mapPrefix('0241234567')].billedCalls, 2);
+  assert.equal(byKey[core.mapPrefix('0281234567')].billedCalls, 0);   // không tính cước nhưng vẫn đếm cuộc
+  assert.equal(byKey[core.mapPrefix('0281234567')].calls, 1);
+  assert.equal(res.prefixes.reduce((s, p) => s + p.billedSec, 0), res.totals.billedSec);
+  // 12s × 250đ/phút = 50đ, làm tròn theo nhóm -> 0đ; trước đây cộng tiền từng cuộc 25đ đã làm tròn
+  assert.equal(byKey[core.mapPrefix('0241234567')].cost, core.roundMoney(12 / 60 * 250, 1000));
+});

@@ -1003,9 +1003,12 @@ class CuratedReportDefaultsTests(unittest.TestCase):
 
     def test_report_cards_receive_curated_titles_and_visible_scope(self):
         self.assertIn("const REPORT_CARD_TITLES={", self.HTML)
-        self.assertIn("function syncReportCardScopes(rows)", self.HTML)
-        self.assertIn("card.dataset.reportScope=scope", self.HTML)
-        self.assertIn("syncReportCardScopes(filtered);", self.HTML)
+        self.assertIn("function syncReportCardScopes(rows, fullTotal)", self.HTML)
+        self.assertIn("card.dataset.reportScope=sampled ? sampleScope : scope", self.HTML)
+        self.assertIn("syncReportCardScopes(filtered, ov && ov.totalCalls);", self.HTML)
+        # Card vẽ từ dòng ở luồng chính phải ghi rõ khi chỉ tính trên mẫu.
+        self.assertIn("const SAMPLE_BASED_REPORTS=new Set([", self.HTML)
+        self.assertIn("tính trên mẫu ${UIFormat.int(shown)} / ${UIFormat.int(total)} cuộc gọi", self.HTML)
 
     def test_direction_chart_only_renders_with_two_known_directions(self):
         self.assertIn("if(knownDirections.length<2)", self.HTML)

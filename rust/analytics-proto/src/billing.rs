@@ -90,6 +90,8 @@ pub struct BillingValue {
     /// Khoá = chỉ số chuỗi trong bảng (mỗi chuỗi một chỉ số nên nhóm y như theo chuỗi).
     accounts: FxIndexMap<u32, Sum>,
     telcos: FxIndexMap<u32, Sum>,
+    /// Khoá = chỉ số trong rules::PREFIXES (đầu số gọi ra).
+    prefixes: FxIndexMap<u8, Sum>,
     totals: Sum,
     /// (dòng, giây tính cước) của từng cuộc được tính cước.
     pub detail: Vec<(u32, f64)>,
@@ -121,6 +123,7 @@ pub fn compute(t: &Table, rows: &[u32], cfg: &Cfg) -> BillingValue {
         periods: Default::default(),
         accounts: Default::default(),
         telcos: Default::default(),
+        prefixes: Default::default(),
         totals: Sum::default(),
         detail: Vec::new(),
         rate: to_number(cfg.get("rate")),
@@ -157,10 +160,11 @@ pub fn compute(t: &Table, rows: &[u32], cfg: &Cfg) -> BillingValue {
             }
         };
         let (acc, tel) = (t.account_or(i, t.unknown), t.telco(i));
-        let sums: [&mut Sum; 3] = [
+        let sums: [&mut Sum; 4] = [
             &mut v.periods[period],
             v.accounts.entry(acc).or_default(),
             v.telcos.entry(tel).or_default(),
+            v.prefixes.entry(t.prefix[i]).or_default(),
         ];
         if only_connected && raw <= 0.0 {
             v.totals.calls += 1;
@@ -248,6 +252,15 @@ impl BillingValue {
         o.insert(
             "telcos".into(),
             self.sorted(self.telcos.iter().map(|(k, s)| (t.str(*k), s)), true),
+        );
+        o.insert(
+            "prefixes".into(),
+            self.sorted(
+                self.prefixes
+                    .iter()
+                    .map(|(k, s)| (crate::rules::PREFIXES[*k as usize], s)),
+                true,
+            ),
         );
         o.insert("totals".into(), self.finish(None, &self.totals));
         if with_detail {
