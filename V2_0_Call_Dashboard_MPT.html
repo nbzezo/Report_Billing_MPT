@@ -7810,7 +7810,9 @@ async function renderCidBreakdown(opts){
         || '<tr><td colspan="8" class="muted u-inline-e2c960fb">Không có dữ liệu.</td></tr>')
       + '</tbody></table></div>';
   };
-  renderCidCallingAdvice(scope.events, gwOf, f, accId);
+  const missing = new Set(cov.missing);
+  renderCidCallingAdvice(scope.events, gwOf, Object.assign({}, f, { eventDays:cov.days.filter(d=> !missing.has(d)),
+                                                                    missingDays:cov.missing.length }), accId);
   document.getElementById('cidBdGatewayTable').innerHTML = table('Gateway', r.gateway);
   document.getElementById('cidBdPrefixTable').innerHTML = table('Đầu số', r.prefix);
 
@@ -7829,9 +7831,9 @@ async function renderCidBreakdown(opts){
 }
 
 /* Đề xuất gọi theo thứ: gateway / đầu số có ít lượt khoá nhất trên 1.000 cuộc gọi.
-   Mẫu số = số cuộc gọi ĐẦY ĐỦ từ cube (gatewayFailTimeline, dailyPrefixStats), không dùng
-   mẫu cắt ở luồng chính. Cube "advanced" có thể chưa tải: tải rồi vẽ lại. */
-let cidAdviceLoading = false;
+   Mẫu số = số cuộc gọi ĐẦY ĐỦ từ cube (gatewayFailTimeline, dailyPrefixStats) tính riêng cho
+   kỳ + account của thẻ — không phụ thuộc khoảng ngày của báo cáo chính (nút "Đọc cache tháng
+   này" của tab tự đặt báo cáo chính về tháng hiện tại). */
 function cidAdviceCalls(cube){
   const rows = (dashState && dashState.filtered) || [];
   const tl = cube ? cube.gatewayFailTimeline : cubeVal('gatewayFailTimeline', ()=> computeGatewayFailTimeline(rows, 15));
@@ -7845,47 +7847,34 @@ function cidAdviceCalls(cube){
   return { gateway:Array.from(gw.values()),
            prefix:(dp || []).map(x=>({ key:x.prefix, day:x.date, calls:x.tot })) };
 }
-const cidAccountCubes = new Map();   // account + khoảng ngày -> cube (số cuộc gọi đầy đủ của account đó)
-async function cidAccountCube(accId){
+const cidPeriodCubes = new Map();   // account + kỳ -> cube (số cuộc gọi đầy đủ)
+async function cidPeriodCube(accId, from, to){
   const p = dashState.cubeParams || {};
-  const key = [accId, p.startDate, p.endDate, p.startTime, p.endTime].join('|');
-  if(!cidAccountCubes.has(key)){
-    const cube = await computeCubeFor({ ...p, account:[accId], sections:['common','advanced'] });
+  const account = accId ? [accId] : (p.account || 'all');
+  const key = [JSON.stringify(account), from, to].join('|');
+  if(!cidPeriodCubes.has(key)){
+    const cube = await computeCubeFor({ ...p, account, startDate:from, endDate:to, startTime:'00:00', endTime:'23:59',
+                                        sections:['common','advanced'] });
     if(!cube) return null;
-    cidAccountCubes.set(key, cube);
+    cidPeriodCubes.set(key, cube);
   }
-  return cidAccountCubes.get(key);
+  return cidPeriodCubes.get(key);
 }
-let cidAdviceRun = 0, cidAdviceArgs = null;   // lượt chạy mới nhất; lượt cũ xong muộn không được ghi đè kết quả
+let cidAdviceRun = 0;   // lượt chạy mới nhất; lượt cũ xong muộn không được ghi đè kết quả
 async function renderCidCallingAdvice(events, gwOf, f, accId){
   const host = document.getElementById('cidBdAdvice');
   if(!host) return;
   const run = ++cidAdviceRun;
-  cidAdviceArgs = [events, gwOf, f, accId];
-  if(!(dashState && dashState.filtered && dashState.filtered.length)){
-    host.innerHTML = '<div class="muted">Chưa có CDR để tính đề xuất (cần số cuộc gọi làm mẫu số).</div>'; return; }
-  let accountCube = null;
-  if(accId){
-    host.innerHTML = '<div class="muted">Đang tính số cuộc gọi của account này…</div>';
-    try{ accountCube = await cidAccountCube(accId); }catch(e){ console.warn('cube account lỗi', e); }
-    if(run !== cidAdviceRun) return;
-    if(!accountCube){ host.innerHTML = '<div class="muted">Không tính được số cuộc gọi của account này nên chưa có đề xuất.</div>'; return; }
-  }
-  else if(serverBackedReport && dashState.cubeSections && !dashState.cubeSections.has('advanced')){
-    host.innerHTML = '<div class="muted">Đang tính số cuộc gọi theo gateway để đề xuất…</div>';
-    if(!cidAdviceLoading){
-      cidAdviceLoading = true;
-      ensureCubeSection('advanced').catch(e=> console.warn('cube advanced lỗi', e))
-        .finally(()=>{ cidAdviceLoading = false;
-          const latest = cidAdviceArgs;
-          if(latest[3]) return;   // lần bấm mới nhất là theo account: nó tự vẽ
-          if(dashState.cubeSections.has('advanced')) renderCidCallingAdvice(...latest);
-          else host.innerHTML = '<div class="muted">Không tính được số cuộc gọi theo gateway nên chưa có đề xuất.</div>'; });
-    }
-    return;
-  }
-  const a = computeCidCallingAdvice(events, cidAdviceCalls(accountCube), { gatewayOf:gwOf, from:f.from, to:f.to });
-  if(!a.days){ host.innerHTML = '<div class="muted">Không có số cuộc gọi trong kỳ này nên chưa có đề xuất.</div>'; return; }
+  if(!f.from || !f.to){ host.innerHTML = '<div class="muted">Chưa có kỳ phân tích: chọn Từ ngày / Đến ngày trong thẻ.</div>'; return; }
+  host.innerHTML = '<div class="muted">Đang tính số cuộc gọi ' + cidBdDate(f.from) + '–' + cidBdDate(f.to) + (accId ? ' của account này' : '') + '…</div>';
+  let cube = null;
+  try{ cube = await cidPeriodCube(accId, f.from, f.to); }catch(e){ console.warn('cube kỳ phân tích lỗi', e); }
+  if(run !== cidAdviceRun) return;
+  if(!cube){ host.innerHTML = '<div class="muted">Không tính được số cuộc gọi cho kỳ này nên chưa có đề xuất.</div>'; return; }
+  const a = computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
+  if(!a.days){ host.innerHTML = '<div class="muted">' + (f.missingDays
+      ? 'Kỳ này chưa có ngày nào vừa có cuộc gọi vừa có lịch sử khoá số — bấm <b>Tải bổ sung từ MPT</b> ở dòng trên rồi chạy lại.'
+      : 'Không có số cuộc gọi trong kỳ này nên chưa có đề xuất.') + '</div>'; return; }
   if(!a.blocks){
     host.innerHTML = '<h4 class="u-inline-eabef57d">Đề xuất: ngày nào nên gọi Gateway nào, đầu số nào</h4>'
       + '<div class="muted">Có ' + a.days + ' ngày cuộc gọi nhưng <b>không có lượt khoá nào</b> trùng những ngày đó, nên chưa có gì để so sánh. '
@@ -7908,6 +7897,7 @@ async function renderCidCallingAdvice(events, gwOf, f, accId){
     + `<div class="muted">Số trong ô = <b>lượt khoá trên 1.000 cuộc gọi</b> (tính trên toàn bộ cuộc gọi, không phải mẫu). <b>Nên dùng</b> = thấp hơn mức trung bình của ngày đó, <b>nên tránh</b> = cao hơn. `
     + `Chỉ xét gateway/đầu số có ≥ ${n(a.minCalls)} cuộc — nhóm ít dùng không được đề xuất vì "ít khoá" ở đó chỉ là chưa đủ quan sát. `
     + `Một thứ chỉ đáng tin khi có ≥ ${a.minDays} ngày cùng thứ; dữ liệu hiện có ${n(a.days)} ngày, ${reliableCount}/7 thứ đủ điều kiện. `
+    + (f.missingDays ? `<b class="tone-bad">Đã bỏ ${f.missingDays} ngày chưa có lịch sử khoá số</b> (tính vào sẽ thành "0 khoá" giả). ` : '')
     + `Phạm vi: ${accId ? '<b>'+reportTableEscape(getAccountNameForId(accId) || accId)+'</b>' : 'Account ở bộ lọc chính'}, theo khoảng ngày ở trên; không theo bộ lọc Gateway, Đầu số, Nhà mạng. Đây là thống kê quá khứ, không bảo đảm số sẽ không bị khoá.</div>`
     + '<div class="cid-breakdown-scroll"><table class="u-inline-6b266149"><thead><tr>'
     + `<th ${th}>Ngày</th><th ${th}>Gateway nên dùng</th><th ${th}>Gateway nên tránh</th><th ${th}>TB gateway / đầu số</th><th ${th}>Đầu số nên dùng</th><th ${th}>Đầu số nên tránh</th></tr></thead><tbody>`

@@ -914,6 +914,9 @@ test('computeCidCallingAdvice — luot khoa / 1.000 cuoc, so voi trung binh, bo 
   assert.equal(r.weekdays.find(w => w.label === 'T3').gateway.eligible, 0);
   assert.equal(core.computeCidCallingAdvice(ev, calls, { gatewayOf: gwOf, minCalls: 100, from: '2026-09-08' }).days, 0);
   assert.equal(r.blocks, 12);                                             // ngay 08/09 khong co cuoc goi -> khong dem
+  // Ngay chua co lich su khoa so bi bo, khong bien thanh "0 khoa"
+  const cov = core.computeCidCallingAdvice(ev, calls, { gatewayOf: gwOf, minCalls: 100, eventDays: ['2026-09-08'] });
+  assert.deepEqual([cov.days, cov.blocks, cov.overall.gateway.eligible], [0, 0, 0]);
 });
 
 test('computeBlockPressure — MA7 de null khi chua du 7 ngay', () => {

@@ -4991,8 +4991,10 @@ function computeCidEventBreakdown(events, gatewayOf, f, inventory){
  * rate = lượt Block / 1.000 cuộc gọi. "Nên dùng" = dưới mức trung bình của phạm vi đó,
  * "nên tránh" = trên mức trung bình; nhóm sát trung bình không nằm ở cột nào.
  * Thứ trong tuần chỉ đáng tin khi có ≥ minDays ngày cùng thứ.
+ * eventDays = những ngày ĐÃ CÓ lịch sử khoá số; ngày có cuộc gọi mà chưa có lịch sử bị bỏ,
+ *   nếu không chúng thành "0 khoá" và kéo tỷ lệ xuống giả tạo.
  * calls = { gateway:[{key, day, calls}], prefix:[{key, day, calls}] } — prefix theo mapPrefix.
- * opts: { gatewayOf(cid, ev), prefixOf(cid), minCalls, minDays, top, from, to }
+ * opts: { gatewayOf(cid, ev), prefixOf(cid), minCalls, minDays, top, from, to, eventDays }
  */
 function computeCidCallingAdvice(events, calls, opts){
   const o = opts || {};
@@ -5001,7 +5003,9 @@ function computeCidCallingAdvice(events, calls, opts){
   const topN = o.top || 3;
   const gwOf = typeof o.gatewayOf === 'function' ? o.gatewayOf : (cid, ev)=> ev.routing;
   const pxOf = typeof o.prefixOf === 'function' ? o.prefixOf : mapPrefix;
-  const inRange = day => day.length === 10 && !(o.from && day < o.from) && !(o.to && day > o.to);
+  const covered = o.eventDays ? new Set(o.eventDays) : null;
+  const inRange = day => day.length === 10 && !(o.from && day < o.from) && !(o.to && day > o.to)
+    && (!covered || covered.has(day));
   const cells = { gateway:new Map(), prefix:new Map() };   // dim -> scope('all' | 0..6) -> key -> {calls, blocks}
   const cell = (dim, scope, key)=>{
     const m = cells[dim];
