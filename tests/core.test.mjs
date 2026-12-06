@@ -913,6 +913,7 @@ test('computeCidCallingAdvice — luot khoa / 1.000 cuoc, so voi trung binh, bo 
   assert.deepEqual([mon.days, mon.reliable], [1, false]);
   assert.equal(r.weekdays.find(w => w.label === 'T3').gateway.eligible, 0);
   assert.equal(core.computeCidCallingAdvice(ev, calls, { gatewayOf: gwOf, minCalls: 100, from: '2026-09-08' }).days, 0);
+  assert.equal(r.blocks, 12);                                             // ngay 08/09 khong co cuoc goi -> khong dem
 });
 
 test('computeBlockPressure — MA7 de null khi chua du 7 ngay', () => {

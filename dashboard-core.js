@@ -5016,6 +5016,7 @@ function computeCidCallingAdvice(events, calls, opts){
     cell(dim, weekdayIndex(day), key)[field] += n;
   };
   const callDays = new Set();
+  let blocks = 0;
   ['gateway', 'prefix'].forEach(dim=> ((calls && calls[dim]) || []).forEach(c=>{
     const day = String(c.day || ''), n = Number(c.calls) || 0;
     if(!inRange(day) || n <= 0) return;
@@ -5026,6 +5027,7 @@ function computeCidCallingAdvice(events, calls, opts){
     if(!ev || ev.kind !== 'block') return;
     const day = String(ev.ts || '').slice(0, 10);
     if(!callDays.has(day)) return;
+    blocks++;
     const cid = normalizeCidNational(ev.cid);
     add('gateway', String(gwOf(cid, ev) || ''), day, 'blocks', 1);
     add('prefix', String(pxOf(cid) || ''), day, 'blocks', 1);
@@ -5046,7 +5048,7 @@ function computeCidCallingAdvice(events, calls, opts){
   const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const weekdays = [1, 2, 3, 4, 5, 6, 0].map(wd=> Object.assign({ weekday:wd, label:WD[wd],
     days:daysByWd.get(wd) || 0, reliable:(daysByWd.get(wd) || 0) >= minDays }, scopeOut(wd)));
-  return { overall:scopeOut('all'), weekdays, days:callDays.size, minCalls, minDays };
+  return { overall:scopeOut('all'), weekdays, days:callDays.size, blocks, minCalls, minDays };
 }
 
 // ==========================================================================
