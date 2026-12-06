@@ -171,6 +171,12 @@ pub async fn gate(State(s): State<Arc<AppState>>, request: Request, next: Next) 
             | "/api/export-progress"
             | "/api/db-compact"
             | "/api/clientlog"
+            | "/login"
+            | "/logout"
+            | "/admin"
+            | "/api/login"
+            | "/api/logout"
+            | "/api/me"
     ) || crate::static_files::ALLOWED.contains(&path);
     if free {
         return next.run(request).await;

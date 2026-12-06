@@ -402,6 +402,16 @@ impl ProfileStore {
             .collect())
     }
 
+    /// Nguồn đã lưu cùng tài khoản MPT (domain không phân biệt hoa thường, tên đăng nhập khớp đúng):
+    /// thêm lại thì dùng chung, không tạo profile/dữ liệu thứ hai.
+    pub fn find_login(&self, domain: &str, username: &str) -> Result<Option<Profile>, String> {
+        Ok(self.load()?.into_iter().find(|p| {
+            normalize_domain(&py_str(p.get("domain")))
+                .is_ok_and(|d| d.eq_ignore_ascii_case(domain))
+                && py_str(p.get("username")).trim() == username
+        }))
+    }
+
     pub fn get(&self, id: &str) -> Result<Option<Profile>, String> {
         Ok(self
             .load()?

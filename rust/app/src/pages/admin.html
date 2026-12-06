@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản trị người dùng · MPT Call Dashboard</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, "Segoe UI", sans-serif; }
+  body { margin: 0 auto; max-width: 1100px; padding: 20px; background: Canvas; color: CanvasText; }
+  header { display: flex; gap: 12px; align-items: center; }
+  header h1 { font-size: 1.3rem; margin: 0; flex: 1; }
+  a { color: #3584e4; }
+  h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, CanvasText 12%, transparent); vertical-align: top; }
+  th { font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  input, select, button { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, CanvasText 30%, transparent); }
+  button { cursor: pointer; background: transparent; color: inherit; }
+  button.primary { background: #3584e4; color: #fff; border-color: #3584e4; }
+  button.danger { color: #c01c28; }
+  form.inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .muted { opacity: .7; }
+  .sources { display: grid; gap: 2px; max-height: 160px; overflow: auto; }
+  #msg { min-height: 1.2em; }
+  #msg.err { color: #c01c28; }
+  .tag { font-size: .75rem; padding: 1px 6px; border-radius: 9px; background: color-mix(in srgb, CanvasText 10%, transparent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quản trị người dùng</h1>
+  <a href="/">Về Dashboard</a>
+  <a href="/logout">Đăng xuất</a>
+</header>
+<p id="msg" role="status"></p>
+
+<h2>Tạo tài khoản</h2>
+<form id="create" class="inline">
+  <input name="username" placeholder="Tên đăng nhập" required>
+  <input name="password" type="password" placeholder="Mật khẩu (≥ 8 ký tự)" minlength="8" required autocomplete="new-password">
+  <label><input type="checkbox" name="admin"> Admin</label>
+  <button class="primary">Tạo</button>
+</form>
+
+<h2>Người dùng</h2>
+<table>
+  <thead><tr><th>Tên</th><th>Quyền</th><th>Nguồn billing được xem</th><th>Thao tác</th></tr></thead>
+  <tbody id="users"></tbody>
+</table>
+
+<h2>Nguồn billing (dữ liệu lưu một lần, dùng chung)</h2>
+<table>
+  <thead><tr><th>Nguồn</th><th>Đăng nhập MPT</th><th class="num">Số cuộc gọi đang lưu</th><th class="num">Người dùng gắn</th></tr></thead>
+  <tbody id="sources"></tbody>
+</table>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let data = { users: [], sources: [] };
+
+function say(text, isErr) { $('msg').textContent = text; $('msg').className = isErr ? 'err' : ''; }
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { location.href = '/login'; throw new Error('Phiên đã hết hạn.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Lỗi ' + r.status));
+  return j;
+}
+
+async function load() {
+  data = await api('GET', '/api/admin/users');
+  const name = id => (data.sources.find(s => s.id === id) || {}).name || id;
+  $('users').innerHTML = data.users.map(u => `
+    <tr data-id="${u.id}">
+      <td>${esc(u.username)} ${u.disabled ? '<span class="tag">đã khoá</span>' : ''}</td>
+      <td>${u.admin ? 'Admin (xem mọi nguồn)' : 'Người dùng'}</td>
+      <td>${u.admin ? '<span class="muted">tất cả</span>' : `<div class="sources">${data.sources.map(s => `
+        <label><input type="checkbox" data-src="${esc(s.id)}" ${u.sources.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('') || '<span class="muted">chưa có nguồn</span>'}</div>
+        ${u.sources.filter(id => !data.sources.some(s => s.id === id)).map(id => `<div class="muted">${esc(name(id))} (đã xoá)</div>`).join('')}`}</td>
+      <td class="actions">
+        ${u.admin ? '' : '<button data-act="save">Lưu nguồn</button>'}
+        <button data-act="reset">Đặt lại mật khẩu</button>
+        <button data-act="toggle">${u.disabled ? 'Mở khoá' : 'Khoá'}</button>
+        <button data-act="role">${u.admin ? 'Bỏ admin' : 'Cho làm admin'}</button>
+        <button data-act="delete" class="danger">Xoá</button>
+      </td>
+    </tr>`).join('');
+  $('sources').innerHTML = data.sources.map(s => `
+    <tr><td>${esc(s.name)}</td><td>${esc(s.username)} @ ${esc(s.domain)}</td>
+      <td class="num">${Number(s.rows || 0).toLocaleString('vi-VN')}</td><td class="num">${s.users}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">Chưa có nguồn nào.</td></tr>';
+}
+
+$('create').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    await api('POST', '/api/admin/users', { username: f.get('username'), password: f.get('password'), admin: f.get('admin') === 'on' });
+    e.target.reset(); say('Đã tạo tài khoản.'); await load();
+  } catch (err) { say(err.message, true); }
+};
+
+$('users').onclick = async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const tr = b.closest('tr'), id = Number(tr.dataset.id), u = data.users.find(x => x.id === id);
+  try {
+    switch (b.dataset.act) {
+      case 'save':
+        await api('POST', '/api/admin/users', { id, sources: [...tr.querySelectorAll('input[data-src]:checked')].map(i => i.dataset.src) });
+        say('Đã lưu nguồn cho ' + u.username + '.'); break;
+      case 'reset': {
+        const pw = prompt('Mật khẩu mới cho ' + u.username + ' (≥ 8 ký tự):'); if (!pw) return;
+        await api('POST', '/api/admin/users', { id, password: pw }); say('Đã đặt lại mật khẩu, mọi phiên cũ đã đăng xuất.'); break;
+      }
+      case 'toggle':
+        await api('POST', '/api/admin/users', { id, disabled: !u.disabled }); say(u.disabled ? 'Đã mở khoá.' : 'Đã khoá và đăng xuất.'); break;
+      case 'role':
+        await api('POST', '/api/admin/users', { id, admin: !u.admin }); say('Đã đổi quyền.'); break;
+      case 'delete':
+        if (!confirm('Xoá tài khoản ' + u.username + '? Dữ liệu billing dùng chung không bị xoá.')) return;
+        await api('DELETE', '/api/admin/users?id=' + id); say('Đã xoá.'); break;
+    }
+    await load();
+  } catch (err) { say(err.message, true); }
+};
+
+load().catch(err => say(err.message, true));
+</script>
+</body>
+</html>

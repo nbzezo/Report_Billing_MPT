@@ -5,6 +5,7 @@ use crate::AppState;
 use crate::api::{error_response, get, json_body, json_response, parse_qs};
 use crate::gateway::{GatewayStore, index_summary};
 use crate::mpt::MptClient;
+use crate::users::{User, limited};
 use crate::profiles::{DEFAULT_DOMAINS, normalize_domain, py_str, str_field, truthy};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -21,10 +22,20 @@ fn reply(result: Result<Value, String>, status: StatusCode) -> Response {
     }
 }
 
-/// GET /api/profiles
-pub async fn profiles_get(State(s): State<Arc<AppState>>) -> Response {
+/// GET /api/profiles (chế độ máy chủ: người dùng thường chỉ thấy nguồn được gắn).
+pub async fn profiles_get(State(s): State<Arc<AppState>>, req: Request) -> Response {
+    let allowed = match (s.users.as_ref(), limited(req.extensions().get::<User>())) {
+        (Some(users), Some(u)) => match users.sources(u.id) {
+            Ok(list) => Some(list),
+            Err(e) => return error_response(e, BAD),
+        },
+        _ => None,
+    };
     reply(
-        s.profiles.public_profiles().map(|p| {
+        s.profiles.public_profiles().map(|mut p| {
+            if let Some(allowed) = &allowed {
+                p.retain(|x| x.get("id").and_then(Value::as_str).is_some_and(|id| allowed.iter().any(|a| a == id)));
+            }
             json!({ "profiles": p, "defaultDomains": DEFAULT_DOMAINS,
                 "storagePath": "Mật khẩu được mã hóa cục bộ bằng AES-256-GCM" })
         }),
@@ -33,12 +44,27 @@ pub async fn profiles_get(State(s): State<Arc<AppState>>) -> Response {
 }
 
 /// POST /api/profiles: chỉ lưu sau khi MPT xác thực và trả đúng trang danh sách tài khoản.
+/// Cùng domain + tên đăng nhập với nguồn đã có: dùng chung nguồn đó (khử trùng dữ liệu), nhưng phải
+/// nhập lại mật khẩu và MPT phải chấp nhận nó, nếu không ai biết tên đăng nhập cũng xem được dữ liệu.
 pub async fn profiles_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
-    let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
+    let user = req.extensions().get::<User>().cloned();
+    let mut payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
     };
     let result = async {
+        // Chỉ chế độ máy chủ: ở chế độ ứng dụng giao diện vẫn cho cố ý tạo kết nối trùng.
+        if s.users.is_some() && !truthy(payload.get("id")) {
+            let domain = normalize_domain(&str_field(&payload, "domain")?)?;
+            let username = str_field(&payload, "username")?.trim().to_string();
+            if let Some(found) = s.profiles.find_login(&domain, &username)? {
+                if !truthy(payload.get("password")) {
+                    return Err("Kết nối này đã có. Nhập mật khẩu MPT để dùng chung.".to_string());
+                }
+                payload.insert("id".into(), found.get("id").cloned().unwrap_or(Value::Null));
+                payload.insert("name".into(), found.get("name").cloned().unwrap_or(Value::Null));
+            }
+        }
         let id = payload.get("id").and_then(Value::as_str).unwrap_or("");
         let existing = s.profiles.get(id)?.unwrap_or_default();
         let domain = normalize_domain(&str_field(&payload, "domain")?)?;
@@ -62,6 +88,9 @@ pub async fn profiles_post(State(s): State<Arc<AppState>>, req: Request) -> Resp
         let pid = py_str(profile.get("id"));
         s.profiles.update_accounts(&pid, &accounts)?;
         s.mpt.forget(&pid, true).await;
+        if let (Some(users), Some(u)) = (s.users.as_ref(), user.as_ref()) {
+            users.link(u.id, &pid)?;
+        }
         Ok(profile)
     }
     .await;
@@ -69,9 +98,20 @@ pub async fn profiles_post(State(s): State<Arc<AppState>>, req: Request) -> Resp
 }
 
 /// DELETE /api/profiles?id=…
+/// Người dùng thường chỉ gỡ liên kết; nguồn chỉ bị xoá khi không còn ai gắn. Admin xoá hẳn.
 pub async fn profiles_delete(State(s): State<Arc<AppState>>, req: Request) -> Response {
     let q = parse_qs(req.uri().query());
     let id = get(&q, "id").to_string();
+    if let Some(users) = s.users.as_ref() {
+        match limited(req.extensions().get::<User>()) {
+            Some(u) => match users.unlink(u.id, &id) {
+                Ok(0) => {}
+                Ok(_) => return json_response(&json!({ "deleted": true }), StatusCode::OK),
+                Err(e) => return error_response(e, BAD),
+            },
+            None => users.forget_profile(&id),
+        }
+    }
     let deleted = s.profiles.delete(&id);
     s.mpt.forget(&id, false).await;
     if let Ok(true) = deleted {

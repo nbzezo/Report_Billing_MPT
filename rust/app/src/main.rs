@@ -5,6 +5,8 @@
 //! `--app` rồi thoát khi cửa sổ đóng. Có `--port`: chỉ chạy máy chủ (bộ so, dùng thử).
 //!
 //! Dùng: mpt-dashboard [--root <thư mục>] [--host 127.0.0.1] [--port 8787]
+//! `mpt-dashboard --serve [--host 0.0.0.0] [--port 8787]`: máy chủ nhiều người dùng, bắt buộc đăng nhập (users.rs).
+//! `mpt-dashboard --add-admin <tên>`: tạo/đặt lại admin, mật khẩu lấy từ biến MPT_ADMIN_PASSWORD hoặc dòng đầu stdin.
 //! `mpt-dashboard --risk-json <file>`: chỉ chạy phân tích rủi ro trên một file đầu vào rồi in JSON (bộ so).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -27,6 +29,7 @@ mod static_files;
 mod store;
 mod sync;
 mod update;
+mod users;
 
 use axum::Router;
 use axum::extract::Request;
@@ -63,6 +66,8 @@ pub struct AppState {
     pub llm: llm::LlmConfig,
     /// Kết quả phân tích rủi ro gần đây: (khóa, lúc tính, kết quả), cũ nhất đứng đầu.
     pub risk_cache: std::sync::Mutex<Vec<(String, Instant, serde_json::Value)>>,
+    /// Chế độ máy chủ (`--serve`): tài khoản đăng nhập; None = ứng dụng một người, không đăng nhập.
+    pub users: Option<users::Users>,
 }
 
 /// = reject_cross_site_request của bản Python: yêu cầu khác site nhận trang 403.
@@ -118,6 +123,9 @@ pub struct Config {
     pub port: u16,
     /// Không có `--port`: chế độ ứng dụng.
     pub app: bool,
+    /// `--serve`: nhiều người dùng qua mạng, bắt buộc đăng nhập.
+    pub serve: bool,
+    pub add_admin: Option<String>,
 }
 
 fn parse_args() -> Result<Config, String> {
@@ -126,6 +134,8 @@ fn parse_args() -> Result<Config, String> {
         host: "127.0.0.1".into(),
         port: 0,
         app: true,
+        serve: false,
+        add_admin: None,
     };
     let mut root = None;
     let mut args = std::env::args().skip(1);
@@ -134,6 +144,17 @@ fn parse_args() -> Result<Config, String> {
         match flag.as_str() {
             "--root" => root = Some(PathBuf::from(value()?)),
             "--host" => config.host = value()?,
+            "--serve" => {
+                config.serve = true;
+                config.app = false;
+                if config.port == 0 {
+                    config.port = 8787;
+                }
+            }
+            "--add-admin" => {
+                config.app = false;
+                config.add_admin = Some(value()?);
+            }
             "--port" => {
                 config.app = false;
                 config.port = value()?
@@ -154,8 +175,8 @@ fn parse_args() -> Result<Config, String> {
         None => std::env::current_dir().map_err(|e| e.to_string())?,
     };
     config.root = std::path::absolute(&root).map_err(|e| format!("--root không hợp lệ: {e}"))?;
-    // Như create_server của bản Python: chỉ nghe trên localhost.
-    if !matches!(config.host.as_str(), "127.0.0.1" | "localhost" | "::1") {
+    // Như create_server của bản Python: chỉ nghe trên localhost; nghe mạng chỉ khi có đăng nhập (--serve).
+    if !config.serve && !matches!(config.host.as_str(), "127.0.0.1" | "localhost" | "::1") {
         return Err("Dashboard chỉ được phép lắng nghe trên localhost.".into());
     }
     Ok(config)
@@ -201,6 +222,36 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    if let Some(name) = &config.add_admin {
+        let password = std::env::var("MPT_ADMIN_PASSWORD").unwrap_or_else(|_| {
+            let mut line = String::new();
+            let _ = std::io::stdin().read_line(&mut line);
+            line.trim_end_matches(['\r', '\n']).to_string()
+        });
+        match users::Users::open(&config.root).and_then(|u| u.ensure_admin(name, &password)) {
+            Ok(_) => println!("Đã lưu admin {name} trong config/users.sqlite3."),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    let users = if config.serve {
+        match users::Users::open(&config.root).and_then(|u| u.count().map(|n| (u, n))) {
+            Ok((_, 0)) => {
+                eprintln!("Chưa có admin. Chạy trước: mpt-dashboard --add-admin <tên> (mật khẩu trong MPT_ADMIN_PASSWORD).");
+                std::process::exit(2);
+            }
+            Ok((u, _)) => Some(u),
+            Err(e) => {
+                eprintln!("Không mở được config/users.sqlite3: {e}");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        None
+    };
     if config.app && !launcher::single_instance() {
         launcher::message(&format!("{} đang chạy rồi.", launcher::APP_TITLE), false);
         return;
@@ -232,11 +283,19 @@ async fn main() {
         mpt: sync::MptState::default(),
         llm: llm::LlmConfig::new(&config.root),
         risk_cache: std::sync::Mutex::new(Vec::new()),
+        users,
     });
     let mut rust_routes = Router::new()
         .route("/", native(get(static_files::serve)))
         .route("/mpt_filter.html", native(get(static_files::legacy_page)))
-        .route("/dashboard", native(get(static_files::dashboard)));
+        .route("/dashboard", native(get(static_files::dashboard)))
+        .route("/login", native(get(users::login_page)))
+        .route("/logout", native(get(users::logout)))
+        .route("/admin", native(get(users::admin_page)))
+        .route("/api/login", native(post(users::login)))
+        .route("/api/logout", native(post(users::logout)))
+        .route("/api/me", native(get(users::me)))
+        .route("/api/admin/users", native(get(users::admin_list).post(users::admin_save).delete(users::admin_delete)));
     for path in static_files::ALLOWED {
         rust_routes = rust_routes.route(path, native(get(static_files::serve)));
     }
@@ -302,6 +361,8 @@ async fn main() {
             state.clone(),
             maintenance::gate,
         ))
+        // Đăng nhập + quyền theo nguồn (chỉ chế độ --serve) trước cổng bảo trì.
+        .layer(middleware::from_fn_with_state(state.clone(), users::gate))
         // Như bản Python: kiểm tra khác site trước mọi route, ba header bảo mật trên mọi phản hồi.
         .layer(middleware::from_fn(same_site_only))
         .layer(middleware::map_response(security_headers))

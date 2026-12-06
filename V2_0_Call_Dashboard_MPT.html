@@ -2682,6 +2682,14 @@ fetch('/api/update-check').then(r=>r.json()).then(u=>{
     else{a.textContent='Cập nhật lỗi: '+r.error+' (bấm để thử lại)';}
   };
 }).catch(()=>{});
+// Chế độ máy chủ (--serve): tên người dùng, trang quản trị (admin), đăng xuất.
+fetch('/api/me').then(r=>r.json()).then(m=>{
+  if(!m.server)return;
+  const end=document.querySelector('.hb-end');if(!end)return;
+  const btn=(text,href,title)=>{const b=document.createElement('button');b.type='button';b.className='flat-btn';b.textContent=text;b.title=title;b.onclick=()=>{location.href=href;};end.appendChild(b);};
+  if(m.admin)btn('Quản trị','/admin','Quản trị người dùng và nguồn billing');
+  btn('Đăng xuất','/logout','Đăng xuất '+m.username);
+}).catch(()=>{});
 function initAdwShell(){
   const sidebar=document.getElementById('adwSidebar');
   const clamp=document.getElementById('adwClamp');
