@@ -1404,35 +1404,31 @@ function updateRN_CF_KPIs(rows){
     <div id="panel_cid_coverage" class="card full" data-tab="cid" draggable="true">
       <div class="u-inline-fed1cad4">
         <div>
-          <h3 class="u-inline-02aaf7e0">Lịch sử khoá số tháng hiện tại (Block / Reactive)</h3>
-          <div class="muted" id="cidWindowNote">Phạm vi từ ngày 01 đến thời điểm chạy báo cáo.</div>
+          <h3 class="u-inline-02aaf7e0">Lịch sử khoá số có đủ cho kỳ đang xem không?</h3>
+          <div class="muted" id="cidWindowNote">Theo kỳ và tài khoản ở thanh lọc; MPT giữ lịch sử Block/Reactive 60 ngày gần nhất.</div>
         </div>
         <div class="u-inline-01ef7fc9">
-          <button id="cidLoadBtn">Đọc cache tháng này</button>
-          <button id="cidSyncBtn">Tải bổ sung từ MPT</button>
+          <button id="cidSyncBtn" type="button">Tải bổ sung từ MPT</button>
         </div>
       </div>
       <div class="u-inline-d2c171b1" id="cidCoverageBody"></div>
     </div>
 
     <div id="panel_cid_breakdown" class="card full" data-tab="cid" draggable="true">
-      <h3 class="u-inline-02aaf7e0">Khoá / Reactive nhiều nhất theo Gateway, đầu số, giờ, ngày</h3>
+      <h3 class="u-inline-02aaf7e0">Gateway, đầu số, giờ, ngày nào bị khoá nhiều nhất?</h3>
       <div class="muted">Hai cách đo: <b>số lượt</b> (một lượt = CID × routing × nhà mạng) và <b>tỷ lệ %</b>.
         <b>% tổng</b> = phần của nhóm trong tổng lượt Block (hoặc Reactive). <b>% CID bị khoá</b> = số CID khác nhau bị khoá ÷ kho CID của nhóm — so được gateway/đầu số lớn với nhỏ.
         Kho CID lấy từ ánh xạ đã <b>Đồng bộ Gateway</b>; CID chưa có trong ánh xạ ghi <code>(chưa map)</code> và không có tỷ lệ.</div>
       <div class="u-inline-06307df0 cid-breakdown-filters">
-        <label class="muted u-inline-b88d1817">Account <select id="cidBdAccount"><option value="">Theo bộ lọc chính</option></select></label>
         <label class="muted u-inline-b88d1817">Gateway <select id="cidBdGateway"><option value="">Tất cả</option></select></label>
         <label class="muted u-inline-b88d1817">Đầu số <select id="cidBdPrefix"><option value="">Tất cả</option></select></label>
         <label class="muted u-inline-b88d1817">Nhà mạng <select id="cidBdTelco"><option value="">Tất cả</option></select></label>
-        <label class="muted u-inline-b88d1817">Từ ngày <input type="date" id="cidBdFrom"></label>
-        <label class="muted u-inline-b88d1817">Đến ngày <input type="date" id="cidBdTo"></label>
-        <label class="muted u-inline-b88d1817">Xếp theo <select id="cidBdSort"><option value="block">Lượt Block</option><option value="reactive">Lượt Reactive</option><option value="blockedPct">% CID bị khoá</option><option value="reactivePct">% CID Reactive</option></select></label>
         <label class="muted u-inline-b88d1817" title="Khi xét tỷ lệ %, bỏ qua gateway/đầu số có kho nhỏ hơn số này (tránh 1/1 CID = 100%)">Kho tối thiểu <input type="number" id="cidBdMinStock" class="u-inline-ec6626e1" min="1" value="20"></label>
+        <button id="cidBdReset" type="button">Bỏ lọc</button>
+      </div>
+      <div class="u-inline-06307df0 cid-breakdown-filters">
+        <label class="muted u-inline-b88d1817">Xếp theo <select id="cidBdSort"><option value="block">Lượt Block</option><option value="reactive">Lượt Reactive</option><option value="blockedPct">% CID bị khoá</option><option value="reactivePct">% CID Reactive</option></select></label>
         <label class="muted u-inline-b88d1817">Biểu đồ <select id="cidBdUnit"><option value="count">Số lượt</option><option value="share">% tổng</option></select></label>
-        <button id="cidBdReset" type="button">Xoá lọc</button>
-        <button id="cidBdRun" type="button" class="primary-btn">Chạy phân tích</button>
-        <span id="cidBdStatus" class="muted"></span>
       </div>
       <div id="cidBdHeadline" class="cid-breakdown-headline"></div>
       <div id="cidBdAdvice"></div>
@@ -1448,7 +1444,7 @@ function updateRN_CF_KPIs(rows){
       <div class="u-inline-fed1cad4">
         <div>
           <h3 class="u-inline-02aaf7e0">Báo cáo rủi ro CID/Gateway (tự động)</h3>
-          <div class="muted">Chạy engine trên toàn bộ CDR từ ngày 01 đến thời điểm chạy + routing + lịch sử Block/Reactive cùng kỳ. Kết quả phân loại Gateway và đề xuất giảm khoá không phụ thuộc việc bật AI. Cần đã <b>Đồng bộ Gateway</b> ở panel bên dưới.</div>
+          <div class="muted">Chạy engine trên toàn bộ CDR của kỳ ở thanh lọc + routing + lịch sử Block/Reactive cùng kỳ. Kết quả phân loại Gateway và đề xuất giảm khoá không phụ thuộc việc bật AI. Cần đã <b>Đồng bộ Gateway</b> ở panel bên dưới.</div>
         </div>
         <div class="u-inline-06307df0">
           <label class="muted u-inline-b88d1817">Nhà mạng
@@ -1458,7 +1454,7 @@ function updateRN_CF_KPIs(rows){
               <option value="Vina">Vina</option>
             </select>
           </label>
-          <button id="riskEngineRun" type="button" class="primary-btn">Chạy phân tích rủi ro</button>
+          <button id="riskEngineRun" type="button">Chạy phân tích rủi ro</button>
         </div>
       </div>
       <div id="riskEngineStatus" class="muted u-inline-8a77e5a3"></div>
@@ -1479,7 +1475,7 @@ function updateRN_CF_KPIs(rows){
           <button id="gwMapAddRow" type="button">+ Dòng</button>
           <button id="gwMapSave" type="button">Lưu mapping</button>
           <button id="gwMapAuto" type="button">Tự động từ routing/monitoring</button>
-          <button id="gwMapSync" type="button" class="primary-btn">Đồng bộ Gateway</button>
+          <button id="gwMapSync" type="button">Đồng bộ Gateway</button>
         </div>
       </div>
       <div id="gwMapStatus" class="muted u-inline-8a77e5a3"></div>
@@ -6838,9 +6834,9 @@ function updateCidGroupVisibility(){
   renderEmptyState(empty,{
     icon:cidState.loading?'…':cidState.error?'!':'◷',
     title:cidState.loading?'Đang tải lịch sử khoá số':cidState.error?'Không tải được lịch sử khoá số':'Chưa có lịch sử khoá số',
-    description:cidState.error||'Đọc dữ liệu từ ngày 01 đến hôm nay; hệ thống sẽ báo nếu cần tải thêm ngày còn thiếu.',
+    description:cidState.error||'Lịch sử Block/Reactive đọc theo kỳ và tài khoản ở thanh lọc (MPT giữ 60 ngày gần nhất); hệ thống sẽ báo nếu cần tải thêm ngày còn thiếu.',
     actions:cidState.loading?[]:[
-      {label:'Đọc cache tháng này',onClick:()=>loadCidEvents(false)},
+      {label:'Đọc lịch sử khoá số',onClick:()=>loadCidEvents(false)},
       {label:'Tải bổ sung từ MPT',variant:'primary',onClick:()=>loadCidEvents(true)},
     ],
   });
@@ -6850,14 +6846,14 @@ function updateCidGroupVisibility(){
    còn bộ lọc dùng account_id, nên nối qua cả tên Account trùng Routing và bảng
    Gateway mapping đã cấu hình. Không chọn Account = giữ hành vi xem toàn bộ. */
 let cidScopeCache = { key:'', eventsRef:null, routingsRef:null, value:null };
-function getCidScope(ids, source){
-  const src = source || cidState;
+function getCidScope(ids){
+  const src = cidState;
   const selectedIds = (ids || getSelectedAccounts()).map(String).sort();
   const allAccounts = (typeof mptAccounts !== 'undefined' && mptAccounts) ? mptAccounts : [];
   if(!selectedIds.length){
     return {
       filtered:false, selectedIds:[], accounts:allAccounts,
-      routings:src.routings, events:src.events, timeline:src === cidState ? cidState.timeline : null,
+      routings:src.routings, events:src.events, timeline:cidState.timeline,
       routingNames:(src.routings||[]).map(r=>String(r.name||'')).filter(Boolean),
       unmappedAccounts:[]
     };
@@ -6885,8 +6881,7 @@ function getCidScope(ids, source){
   const scoped = filterCidScope({ selectedAccountIds:selectedIds, accounts:accountsForScope,
     routings:src.routings, events:src.events, mappingRows });
   // Mốc "bây giờ" = cuối cửa sổ dữ liệu (không phải sự kiện cuối cùng), để tuổi khoá và ca chưa mở lại tính đúng.
-  // Nguồn khác tháng hiện tại không có cửa sổ tương ứng nên không dựng timeline.
-  const timeline = src === cidState ? buildCidTimeline(scoped.events, cidWindowBounds()) : null;
+  const timeline = buildCidTimeline(scoped.events, cidWindowBounds());
   const value = Object.assign({ selectedIds, timeline }, scoped);
   cidScopeCache = { key, eventsRef:src.events, routingsRef:src.routings, value };
   return value;
@@ -6984,44 +6979,64 @@ function cidMonthRange(){
   return {fromDay:toDay.slice(0,8)+'01',toDay,days:Number(toDay.slice(8,10))};
 }
 
-function applyCidMonthScope(range){
-  const set=(id,value)=>{ const el=mptEl(id); if(el) el.value=value; };
-  set('startDate',range.fromDay); set('endDate',range.toDay);
-  set('startTime','00:00'); set('endTime','23:59');
-  set('mainCaller',''); set('mainDestination',''); set('mainDirection','');
-  set('mainTelco','0'); set('mainHangup','0'); set('mainCallType','');
+/* Kỳ của tab = kỳ ở thanh lọc (như mọi tab khác); chưa chạy báo cáo thì lấy tháng hiện tại. */
+const CID_EVENT_WINDOW_DAYS = 60;   // = cid_events::WINDOW_DAYS phía server
+function cidPeriod(){
+  const p = (typeof dashState !== 'undefined' && dashState && dashState.cubeParams) || null;
+  if(p && p.startDate && p.endDate) return { from:p.startDate, to:p.endDate };
+  const m = cidMonthRange();
+  return { from:m.fromDay, to:m.toDay };
 }
+function cidPeriodKey(){
+  const pid = (typeof mptActiveProfileId !== 'undefined') ? mptActiveProfileId : '';
+  const { from, to } = cidPeriod();
+  return pid + '|' + from + '|' + to;
+}
+function cidDaysAgo(day, today){ return Math.round((Date.parse(today+'T00:00:00Z') - Date.parse(day+'T00:00:00Z')) / 86400000); }
 
-async function loadCidEvents(sync){
+async function loadCidEvents(sync, quiet){
   if(cidState.loading) return;
   const pid = (typeof mptActiveProfileId !== 'undefined') ? mptActiveProfileId : '';
   if(!pid){ cidState.error = 'Hãy chọn kết nối MPT trong thanh lọc hoặc thêm kết nối ở Cài đặt.'; renderCidTab(); return; }
-  cidState.loading = true; cidState.error = ''; renderCidTab();
+  cidState.loading = true; cidState.error = ''; cidState.attemptKey = cidPeriodKey(); renderCidTab();
   let offerSync = '';
   try{
-    const range=cidMonthRange();
-    applyCidMonthScope(range);
-    const cdrOk=await runUnifiedReport(sync?'update':'view');
-    if(!cdrOk) throw new Error('Không tải được CDR tháng hiện tại.');
-    const qs = new URLSearchParams({ profile_id: pid, days:String(range.days) });
+    // Không đổi bộ lọc của người dùng: chỉ chạy báo cáo khi chưa có, hoặc khi tải bổ sung từ MPT.
+    if(sync || !(dashState && dashState.cubeParams)){
+      const cdrOk = await runUnifiedReport(sync ? 'update' : 'view');
+      if(!cdrOk) throw new Error('Không tải được CDR của kỳ đang xem.');
+    }
+    const { from, to } = cidPeriod();
+    const today = mptLocalDate();
+    if(cidDaysAgo(to, today) >= CID_EVENT_WINDOW_DAYS)
+      throw new Error('Kỳ ' + formatVnDate(from) + ' → ' + formatVnDate(to) + ' cũ hơn ' + CID_EVENT_WINDOW_DAYS
+        + ' ngày gần nhất mà MPT còn giữ lịch sử khoá số. Chọn kỳ trong ' + CID_EVENT_WINDOW_DAYS + ' ngày gần đây ở thanh lọc.');
+    const days = Math.min(CID_EVENT_WINDOW_DAYS, Math.max(1, cidDaysAgo(from, today) + 1));
+    const qs = new URLSearchParams({ profile_id: pid, days:String(days) });
     if(sync) qs.set('sync', '1');
     const res = await fetch('/api/cid-events?' + qs.toString());
     const d = await res.json();
     if(d && d.error) throw new Error(d.error);
-    cidState.events = d.events || [];
+    // Server trả cả cửa sổ đến hôm nay; cắt về đúng kỳ để mọi thẻ cùng mẫu số với CDR.
+    const inP = day => day >= from && day <= to;
+    const m = d.meta || {};
+    cidState.events = (d.events || []).filter(e=> inP(String(e.ts || '').slice(0, 10)));
     cidState.routings = d.routings || [];
-    cidState.meta = d.meta || null;
+    cidState.meta = Object.assign({}, m, { days:(m.days || []).filter(inP),
+      missingDays:(m.missingDays || []).filter(inP), truncatedDays:(m.truncatedDays || []).filter(inP),
+      period:{ from, to }, clipped:cidDaysAgo(from, today) >= CID_EVENT_WINDOW_DAYS });
     cidState.timeline = buildCidTimeline(cidState.events, cidWindowBounds());
     cidState.loaded = true;
     cidState.profileId = pid;
-    if(!sync){
+    cidState.key = pid + '|' + from + '|' + to;
+    if(!sync && !quiet){
       const cdrMissing=(lastReportMeta&&lastReportMeta.missingDays)||[];
-      const eventMissing=(cidState.meta&&cidState.meta.missingDays)||[];
+      const eventMissing=cidState.meta.missingDays;
       const parts=[];
       if(cdrMissing.length) parts.push('CDR thiếu '+cdrMissing.length+' ngày');
       if(eventMissing.length) parts.push('Block/Reactive thiếu '+eventMissing.length+' ngày');
       offerSync=parts.length
-        ? 'Dữ liệu tháng hiện tại chưa đủ ('+parts.join(', ')+'). Tải bổ sung từ MPT ngay?'
+        ? 'Dữ liệu của kỳ đang xem chưa đủ ('+parts.join(', ')+'). Tải bổ sung từ MPT ngay?'
         : 'Cache đã đủ ngày nhưng có thể chưa gồm phát sinh mới nhất hôm nay. Cập nhật từ MPT đến thời điểm chạy báo cáo?';
     }
   }catch(e){
@@ -7080,7 +7095,7 @@ function renderCidCoverage(){
   if(cidState.loading){ el.innerHTML = '<div class="muted">Đang tải lịch sử khoá số…</div>'; return; }
   if(cidState.error){ el.innerHTML = '<div class="u-inline-a4f36f6a">'+cidState.error+'</div>'; return; }
   if(!cidState.loaded){
-    el.innerHTML = '<div class="muted">Bấm <b>Đọc cache tháng này</b> để xem dữ liệu từ ngày 01 đến hôm nay; nếu thiếu hệ thống sẽ đề nghị tải bổ sung.</div>';
+    el.innerHTML = '<div class="muted">Chưa đọc lịch sử khoá số cho kỳ đang xem. Chạy báo cáo ở thanh lọc rồi mở lại tab này, hoặc bấm <b>Tải bổ sung từ MPT</b>.</div>';
     return;
   }
   const m = cidState.meta || {};
@@ -7101,6 +7116,7 @@ function renderCidCoverage(){
   }
   const cov = buildCidCoverage({ routings:scope.routings, accounts:scope.accounts, events:scope.events });
   const warn = [];
+  if(m.clipped) warn.push('Kỳ đang xem dài hơn '+CID_EVENT_WINDOW_DAYS+' ngày MPT còn giữ: lịch sử khoá số chỉ có từ '+(days.length ? formatVnDate(days[0]) : '—')+'.');
   if((m.missingDays||[]).length) warn.push(m.missingDays.length+' ngày chưa tải — bấm Tải bổ sung từ MPT.');
   if((m.truncatedDays||[]).length) warn.push(m.truncatedDays.length+' ngày chạm trần 2.000 dòng của MPT nên có thể thiếu sự kiện.');
   if(scope.unmappedAccounts.length) warn.push(scope.unmappedAccounts.length+' account đang chọn chưa ánh xạ được sang routing: '+scope.unmappedAccounts.map(a=>a.name||a.id).join(', ')+'.');
@@ -7671,74 +7687,20 @@ function renderCidComparison(){
   host.innerHTML=cidSampleWarning()+makeTable('Gateway',gateways)+makeTable('Account',accounts);
 }
 
-/* Kỳ phân tích của thẻ = Từ/Đến ngày trong thẻ, mặc định là khoảng ngày của báo cáo cuộc gọi.
-   Lịch sử khoá số của tab chỉ là tháng hiện tại; kỳ khác thì đọc thêm từ cache (tối đa 60 ngày). */
-const CID_EVENT_WINDOW_DAYS = 60;   // = cid_events::WINDOW_DAYS phía server
-const cidBdEvents = { key:'', data:null };
-let cidBdRunSeq = 0;
-function cidDayList(from, to){
-  const out = [];
-  for(let t = Date.parse(from+'T00:00:00Z'), end = Date.parse(to+'T00:00:00Z'); t <= end && out.length < 400; t += 86400000)
-    out.push(new Date(t).toISOString().slice(0, 10));
-  return out;
-}
-function cidBdCoverage(meta, from, to){
-  const days = (meta && meta.days) || [];
-  if(!from || !to) return { days, missing:(meta && meta.missingDays) || [], truncated:(meta && meta.truncatedDays) || [] };
-  const have = new Set(days), miss = new Set((meta && meta.missingDays) || []);
-  const want = cidDayList(from, to);
-  return { days:want, missing:want.filter(d=> !have.has(d) || miss.has(d)),
-           truncated:((meta && meta.truncatedDays) || []).filter(d=> d >= from && d <= to) };
-}
-async function cidBdSource(from, to, sync){
-  if(!sync && !cidBdCoverage(cidState.meta, from, to).missing.length) return cidState;
-  const pid = (typeof mptActiveProfileId !== 'undefined') ? mptActiveProfileId : '';
-  const today = mptLocalDate();
-  const span = Math.round((Date.parse(today+'T00:00:00Z') - Date.parse((from || today)+'T00:00:00Z')) / 86400000) + 1;
-  const days = Math.min(CID_EVENT_WINDOW_DAYS, Math.max(1, span));
-  const key = pid + '|' + days;
-  if(!sync && cidBdEvents.key === key && cidBdEvents.data) return cidBdEvents.data;
-  const qs = new URLSearchParams({ profile_id:pid, days:String(days) });
-  if(sync) qs.set('sync', '1');
-  const d = await (await fetch('/api/cid-events?' + qs.toString())).json();
-  if(d && d.error) throw new Error(d.error);
-  cidBdEvents.key = key;
-  cidBdEvents.data = { events:d.events || [], routings:d.routings || [], meta:d.meta || null, tooOld:span > CID_EVENT_WINDOW_DAYS };
-  return cidBdEvents.data;
-}
 function cidBdDate(d){ return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
 
-/* Gateway / đầu số / giờ / ngày bị Block và Reactive nhiều nhất, có bộ lọc riêng
-   (không đụng bộ lọc CDR). Phạm vi Account vẫn theo bộ lọc chính qua cidEvents(). */
-async function renderCidBreakdown(opts){
+/* Gateway / đầu số / giờ / ngày bị Block và Reactive nhiều nhất. Kỳ và Account theo thanh lọc
+   (cidState đã cắt về kỳ đó); bộ lọc riêng của thẻ chỉ là Gateway / Đầu số / Nhà mạng, áp dụng ngay. */
+function renderCidBreakdown(){
   const head = document.getElementById('cidBdHeadline');
   if(!head) return;
   const val = id => (document.getElementById(id)||{}).value || '';
-  const period = (dashState && dashState.cubeParams) || {};
-  const from = val('cidBdFrom') || period.startDate || '', to = val('cidBdTo') || period.endDate || '';
+  const { from, to } = (cidState.meta && cidState.meta.period) || cidPeriod();
   const f = { gateway:val('cidBdGateway'), prefix:val('cidBdPrefix'), telco:val('cidBdTelco'),
               from, to, minStock:Math.max(1, +val('cidBdMinStock') || 20) };
-  const status = document.getElementById('cidBdStatus');
-  const sync = !!(opts && opts.sync);
-  const run = ++cidBdRunSeq;
-  let src;
-  if(status) status.textContent = sync ? 'Đang tải bổ sung lịch sử khoá số từ MPT… (có thể mất vài phút)' : 'Đang chuẩn bị lịch sử khoá số…';
-  try{ src = await cidBdSource(from, to, sync); }
-  catch(e){ if(run === cidBdRunSeq && status) status.textContent = 'Không tải được lịch sử khoá số: ' + ((e && e.message) || e); return; }
-  if(run !== cidBdRunSeq) return;
-  const cov = cidBdCoverage(src.meta, from, to);
-  if(status){
-    const nDays = cov.days.length;
-    status.innerHTML = 'Lịch sử khoá số cho kỳ ' + (cidBdDate(from) || '?') + '–' + (cidBdDate(to) || '?') + ': '
-      + (cov.missing.length ? '<b class="tone-bad">thiếu ' + cov.missing.length + '/' + nDays + ' ngày</b>' : '<b>đủ ' + nDays + ' ngày</b>')
-      + (cov.truncated.length ? ' · ' + cov.truncated.length + ' ngày bị MPT cắt ở 2.000 dòng (thiếu sự kiện)' : '')
-      + (src.tooOld ? ' · MPT chỉ giữ ' + CID_EVENT_WINDOW_DAYS + ' ngày gần nhất' : '')
-      + (cov.missing.length && !src.tooOld ? ' <button id="cidBdSync" type="button">Tải bổ sung từ MPT</button>' : '');
-  }
   const sortKey = val('cidBdSort') || 'block';
   const gwOf = cid => { const s = gatewayCidIndex && gatewayCidIndex[cid]; return s && s.gateway ? s.gateway : '(chưa map)'; };
-  const accId = val('cidBdAccount');
-  const scope = getCidScope(accId ? [accId] : null, src);
+  const scope = getCidScope();
   const accSet = scope.selectedIds.length ? new Set(scope.selectedIds) : null;
   const inventory = Object.keys(gatewayCidIndex||{})
     .filter(cid=> !accSet || accSet.has(String(gatewayCidIndex[cid].account_id||'')))
@@ -7755,21 +7717,6 @@ async function renderCidBreakdown(opts){
   fill('cidBdGateway', r.options.gateway);
   fill('cidBdPrefix', r.options.prefix);
   fill('cidBdTelco', r.options.telco);
-  // Account = cụm CID trong bản đồ Gateway; chỉ liệt kê account có CID.
-  const accSel = document.getElementById('cidBdAccount');
-  if(accSel){
-    const counts = new Map();
-    Object.values(gatewayCidIndex||{}).forEach(v=>{ const id = String(v.account_id||''); if(id) counts.set(id, (counts.get(id)||0) + 1); });
-    const opts = Array.from(counts.entries()).map(([id, c])=>({ id, label:`${getAccountNameForId(id) || id} (${id}) · ${c} CID` }))
-      .sort((a, b)=> a.label.localeCompare(b.label));
-    accSel.innerHTML = '<option value="">Theo bộ lọc chính</option>' + opts.map(o=>
-      `<option value="${reportTableEscape(o.id)}">${reportTableEscape(o.label)}</option>`).join('');
-    accSel.value = counts.has(accId) ? accId : '';
-  }
-  const allDays = (src.meta && src.meta.days) || [];
-  ['cidBdFrom','cidBdTo'].forEach(id=>{ const el = document.getElementById(id);
-    if(el && allDays.length){ el.min = allDays[0]; el.max = allDays[allDays.length-1]; } });
-
   const n = v => v.toLocaleString('vi-VN');
   const hourLabel = k => `${k}:00–${k}:59`;
   const pc = v => v == null ? '—' : UIFormat.pct(v, 1);
@@ -7810,9 +7757,9 @@ async function renderCidBreakdown(opts){
         || '<tr><td colspan="8" class="muted u-inline-e2c960fb">Không có dữ liệu.</td></tr>')
       + '</tbody></table></div>';
   };
-  const missing = new Set(cov.missing);
-  renderCidCallingAdvice(scope.events, gwOf, Object.assign({}, f, { eventDays:cov.days.filter(d=> !missing.has(d)),
-                                                                    missingDays:cov.missing.length }), accId);
+  const m = cidState.meta || {}, missing = new Set(m.missingDays || []);
+  renderCidCallingAdvice(scope.events, gwOf, Object.assign({}, f, { eventDays:(m.days || []).filter(d=> !missing.has(d)),
+                                                                    missingDays:missing.size }));
   document.getElementById('cidBdGatewayTable').innerHTML = table('Gateway', r.gateway);
   document.getElementById('cidBdPrefixTable').innerHTML = table('Đầu số', r.prefix);
 
@@ -7831,9 +7778,8 @@ async function renderCidBreakdown(opts){
 }
 
 /* Đề xuất gọi theo thứ: gateway / đầu số có ít lượt khoá nhất trên 1.000 cuộc gọi.
-   Mẫu số = số cuộc gọi ĐẦY ĐỦ từ cube (gatewayFailTimeline, dailyPrefixStats) tính riêng cho
-   kỳ + account của thẻ — không phụ thuộc khoảng ngày của báo cáo chính (nút "Đọc cache tháng
-   này" của tab tự đặt báo cáo chính về tháng hiện tại). */
+   Mẫu số = số cuộc gọi ĐẦY ĐỦ từ cube (gatewayFailTimeline, dailyPrefixStats) cho kỳ + account
+   của thanh lọc, cả ngày (sự kiện khoá chỉ có ngày, không theo khung giờ). */
 function cidAdviceCalls(cube){
   const rows = (dashState && dashState.filtered) || [];
   const tl = cube ? cube.gatewayFailTimeline : cubeVal('gatewayFailTimeline', ()=> computeGatewayFailTimeline(rows, 15));
@@ -7848,9 +7794,9 @@ function cidAdviceCalls(cube){
            prefix:(dp || []).map(x=>({ key:x.prefix, day:x.date, calls:x.tot })) };
 }
 const cidPeriodCubes = new Map();   // account + kỳ -> cube (số cuộc gọi đầy đủ)
-async function cidPeriodCube(accId, from, to){
+async function cidPeriodCube(from, to){
   const p = dashState.cubeParams || {};
-  const account = accId ? [accId] : (p.account || 'all');
+  const account = p.account || 'all';
   const key = [JSON.stringify(account), from, to].join('|');
   if(!cidPeriodCubes.has(key)){
     const cube = await computeCubeFor({ ...p, account, startDate:from, endDate:to, startTime:'00:00', endTime:'23:59',
@@ -7861,24 +7807,24 @@ async function cidPeriodCube(accId, from, to){
   return cidPeriodCubes.get(key);
 }
 let cidAdviceRun = 0;   // lượt chạy mới nhất; lượt cũ xong muộn không được ghi đè kết quả
-async function renderCidCallingAdvice(events, gwOf, f, accId){
+async function renderCidCallingAdvice(events, gwOf, f){
   const host = document.getElementById('cidBdAdvice');
   if(!host) return;
   const run = ++cidAdviceRun;
-  if(!f.from || !f.to){ host.innerHTML = '<div class="muted">Chưa có kỳ phân tích: chọn Từ ngày / Đến ngày trong thẻ.</div>'; return; }
-  host.innerHTML = '<div class="muted">Đang tính số cuộc gọi ' + cidBdDate(f.from) + '–' + cidBdDate(f.to) + (accId ? ' của account này' : '') + '…</div>';
+  if(!f.from || !f.to){ host.innerHTML = '<div class="muted">Chưa có kỳ phân tích: chọn khoảng ngày ở thanh lọc rồi bấm Cập nhật.</div>'; return; }
+  host.innerHTML = '<div class="muted">Đang tính số cuộc gọi ' + cidBdDate(f.from) + '–' + cidBdDate(f.to) + '…</div>';
   let cube = null;
-  try{ cube = await cidPeriodCube(accId, f.from, f.to); }catch(e){ console.warn('cube kỳ phân tích lỗi', e); }
+  try{ cube = await cidPeriodCube(f.from, f.to); }catch(e){ console.warn('cube kỳ phân tích lỗi', e); }
   if(run !== cidAdviceRun) return;
   if(!cube){ host.innerHTML = '<div class="muted">Không tính được số cuộc gọi cho kỳ này nên chưa có đề xuất.</div>'; return; }
   const a = computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
   if(!a.days){ host.innerHTML = '<div class="muted">' + (f.missingDays
-      ? 'Kỳ này chưa có ngày nào vừa có cuộc gọi vừa có lịch sử khoá số — bấm <b>Tải bổ sung từ MPT</b> ở dòng trên rồi chạy lại.'
+      ? 'Kỳ này chưa có ngày nào vừa có cuộc gọi vừa có lịch sử khoá số — bấm <b>Tải bổ sung từ MPT</b> ở thẻ phía trên.'
       : 'Không có số cuộc gọi trong kỳ này nên chưa có đề xuất.') + '</div>'; return; }
   if(!a.blocks){
     host.innerHTML = '<h4 class="u-inline-eabef57d">Đề xuất: ngày nào nên gọi Gateway nào, đầu số nào</h4>'
       + '<div class="muted">Có ' + a.days + ' ngày cuộc gọi nhưng <b>không có lượt khoá nào</b> trùng những ngày đó, nên chưa có gì để so sánh. '
-      + 'Nếu dòng "Lịch sử khoá số" ở trên báo thiếu ngày, bấm <b>Tải bổ sung từ MPT</b> rồi chạy lại.</div>';
+      + 'Nếu thẻ "Lịch sử khoá số" ở trên báo thiếu ngày, bấm <b>Tải bổ sung từ MPT</b>.</div>';
     return;
   }
   const n = v => v.toLocaleString('vi-VN');
@@ -7898,7 +7844,7 @@ async function renderCidCallingAdvice(events, gwOf, f, accId){
     + `Chỉ xét gateway/đầu số có ≥ ${n(a.minCalls)} cuộc — nhóm ít dùng không được đề xuất vì "ít khoá" ở đó chỉ là chưa đủ quan sát. `
     + `Một thứ chỉ đáng tin khi có ≥ ${a.minDays} ngày cùng thứ; dữ liệu hiện có ${n(a.days)} ngày, ${reliableCount}/7 thứ đủ điều kiện. `
     + (f.missingDays ? `<b class="tone-bad">Đã bỏ ${f.missingDays} ngày chưa có lịch sử khoá số</b> (tính vào sẽ thành "0 khoá" giả). ` : '')
-    + `Phạm vi: ${accId ? '<b>'+reportTableEscape(getAccountNameForId(accId) || accId)+'</b>' : 'Account ở bộ lọc chính'}, theo khoảng ngày ở trên; không theo bộ lọc Gateway, Đầu số, Nhà mạng. Đây là thống kê quá khứ, không bảo đảm số sẽ không bị khoá.</div>`
+    + `Phạm vi: kỳ và Tài khoản ở thanh lọc; không theo bộ lọc Gateway, Đầu số, Nhà mạng của thẻ. Đây là thống kê quá khứ, không bảo đảm số sẽ không bị khoá.</div>`
     + '<div class="cid-breakdown-scroll"><table class="u-inline-6b266149"><thead><tr>'
     + `<th ${th}>Ngày</th><th ${th}>Gateway nên dùng</th><th ${th}>Gateway nên tránh</th><th ${th}>TB gateway / đầu số</th><th ${th}>Đầu số nên dùng</th><th ${th}>Đầu số nên tránh</th></tr></thead><tbody>`
     + row('Mọi ngày', a.overall, ` <span class="muted">(${n(a.days)} ngày)</span>`)
@@ -7909,6 +7855,13 @@ async function renderCidCallingAdvice(events, gwOf, f, accId){
 }
 
 function renderCidTab(){
+  // Đổi kỳ hoặc kết nối ở thanh lọc -> đọc lại lịch sử khoá số từ cache (không gọi MPT).
+  // attemptKey chặn lặp khi lần đọc trước của cùng kỳ đã lỗi.
+  if(!cidState.loading && dashState && dashState.cubeParams && mptActiveProfileId
+     && cidState.key !== cidPeriodKey() && cidState.attemptKey !== cidPeriodKey()){
+    loadCidEvents(false, true);
+    return;
+  }
   updateCidGroupVisibility();
   if(!cidState.loaded) return;
   cidCalcCache = { rows: null, leaks: null, windows: new Map() };
@@ -7938,12 +7891,9 @@ function renderCidTab(){
 document.addEventListener('click', ev=>{
   const t = ev.target;
   if(!t || !t.id) return;
-  if(t.id === 'cidLoadBtn') loadCidEvents(false);
   if(t.id === 'cidSyncBtn') loadCidEvents(true);
-  if(t.id === 'cidBdReset'){ ['cidBdAccount','cidBdGateway','cidBdPrefix','cidBdTelco','cidBdFrom','cidBdTo'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
-    const st=document.getElementById('cidBdStatus'); if(st) st.textContent='Đã xoá lọc — bấm "Chạy phân tích" để tính lại.'; }
-  if(t.id === 'cidBdRun') renderCidBreakdown();
-  if(t.id === 'cidBdSync') renderCidBreakdown({ sync:true });
+  if(t.id === 'cidBdReset'){ ['cidBdGateway','cidBdPrefix','cidBdTelco'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+    renderCidBreakdown(); }
   if(t.id === 'gwMapAddRow') gwMapAddRow();
   if(t.id === 'gwMapSave') saveGatewayMap();
   if(t.id === 'gwMapAuto') autoMapGateway();
@@ -7951,10 +7901,7 @@ document.addEventListener('click', ev=>{
 });
 document.addEventListener('change', ev=>{
   if(ev.target && ev.target.id === 'cidSignalWindow') renderCidSignals();
-  if(ev.target && /^cidBd/.test(ev.target.id)){
-    const st = document.getElementById('cidBdStatus');
-    if(st) st.textContent = 'Đã đổi bộ lọc — bấm "Chạy phân tích" để tính lại.';
-  }
+  if(ev.target && /^cidBd/.test(ev.target.id)) renderCidBreakdown();
 });
 
 /* ==========================================================================
@@ -13696,8 +13643,8 @@ async function llmRunRiskEngine(){
   if(!mptActiveProfileId){ if(statusEl) statusEl.textContent = 'Chưa chọn kết nối MPT trong bộ lọc chính.'; return; }
   const telco = document.getElementById('riskEngineTelco')?.value || 'Viettel';
   const accountIds = getSelectedAccounts();
-  const {fromDay,toDay}=cidMonthRange();
-  if(statusEl) statusEl.textContent = `Đang phân tích dữ liệu từ ${formatVnDate(fromDay)} đến thời điểm hiện tại…`;
+  const {from:fromDay,to:toDay}=cidPeriod();
+  if(statusEl) statusEl.textContent = `Đang phân tích dữ liệu ${formatVnDate(fromDay)} → ${formatVnDate(toDay)}…`;
   if(button) button.disabled = true;
   try{
     const response = await fetch('/api/risk-analysis', {
@@ -13947,7 +13894,7 @@ initInfoPopover();
 initDrilldownTriggers();
 initCompactFilters();
 initAdwChrome();
-['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView'].forEach(id=>adwSegmented(document.getElementById(id)));
+['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView','cidBdSort','cidBdUnit','riskEngineTelco'].forEach(id=>adwSegmented(document.getElementById(id)));
 initFilterDirtyState();
 loadMap();
 renderMapTable();

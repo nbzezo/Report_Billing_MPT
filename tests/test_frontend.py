@@ -660,9 +660,9 @@ class CidTabTests(unittest.TestCase):
 
     def test_tab_luoi_nap_qua_api_rieng_khong_an_theo_bo_loc_CDR(self):
         self.assertIn("fetch('/api/cid-events?'", self.HTML)
-        self.assertIn("function loadCidEvents(sync)", self.HTML)
-        # chi goi mang khi bam nut, khong nap theo moi lan doi filter
-        self.assertIn("t.id === 'cidLoadBtn'", self.HTML)
+        self.assertIn("function loadCidEvents(sync, quiet)", self.HTML)
+        # doi ky/ket noi chi doc lai cache (quiet, khong goi MPT); goi MPT khi bam nut
+        self.assertIn("loadCidEvents(false, true);", self.HTML)
         self.assertIn("t.id === 'cidSyncBtn'", self.HTML)
 
     def test_moc_cua_so_lay_tu_meta_chu_khong_suy_tu_du_lieu(self):
@@ -670,11 +670,15 @@ class CidTabTests(unittest.TestCase):
         self.assertIn("function cidWindowBounds()", self.HTML)
         self.assertIn("computeCidDutyCycle(cidTimeline(), cidWindowBounds())", self.HTML)
 
-    def test_bao_cao_cid_luon_dung_pham_vi_tu_dau_thang(self):
-        self.assertIn("function cidMonthRange()", self.HTML)
-        self.assertIn("applyCidMonthScope(range)", self.HTML)
-        self.assertIn("days:String(range.days)", self.HTML)
+    def test_bao_cao_cid_theo_ky_cua_thanh_loc(self):
+        # Tab CID theo ky + tai khoan cua thanh loc nhu moi tab, khong tu dat lai bo loc chinh
+        self.assertIn("function cidPeriod()", self.HTML)
+        self.assertNotIn("applyCidMonthScope", self.HTML)
+        self.assertIn("days:String(days)", self.HTML)
         self.assertIn("if(offerSync && confirm(offerSync))", self.HTML)
+        # the Khoa/Reactive khong co bo loc ky / account rieng
+        for gone in ("cidBdAccount", "cidBdFrom", "cidBdTo", "cidBdRun"):
+            self.assertNotIn('id="%s"' % gone, self.HTML)
 
     def test_bang_ty_le_hoat_dong_di_theo_pham_vi_routing_va_duoc_viet_hoa(self):
         self.assertNotIn("computeCidDutyCycle(cidState.timeline, cidWindowBounds())", self.HTML)
