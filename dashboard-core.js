@@ -4981,6 +4981,74 @@ function computeCidEventBreakdown(events, gatewayOf, f, inventory){
   return out;
 }
 
+/**
+ * Đề xuất gọi theo thứ trong tuần: gateway / đầu số nào ít bị khoá so với lưu lượng.
+ *
+ * Mẫu số là SỐ CUỘC GỌI ĐẦY ĐỦ (từ cube: gatewayFailTimeline, dailyPrefixStats), không
+ * phải kho CID hay mẫu ở luồng chính: gateway ít bị khoá có thể chỉ vì ít được dùng.
+ * Nhóm dưới ngưỡng lưu lượng (minCalls) không được đề xuất — "0 khoá" ở đó là chưa đủ
+ * quan sát, không phải an toàn. Chỉ tính những ngày có số cuộc gọi.
+ * rate = lượt Block / 1.000 cuộc gọi. "Nên dùng" = dưới mức trung bình của phạm vi đó,
+ * "nên tránh" = trên mức trung bình; nhóm sát trung bình không nằm ở cột nào.
+ * Thứ trong tuần chỉ đáng tin khi có ≥ minDays ngày cùng thứ.
+ * calls = { gateway:[{key, day, calls}], prefix:[{key, day, calls}] } — prefix theo mapPrefix.
+ * opts: { gatewayOf(cid, ev), prefixOf(cid), minCalls, minDays, top, from, to }
+ */
+function computeCidCallingAdvice(events, calls, opts){
+  const o = opts || {};
+  const minCalls = o.minCalls != null ? o.minCalls : 2000;
+  const minDays = o.minDays != null ? o.minDays : 3;
+  const topN = o.top || 3;
+  const gwOf = typeof o.gatewayOf === 'function' ? o.gatewayOf : (cid, ev)=> ev.routing;
+  const pxOf = typeof o.prefixOf === 'function' ? o.prefixOf : mapPrefix;
+  const inRange = day => day.length === 10 && !(o.from && day < o.from) && !(o.to && day > o.to);
+  const cells = { gateway:new Map(), prefix:new Map() };   // dim -> scope('all' | 0..6) -> key -> {calls, blocks}
+  const cell = (dim, scope, key)=>{
+    const m = cells[dim];
+    if(!m.has(scope)) m.set(scope, new Map());
+    const sm = m.get(scope);
+    if(!sm.has(key)) sm.set(key, { key, calls:0, blocks:0 });
+    return sm.get(key);
+  };
+  const add = (dim, key, day, field, n)=>{
+    if(!key) return;
+    cell(dim, 'all', key)[field] += n;
+    cell(dim, weekdayIndex(day), key)[field] += n;
+  };
+  const callDays = new Set();
+  ['gateway', 'prefix'].forEach(dim=> ((calls && calls[dim]) || []).forEach(c=>{
+    const day = String(c.day || ''), n = Number(c.calls) || 0;
+    if(!inRange(day) || n <= 0) return;
+    callDays.add(day);
+    add(dim, String(c.key || ''), day, 'calls', n);
+  }));
+  (events||[]).forEach(ev=>{
+    if(!ev || ev.kind !== 'block') return;
+    const day = String(ev.ts || '').slice(0, 10);
+    if(!callDays.has(day)) return;
+    const cid = normalizeCidNational(ev.cid);
+    add('gateway', String(gwOf(cid, ev) || ''), day, 'blocks', 1);
+    add('prefix', String(pxOf(cid) || ''), day, 'blocks', 1);
+  });
+  const daysByWd = new Map();
+  callDays.forEach(d=>{ const wd = weekdayIndex(d); daysByWd.set(wd, (daysByWd.get(wd)||0) + 1); });
+  const rank = (dim, scope)=>{
+    const list = Array.from(((cells[dim].get(scope)) || new Map()).values())
+      .filter(c=> c.calls >= minCalls)
+      .map(c=>({ key:c.key, calls:c.calls, blocks:c.blocks, rate:+(1000*c.blocks/c.calls).toFixed(3) }));
+    const sumCalls = list.reduce((t, x)=> t + x.calls, 0), sumBlocks = list.reduce((t, x)=> t + x.blocks, 0);
+    const avg = sumCalls ? +(1000*sumBlocks/sumCalls).toFixed(3) : null;
+    const best = list.filter(x=> x.rate < avg).sort((a, b)=> a.rate - b.rate || b.calls - a.calls).slice(0, topN);
+    const worst = list.filter(x=> x.rate > avg).sort((a, b)=> b.rate - a.rate || b.calls - a.calls).slice(0, topN);
+    return { best, worst, avg, eligible:list.length };
+  };
+  const scopeOut = scope => ({ gateway:rank('gateway', scope), prefix:rank('prefix', scope) });
+  const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const weekdays = [1, 2, 3, 4, 5, 6, 0].map(wd=> Object.assign({ weekday:wd, label:WD[wd],
+    days:daysByWd.get(wd) || 0, reliable:(daysByWd.get(wd) || 0) >= minDays }, scopeOut(wd)));
+  return { overall:scopeOut('all'), weekdays, days:callDays.size, minCalls, minDays };
+}
+
 // ==========================================================================
 // Xuất ra: gán vào global (self trong worker, window/globalThis trong trang)
 // + module.exports cho Node test.
@@ -5006,7 +5074,7 @@ const __exports = {
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr,
   computeCidRecoverySurvival, computeCidReblockStats, computeCidInventoryTrend,
-  computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, cidRiskRecommendation,
+  computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, computeCidCallingAdvice, cidRiskRecommendation,
   normalizeCidNational, deriveRoutingAccountMap, telcoBlockCode, filterCidScope,
   buildCidCoverage, computeRoutingLeaks,
   computeBlockPressure, computeBlockBursts, computeDeadNumberLoss,

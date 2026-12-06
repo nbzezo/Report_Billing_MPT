@@ -884,6 +884,37 @@ test('computeCidEventBreakdown — ty le %: kho CID lam mau so, khong vuot 100, 
   assert.equal(r.hour.find(h => h.key === '09').blockShare, 60);
 });
 
+test('computeCidCallingAdvice — luot khoa / 1.000 cuoc, so voi trung binh, bo nhom it luu luong, danh dau thu it ngay', () => {
+  // 2026-09-07 la thu Hai
+  const calls = {
+    gateway: [
+      { key: 'GW-A', day: '2026-09-07', calls: 1000 },   // 10 khoa -> 10/1000 (tren TB)
+      { key: 'GW-B', day: '2026-09-07', calls: 1000 },   // 1 khoa  -> 1/1000 (duoi TB)
+      { key: 'GW-C', day: '2026-09-07', calls: 50 },     // duoi nguong luu luong
+      { key: 'GW-D', day: '2026-09-07', calls: 2000 },   // 0 khoa  -> 0/1000
+    ],
+    prefix: [{ key: '_099', day: '2026-09-07', calls: 2000 }, { key: '_059', day: '2026-09-07', calls: 2000 }],
+  };
+  const ev = [];
+  for (let i = 0; i < 10; i++) ev.push(E('0991111111', 'VT', '2026-09-07 10:00:00', 'block'));
+  ev.push(E('0592222222', 'VT', '2026-09-07 11:00:00', 'block'));
+  ev.push(E('0583333333', 'VT', '2026-09-07 11:00:00', 'block'));
+  ev.push(E('0991111111', 'VT', '2026-09-08 11:00:00', 'block'));   // ngay khong co so cuoc goi -> bo
+  const gwOf = cid => ({ '0991111111': 'GW-A', '0592222222': 'GW-B', '0583333333': 'GW-C' })[cid];
+  const r = core.computeCidCallingAdvice(ev, calls, { gatewayOf: gwOf, minCalls: 100, minDays: 3 });
+  const g = r.overall.gateway;
+  assert.equal(g.eligible, 3);                                            // GW-C bi loai
+  assert.equal(g.avg, 2.75);                                              // 11 / 4000
+  assert.deepEqual(g.best.map(x => [x.key, x.rate]), [['GW-D', 0], ['GW-B', 1]]);
+  assert.deepEqual(g.worst.map(x => [x.key, x.rate]), [['GW-A', 10]]);
+  assert.deepEqual(r.overall.prefix.worst.map(x => x.key), ['_099']);     // 10/2000 vs 1/2000
+  assert.deepEqual(r.overall.prefix.best.map(x => x.key), ['_059']);
+  const mon = r.weekdays.find(w => w.label === 'T2');
+  assert.deepEqual([mon.days, mon.reliable], [1, false]);
+  assert.equal(r.weekdays.find(w => w.label === 'T3').gateway.eligible, 0);
+  assert.equal(core.computeCidCallingAdvice(ev, calls, { gatewayOf: gwOf, minCalls: 100, from: '2026-09-08' }).days, 0);
+});
+
 test('computeBlockPressure — MA7 de null khi chua du 7 ngay', () => {
   const days = Array.from({ length: 9 }, (_, i) => `2026-09-0${i + 1}`);
   const ev = days.map((d, i) => E('090' + i, 'VT', d + ' 10:00:00', 'block'));
