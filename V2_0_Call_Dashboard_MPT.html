@@ -1076,6 +1076,7 @@ function updateRN_CF_KPIs(rows){
         <table id="dataQualityTopDup1"><thead><tr><th class="u-inline-a9b3f236">Số đích</th><th class="u-inline-922ed1b1">Cuộc gọi</th><th class="u-inline-922ed1b1">Kết nối</th><th class="u-inline-922ed1b1">Tỷ lệ kết nối</th></tr></thead><tbody></tbody></table>
         <table id="dataQualityTopDup2"><thead><tr><th class="u-inline-a9b3f236">Số đích</th><th class="u-inline-922ed1b1">Cuộc gọi</th><th class="u-inline-922ed1b1">Kết nối</th><th class="u-inline-922ed1b1">Tỷ lệ kết nối</th></tr></thead><tbody></tbody></table>
       </div>
+    </div>
 
     <div id="panel_alerts" class="card full" data-tab="advanced" draggable="true">
       <h3 class="u-inline-02aaf7e0">Cảnh báo vận hành</h3>
@@ -1414,6 +1415,31 @@ function updateRN_CF_KPIs(rows){
       <div class="u-inline-d2c171b1" id="cidCoverageBody"></div>
     </div>
 
+    <div id="panel_cid_breakdown" class="card full" data-tab="cid" draggable="true">
+      <h3 class="u-inline-02aaf7e0">Khoá / Reactive nhiều nhất theo Gateway, đầu số, giờ, ngày</h3>
+      <div class="muted">Hai cách đo: <b>số lượt</b> (một lượt = CID × routing × nhà mạng) và <b>tỷ lệ %</b>.
+        <b>% tổng</b> = phần của nhóm trong tổng lượt Block (hoặc Reactive). <b>% CID bị khoá</b> = số CID khác nhau bị khoá ÷ kho CID của nhóm — so được gateway/đầu số lớn với nhỏ.
+        Kho CID lấy từ ánh xạ đã <b>Đồng bộ Gateway</b>; CID chưa có trong ánh xạ ghi <code>(chưa map)</code> và không có tỷ lệ.</div>
+      <div class="u-inline-06307df0 cid-breakdown-filters">
+        <label class="muted u-inline-b88d1817">Gateway <select id="cidBdGateway"><option value="">Tất cả</option></select></label>
+        <label class="muted u-inline-b88d1817">Đầu số <select id="cidBdPrefix"><option value="">Tất cả</option></select></label>
+        <label class="muted u-inline-b88d1817">Nhà mạng <select id="cidBdTelco"><option value="">Tất cả</option></select></label>
+        <label class="muted u-inline-b88d1817">Từ ngày <input type="date" id="cidBdFrom"></label>
+        <label class="muted u-inline-b88d1817">Đến ngày <input type="date" id="cidBdTo"></label>
+        <label class="muted u-inline-b88d1817">Xếp theo <select id="cidBdSort"><option value="block">Lượt Block</option><option value="reactive">Lượt Reactive</option><option value="blockedPct">% CID bị khoá</option><option value="reactivePct">% CID Reactive</option></select></label>
+        <label class="muted u-inline-b88d1817" title="Khi xét tỷ lệ %, bỏ qua gateway/đầu số có kho nhỏ hơn số này (tránh 1/1 CID = 100%)">Kho tối thiểu <input type="number" id="cidBdMinStock" class="u-inline-ec6626e1" min="1" value="20"></label>
+        <label class="muted u-inline-b88d1817">Biểu đồ <select id="cidBdUnit"><option value="count">Số lượt</option><option value="share">% tổng</option></select></label>
+        <button id="cidBdReset" type="button">Xoá lọc</button>
+      </div>
+      <div id="cidBdHeadline" class="cid-breakdown-headline"></div>
+      <div class="cid-breakdown-grid">
+        <div id="cidBdGatewayTable"></div>
+        <div id="cidBdPrefixTable"></div>
+        <div id="cidBdHourChart"></div>
+        <div id="cidBdDayChart"></div>
+      </div>
+    </div>
+
     <div id="panel_cid_risk_engine" class="card full" data-tab="cid" draggable="true">
       <div class="u-inline-fed1cad4">
         <div>
@@ -1492,7 +1518,7 @@ function updateRN_CF_KPIs(rows){
           <th class="u-inline-30130854">CID</th><th class="u-inline-30130854">Nhà mạng</th><th class="u-inline-1fb56c0e">Tỷ lệ hoạt động</th><th class="u-inline-1fb56c0e">Số lần khoá</th>
           <th class="u-inline-1fb56c0e">Giờ bị khoá</th><th class="u-inline-1fb56c0e">Thời gian khôi phục TB</th><th class="u-inline-30130854">Trạng thái</th><th class="u-inline-30130854">Routing</th>
         </tr></thead><tbody></tbody>
-      </table></div>
+      </table>
     </div>
 
     <div id="table_cid_reblock" class="card full" data-tab="cid" draggable="true">
@@ -4965,6 +4991,7 @@ const REPORT_CARD_TITLES={
   table_agent_perf:'Chỉ số từng tài khoản ra sao?',
   table_gateway_fail:'Gateway nào có rủi ro cao?',
   panel_cid_coverage:'Kho CID có đủ phủ tải không?',
+  panel_cid_breakdown:'Gateway, đầu số, giờ, ngày nào bị khoá nhiều nhất?',
   chart_cid_availability:'CID khả dụng thay đổi thế nào?',
   chart_cid_recovery_survival:'CID phục hồi nhanh đến đâu?',
   chart_cid_pressure:'Gateway nào chịu áp lực CID lớn?',
@@ -5071,7 +5098,7 @@ const REPORT_LAYOUT={
     primaryIds:['panel_cid_coverage','chart_cid_availability','chart_cid_recovery_survival','chart_cid_pressure','panel_cid_waste','table_cid_action_queue'],
     order:[
     // khả dụng / hồi phục
-    'cidGroupEmpty','panel_cid_coverage','chart_cid_availability','chart_cid_recovery_survival','table_cid_mttr_telco','chart_cid_mttr','table_cid_reblock','table_cid_duty',
+    'cidGroupEmpty','panel_cid_coverage','panel_cid_breakdown','chart_cid_availability','chart_cid_recovery_survival','table_cid_mttr_telco','chart_cid_mttr','table_cid_reblock','table_cid_duty',
     // áp lực / mất mát
     'chart_cid_pressure','chart_cid_inventory_trend','table_cid_bursts','panel_cid_waste','panel_cid_loss',
     // rủi ro & chỉ báo sớm
@@ -5307,7 +5334,7 @@ function positionReportToggles(){
    dinh vi luon bang resolveReportCard() giong het positionReportToggles() o tren,
    nen keo-tha hay doi REPORT_LAYOUT deu khong lam lech. */
 const CID_TIER_GROUPS=[
-  { id:'cidGroupAvail', icon:'🔵', label:'Hiện trạng / hồi phục', color:uiColor('--accent'), anchor:'panel_cid_coverage', cards:['panel_cid_coverage','chart_cid_availability','chart_cid_recovery_survival','table_cid_mttr_telco','chart_cid_mttr','table_cid_reblock','table_cid_duty'] },
+  { id:'cidGroupAvail', icon:'🔵', label:'Hiện trạng / hồi phục', color:uiColor('--accent'), anchor:'panel_cid_coverage', cards:['panel_cid_coverage','panel_cid_breakdown','chart_cid_availability','chart_cid_recovery_survival','table_cid_mttr_telco','chart_cid_mttr','table_cid_reblock','table_cid_duty'] },
   { id:'cidGroupLoss',  icon:'🟠', label:'Áp lực / mất mát', color:uiColor('--brand'), anchor:'chart_cid_pressure', cards:['chart_cid_pressure','chart_cid_inventory_trend','table_cid_bursts','panel_cid_waste','panel_cid_loss'] },
   { id:'cidGroupRisk',  icon:'🟣', label:'Rủi ro & chỉ báo sớm', color:uiColor('--st-nonsystem'), anchor:'chart_cid_load_risk', cards:['chart_cid_load_risk','panel_cid_signals','table_cid_signals_account','panel_cid_precursors','panel_cid_risk_engine'] },
   { id:'cidGroupAction',icon:'🔴', label:'Hành động ưu tiên', color:uiColor('--st-fail-fg'), anchor:'table_cid_action_queue', cards:['table_cid_action_queue','table_cid_comparison'] }
@@ -7637,12 +7664,101 @@ function renderCidComparison(){
   host.innerHTML=cidSampleWarning()+makeTable('Gateway',gateways)+makeTable('Account',accounts);
 }
 
+/* Gateway / đầu số / giờ / ngày bị Block và Reactive nhiều nhất, có bộ lọc riêng
+   (không đụng bộ lọc CDR). Phạm vi Account vẫn theo bộ lọc chính qua cidEvents(). */
+function renderCidBreakdown(){
+  const head = document.getElementById('cidBdHeadline');
+  if(!head) return;
+  const val = id => (document.getElementById(id)||{}).value || '';
+  const f = { gateway:val('cidBdGateway'), prefix:val('cidBdPrefix'), telco:val('cidBdTelco'),
+              from:val('cidBdFrom'), to:val('cidBdTo'), minStock:Math.max(1, +val('cidBdMinStock') || 20) };
+  const sortKey = val('cidBdSort') || 'block';
+  const gwOf = cid => { const s = gatewayCidIndex && gatewayCidIndex[cid]; return s && s.gateway ? s.gateway : '(chưa map)'; };
+  const scope = getCidScope();
+  const accSet = scope.selectedIds.length ? new Set(scope.selectedIds) : null;
+  const inventory = Object.keys(gatewayCidIndex||{})
+    .filter(cid=> !accSet || accSet.has(String(gatewayCidIndex[cid].account_id||'')))
+    .map(cid=>({ cid, gateway:gatewayCidIndex[cid].gateway }));
+  const r = computeCidEventBreakdown(scope.events, gwOf, f, inventory);
+
+  const fill = (id, list) => {
+    const sel = document.getElementById(id); if(!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Tất cả</option>' + list.map(v=>
+      `<option value="${reportTableEscape(v)}">${reportTableEscape(v)}</option>`).join('');
+    sel.value = list.includes(cur) ? cur : '';
+  };
+  fill('cidBdGateway', r.options.gateway);
+  fill('cidBdPrefix', r.options.prefix);
+  fill('cidBdTelco', r.options.telco);
+  const allDays = (cidState.meta && cidState.meta.days) || [];
+  ['cidBdFrom','cidBdTo'].forEach(id=>{ const el = document.getElementById(id);
+    if(el && allDays.length){ el.min = allDays[0]; el.max = allDays[allDays.length-1]; } });
+
+  const n = v => v.toLocaleString('vi-VN');
+  const hourLabel = k => `${k}:00–${k}:59`;
+  const pc = v => v == null ? '—' : UIFormat.pct(v, 1);
+  const fmtTop = (t, label) => t ? `${label} <b>${reportTableEscape(t.key)}</b> (${n(t.count)})` : `${label} —`;
+  const line = (kind, title, tone) => {
+    const t = r.top[kind];
+    return `<div><b class="${tone}">${title}</b> · ${n(r.total[kind])} lượt — `
+      + [fmtTop(t.gateway,'Gateway'), fmtTop(t.prefix,'đầu số'),
+         t.hour ? `khung giờ <b>${hourLabel(t.hour.key)}</b> (${n(t.hour.count)})` : 'khung giờ —',
+         fmtTop(t.day,'ngày')].join(' · ') + '</div>';
+  };
+  const fmtRate = (t, label) => t
+    ? `${label} <b>${reportTableEscape(t.key)}</b> ${pc(t.pct)} (${n(t.cids)}/${n(t.stock)} CID)` : `${label} —`;
+  const rateLine = (kind, title, tone) => `<div><b class="${tone}">${title}</b> (kho ≥ ${r.minStock} CID) — `
+    + fmtRate(r.top[kind].gatewayRate, 'Gateway') + ' · ' + fmtRate(r.top[kind].prefixRate, 'đầu số') + '</div>';
+  head.innerHTML = (r.total.block + r.total.reactive)
+    ? line('block','Khoá nhiều nhất','tone-bad') + line('reactive','Reactive nhiều nhất','tone-good')
+      + rateLine('block','Tỷ lệ CID bị khoá cao nhất','tone-bad') + rateLine('reactive','Tỷ lệ CID Reactive cao nhất','tone-good')
+    : '<div class="muted">Không có sự kiện Block/Reactive nào khớp bộ lọc.</div>';
+
+  const isRate = /Pct$/.test(sortKey);
+  // Xếp theo %: nhóm kho nhỏ (1/1 CID = 100%) đẩy xuống dưới để không lấn nhóm lớn.
+  const small = x => isRate && !(x.stock >= r.minStock);
+  const td = 'class="u-inline-12972e58"', th = 'class="u-inline-12972e58"';
+  const table = (title, rows) => {
+    const sorted = rows.slice().sort((a,b)=> small(a)-small(b) || (b[sortKey]||0)-(a[sortKey]||0)
+      || b.block+b.reactive-a.block-a.reactive).slice(0, 20);
+    return `<h4 class="u-inline-eabef57d">${title}</h4><div class="cid-breakdown-scroll"><table class="u-inline-6b266149"><thead><tr>`
+      + `<th class="u-inline-30130854">${title}</th><th ${th}>Block</th><th ${th}>% tổng</th>`
+      + `<th ${th}>Reactive</th><th ${th}>% tổng</th><th ${th}>Kho CID</th>`
+      + `<th ${th}>% CID bị khoá</th><th ${th}>% CID Reactive</th></tr></thead><tbody>`
+      + (sorted.map(x=>`<tr${small(x)?' class="muted"':''}><td class="u-inline-4d2849d1">${reportTableEscape(x.key)}</td>`
+        + `<td ${td}>${n(x.block)}</td><td ${td}>${pc(x.blockShare)}</td>`
+        + `<td ${td}>${n(x.reactive)}</td><td ${td}>${pc(x.reactiveShare)}</td>`
+        + `<td ${td}>${x.stock == null ? '—' : n(x.stock)}</td>`
+        + `<td ${td} title="${n(x.blockedCids)} CID bị khoá">${pc(x.blockedPct)}</td>`
+        + `<td ${td} title="${n(x.reactiveCids)} CID được Reactive">${pc(x.reactivePct)}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="muted u-inline-e2c960fb">Không có dữ liệu.</td></tr>')
+      + '</tbody></table></div>';
+  };
+  document.getElementById('cidBdGatewayTable').innerHTML = table('Gateway', r.gateway);
+  document.getElementById('cidBdPrefixTable').innerHTML = table('Đầu số', r.prefix);
+
+  const share = val('cidBdUnit') === 'share';
+  const bar = (list, x, name, k, color) => ({ type:'bar', name, x, marker:{ color:uiColor(color) },
+    y:list.map(d=> share ? (d[k+'Share']||0) : d[k]),
+    customdata:list.map(d=>[d[k], d[k+'Share']||0]),
+    hovertemplate:'%{x}<br>'+name+': %{customdata[0]} lượt (%{customdata[1]:.1f}%)<extra></extra>' });
+  const bars = (list, x) => [bar(list, x, 'Block', 'block', '--st-fail'), bar(list, x, 'Reactive', 'reactive', '--st-connected')];
+  const layout = title => ({ title, barmode:'group', height:320, legend:{ orientation:'h', y:-0.25 },
+    margin:{ t:40, r:16, b:60, l:48 }, yaxis: share ? { title:'% tổng lượt', ticksuffix:'%' } : { title:'Lượt' } });
+  safePlot('cidBdHourChart', ()=> Plotly.react('cidBdHourChart', bars(r.hour, r.hour.map(d=>d.key+'h')),
+    Object.assign(layout('Theo khung giờ'), { xaxis:{ type:'category' } }), { responsive:true }));
+  safePlot('cidBdDayChart', ()=> Plotly.react('cidBdDayChart', bars(r.day, r.day.map(d=>d.key)),
+    layout('Theo ngày'), { responsive:true }));
+}
+
 function renderCidTab(){
   updateCidGroupVisibility();
   if(!cidState.loaded) return;
   cidCalcCache = { rows: null, leaks: null, windows: new Map() };
   renderCidSummaryStrip();
   renderCidCoverage();
+  renderCidBreakdown();
   renderCidBurstTable();
   renderCidLoss();
   renderCidSignalsByAccount();
@@ -7668,6 +7784,7 @@ document.addEventListener('click', ev=>{
   if(!t || !t.id) return;
   if(t.id === 'cidLoadBtn') loadCidEvents(false);
   if(t.id === 'cidSyncBtn') loadCidEvents(true);
+  if(t.id === 'cidBdReset'){ ['cidBdGateway','cidBdPrefix','cidBdTelco','cidBdFrom','cidBdTo'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; }); renderCidBreakdown(); }
   if(t.id === 'gwMapAddRow') gwMapAddRow();
   if(t.id === 'gwMapSave') saveGatewayMap();
   if(t.id === 'gwMapAuto') autoMapGateway();
@@ -7675,6 +7792,7 @@ document.addEventListener('click', ev=>{
 });
 document.addEventListener('change', ev=>{
   if(ev.target && ev.target.id === 'cidSignalWindow') renderCidSignals();
+  if(ev.target && /^cidBd/.test(ev.target.id)) renderCidBreakdown();
 });
 
 /* ==========================================================================

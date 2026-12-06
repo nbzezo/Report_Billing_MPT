@@ -2677,3 +2677,9 @@ body.adw .cid-sample-warning{margin-bottom:8px;padding:8px 10px;border-left:3px 
 #table_hangup_duration .hd-stats div{background:var(--hover);border-radius:8px;padding:6px 10px}
 #table_hangup_duration .hd-stats span{display:block;font-size:11px;color:var(--dim)}
 #table_hangup_duration .hd-stats b{font-weight:600}
+/* Thẻ "Khoá / Reactive nhiều nhất" ở tab Vòng đời CID */
+.cid-breakdown-filters{margin:10px 0}
+.cid-breakdown-headline{margin:8px 0 12px;line-height:1.7}
+.cid-breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;align-items:start}
+.cid-breakdown-scroll{overflow-x:auto}
+#cidBdGatewayTable,#cidBdPrefixTable{grid-column:1/-1}

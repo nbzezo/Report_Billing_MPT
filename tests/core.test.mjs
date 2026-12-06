@@ -829,6 +829,61 @@ test('computeBlockPressure — chi dem block, khong dem reactive', () => {
   assert.equal(pr.peakDay, '2026-09-01');
 });
 
+test('computeCidEventBreakdown — dem block/reactive theo gateway, dau so, gio, ngay + loc', () => {
+  const ev = [
+    E('0991111111', 'VT', '2026-09-01 09:10:00', 'block', 'R1'),
+    E('0992222222', 'VT', '2026-09-01 09:40:00', 'block', 'R1'),
+    E('84991111111', 'VT', '2026-09-01 13:00:00', 'reactive', 'R1'),   // 84… quy ve 099
+    E('02433333333', 'MB', '2026-09-02 09:05:00', 'block', 'R2'),
+    E('0921234567', 'MB', '2026-09-02 22:00:00', 'reactive', 'R2'),
+  ];
+  const gw = (cid, e) => e.routing === 'R1' ? 'GW-A' : 'GW-B';
+  const r = core.computeCidEventBreakdown(ev, gw);
+  assert.deepEqual(r.total, { block: 3, reactive: 2 });
+  assert.deepEqual(r.top.block.gateway, { key: 'GW-A', count: 2 });
+  assert.deepEqual(r.top.block.prefix, { key: '099', count: 2 });
+  assert.deepEqual(r.top.block.hour, { key: '09', count: 3 });
+  assert.deepEqual(r.top.block.day, { key: '2026-09-01', count: 2 });
+  assert.equal(r.prefix.find(p => p.key === '099').cids, 2);
+  assert.equal(r.hour.length, 24);
+  assert.deepEqual(r.options.prefix, ['024', '092', '099']);
+
+  const f = core.computeCidEventBreakdown(ev, gw, { telco: 'MB', from: '2026-09-02' });
+  assert.deepEqual(f.total, { block: 1, reactive: 1 });
+  assert.deepEqual(f.top.reactive.hour, { key: '22', count: 1 });
+  assert.deepEqual(f.options.gateway, ['GW-A', 'GW-B']);   // danh sach chon khong co theo bo loc
+  assert.equal(core.computeCidEventBreakdown(ev, gw, { prefix: '028' }).top.block.gateway, null);
+});
+
+test('computeCidEventBreakdown — ty le %: kho CID lam mau so, khong vuot 100, bo nhom kho nho', () => {
+  // Kho: GW-A 10 CID 099, GW-B 2 CID (1 so 024 + 1 so 092)
+  const inv = Array.from({ length: 10 }, (_, i) => ({ cid: '099000000' + i, gateway: 'GW-A' }))
+    .concat([{ cid: '02433333333', gateway: 'GW-B' }, { cid: '0921234567', gateway: 'GW-B' }]);
+  const gw = cid => (inv.find(x => x.cid === cid) || {}).gateway;
+  const ev = [
+    E('0990000000', 'VT', '2026-09-01 09:00:00', 'block'),
+    E('0990000000', 'MB', '2026-09-01 09:30:00', 'block'),     // cung CID, khac nha mang: 2 luot, 1 CID
+    E('0990000001', 'VT', '2026-09-01 10:00:00', 'block'),
+    E('0990000001', 'VT', '2026-09-01 12:00:00', 'reactive'),
+    E('02433333333', 'MB', '2026-09-02 09:00:00', 'block'),
+    E('0988888888', 'VT', '2026-09-02 11:00:00', 'block'),     // khong co trong kho -> (chua map)
+  ];
+  const r = core.computeCidEventBreakdown(ev, gw, {}, inv);
+  const A = r.gateway.find(g => g.key === 'GW-A');
+  assert.deepEqual([A.block, A.blockedCids, A.stock, A.blockedPct, A.reactivePct], [3, 2, 10, 20, 10]);
+  assert.equal(A.blockShare, 60);                                 // 3/5 luot block
+  const B = r.gateway.find(g => g.key === 'GW-B');
+  assert.deepEqual([B.stock, B.blockedPct], [2, 50]);
+  assert.equal(r.gateway.find(g => g.key === '(chưa map)').blockedPct, null);
+  const p098 = r.prefix.find(g => g.key === '098');                // ngoai kho -> kho = CID co su kien
+  assert.deepEqual([p098.stock, p098.blockedPct], [1, 100]);
+  // GW-B 50% nhung kho 2 < minStock 5 -> khong dung dau; dau so 098 (kho 1) cung bi bo qua
+  assert.deepEqual(r.top.block.gatewayRate, { key: 'GW-A', pct: 20, cids: 2, stock: 10 });
+  assert.equal(r.top.block.prefixRate.key, '099');
+  assert.equal(core.computeCidEventBreakdown(ev, gw, { minStock: 1 }, inv).top.block.prefixRate.key, '024');
+  assert.equal(r.hour.find(h => h.key === '09').blockShare, 60);
+});
+
 test('computeBlockPressure — MA7 de null khi chua du 7 ngay', () => {
   const days = Array.from({ length: 9 }, (_, i) => `2026-09-0${i + 1}`);
   const ev = days.map((d, i) => E('090' + i, 'VT', d + ' 10:00:00', 'block'));

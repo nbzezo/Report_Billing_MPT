@@ -4891,6 +4891,96 @@ function computeCidDimensionComparison(timeline, rows, dimension, cidIndex, acco
   }).sort((a,b)=>b.stillBlockedPct-a.stillBlockedPct||b.blocks-a.blocks);
 }
 
+/**
+ * Đếm sự kiện Block / Reactive theo Gateway, đầu số CID (3 số đầu: 099, 092, 024…),
+ * giờ trong ngày và ngày — trả lời "cái nào bị khoá / mở lại nhiều nhất", theo số lượt và theo %.
+ * Đếm theo SỰ KIỆN (một lượt khoá = một CID × routing × nhà mạng), không gộp về cấp CID.
+ * gatewayOf(cidNational, ev) → tên gateway; f = { gateway, prefix, telco, from, to, minStock } (rỗng = không lọc).
+ * inventory = [{cid, gateway}] kho CID đã biết (từ Đồng bộ Gateway) — mẫu số của "% CID bị khoá".
+ *   Kho của một nhóm = CID trong inventory ∪ CID có sự kiện, nên % không vượt 100 khi inventory thiếu.
+ *   Nhóm "(chưa map)" không có kho thật → % để null.
+ * `options` lấy từ toàn bộ dữ liệu, không phụ thuộc bộ lọc, để danh sách chọn không tự co lại.
+ */
+function computeCidEventBreakdown(events, gatewayOf, f, inventory){
+  const o = f || {};
+  const minStock = o.minStock != null ? o.minStock : 5;
+  const UNMAPPED = '(chưa map)';
+  const gwOf = typeof gatewayOf === 'function' ? gatewayOf : (cid, ev)=> ev.routing;
+  const maps = { gateway:new Map(), prefix:new Map(), hour:new Map(), day:new Map() };
+  const options = { gateway:new Set(), prefix:new Set(), telco:new Set() };
+  const total = { block:0, reactive:0 };
+  const group = (m, key)=>{
+    let g = m.get(key);
+    if(!g) m.set(key, g = { key, block:0, reactive:0, cidSet:new Set(), block_cids:new Set(), reactive_cids:new Set(), stock:new Set() });
+    return g;
+  };
+  const bump = (m, key, kind, cid)=>{ const g = group(m, key); g[kind]++; g.cidSet.add(cid); g[kind+'_cids'].add(cid); };
+  (inventory||[]).forEach(it=>{
+    const cid = normalizeCidNational(it && it.cid);
+    if(!cid) return;
+    const gateway = String((it && it.gateway) || UNMAPPED), prefix = cid.slice(0, 3);
+    options.gateway.add(gateway); options.prefix.add(prefix);
+    if((o.gateway && gateway !== o.gateway) || (o.prefix && prefix !== o.prefix)) return;
+    if(gateway !== UNMAPPED) group(maps.gateway, gateway).stock.add(cid);
+    group(maps.prefix, prefix).stock.add(cid);
+  });
+  (events||[]).forEach(ev=>{
+    if(!ev || (ev.kind !== 'block' && ev.kind !== 'reactive')) return;
+    const ts = String(ev.ts || ''), day = ts.slice(0, 10), hour = ts.slice(11, 13);
+    if(!day) return;
+    const cid = normalizeCidNational(ev.cid);
+    const gateway = String(gwOf(cid, ev) || UNMAPPED);
+    const prefix = cid.slice(0, 3) || '?';
+    const telco = ev.telco || 'Unknown';
+    options.gateway.add(gateway); options.prefix.add(prefix); options.telco.add(telco);
+    if((o.gateway && gateway !== o.gateway) || (o.prefix && prefix !== o.prefix)
+       || (o.telco && telco !== o.telco) || (o.from && day < o.from) || (o.to && day > o.to)) return;
+    total[ev.kind]++;
+    bump(maps.gateway, gateway, ev.kind, cid);
+    bump(maps.prefix, prefix, ev.kind, cid);
+    bump(maps.day, day, ev.kind, cid);
+    if(/^\d\d$/.test(hour)) bump(maps.hour, hour, ev.kind, cid);
+  });
+  const pct = (n, d)=> d ? +(100*n/d).toFixed(2) : null;
+  const row = (g, withStock)=>{
+    const r = { key:g.key, block:g.block, reactive:g.reactive, cids:g.cidSet.size,
+      blockedCids:g.block_cids.size, reactiveCids:g.reactive_cids.size,
+      blockShare:pct(g.block, total.block), reactiveShare:pct(g.reactive, total.reactive) };
+    if(withStock){
+      const known = g.key !== UNMAPPED;
+      r.stock = known ? new Set([...g.stock, ...g.cidSet]).size : null;
+      r.blockedPct = known ? pct(r.blockedCids, r.stock) : null;
+      r.reactivePct = known ? pct(r.reactiveCids, r.stock) : null;
+    }
+    return r;
+  };
+  const byCount = (a, b)=> b.block - a.block || b.reactive - a.reactive || String(a.key).localeCompare(String(b.key));
+  const empty = key => ({ key, block:0, reactive:0, cidSet:new Set(), block_cids:new Set(), reactive_cids:new Set() });
+  const hours = Array.from({ length:24 }, (_, h)=>{
+    const key = String(h).padStart(2, '0');
+    return row(maps.hour.get(key) || empty(key), false);
+  });
+  const out = { total, minStock,
+    gateway:Array.from(maps.gateway.values()).map(g=>row(g, true)).sort(byCount),
+    prefix:Array.from(maps.prefix.values()).map(g=>row(g, true)).sort(byCount),
+    hour:hours, day:Array.from(maps.day.values()).map(g=>row(g, false)).sort((a, b)=> a.key < b.key ? -1 : 1),
+    options:{ gateway:Array.from(options.gateway).sort(), prefix:Array.from(options.prefix).sort(), telco:Array.from(options.telco).sort() } };
+  const pick = (list, field, ok)=> list.reduce((best, r)=> (!ok || ok(r)) && r[field] > (best ? best[field] : 0) ? r : best, null);
+  const top = kind => {
+    const t = {};
+    ['gateway', 'prefix', 'hour', 'day'].forEach(d=>{ const r = pick(out[d], kind); t[d] = r ? { key:r.key, count:r[kind] } : null; });
+    // Tỷ lệ chỉ xét nhóm có kho đủ lớn, tránh 1/1 CID = 100% đứng đầu.
+    const field = kind === 'block' ? 'blockedPct' : 'reactivePct';
+    ['gateway', 'prefix'].forEach(d=>{
+      const r = pick(out[d], field, x=> x.stock != null && x.stock >= minStock);
+      t[d+'Rate'] = r ? { key:r.key, pct:r[field], cids:r[kind === 'block' ? 'blockedCids' : 'reactiveCids'], stock:r.stock } : null;
+    });
+    return t;
+  };
+  out.top = { block:top('block'), reactive:top('reactive') };
+  return out;
+}
+
 // ==========================================================================
 // Xuất ra: gán vào global (self trong worker, window/globalThis trong trang)
 // + module.exports cho Node test.
@@ -4916,7 +5006,7 @@ const __exports = {
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr,
   computeCidRecoverySurvival, computeCidReblockStats, computeCidInventoryTrend,
-  computeCidActionQueue, computeCidDimensionComparison, cidRiskRecommendation,
+  computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, cidRiskRecommendation,
   normalizeCidNational, deriveRoutingAccountMap, telcoBlockCode, filterCidScope,
   buildCidCoverage, computeRoutingLeaks,
   computeBlockPressure, computeBlockBursts, computeDeadNumberLoss,
