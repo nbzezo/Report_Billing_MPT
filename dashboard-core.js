@@ -4990,7 +4990,8 @@ function computeCidEventBreakdown(events, gatewayOf, f, inventory){
  * quan sát, không phải an toàn. Chỉ tính những ngày có số cuộc gọi.
  * rate = lượt Block / 1.000 cuộc gọi. "Nên dùng" = dưới mức trung bình của phạm vi đó,
  * "nên tránh" = trên mức trung bình; nhóm sát trung bình không nằm ở cột nào.
- * Thứ trong tuần chỉ đáng tin khi có ≥ minDays ngày cùng thứ.
+ * Thứ trong tuần chỉ đáng tin khi có ≥ minDays ngày cùng thứ; ngày trong tháng tương tự:
+ *   monthParts = đầu (1–10) / giữa (11–20) / cuối tháng (21–31), monthDays = từng ngày 1..31.
  * eventDays = những ngày ĐÃ CÓ lịch sử khoá số; ngày có cuộc gọi mà chưa có lịch sử bị bỏ,
  *   nếu không chúng thành "0 khoá" và kéo tỷ lệ xuống giả tạo.
  * calls = { gateway:[{key, day, calls}], prefix:[{key, day, calls}] } — prefix theo mapPrefix.
@@ -5014,10 +5015,11 @@ function computeCidCallingAdvice(events, calls, opts){
     if(!sm.has(key)) sm.set(key, { key, calls:0, blocks:0 });
     return sm.get(key);
   };
+  const monthPart = dom => dom <= 10 ? 0 : dom <= 20 ? 1 : 2;
+  const scopesOf = day => { const dom = +day.slice(8, 10); return ['all', weekdayIndex(day), 'p' + monthPart(dom), 'd' + dom]; };
   const add = (dim, key, day, field, n)=>{
     if(!key) return;
-    cell(dim, 'all', key)[field] += n;
-    cell(dim, weekdayIndex(day), key)[field] += n;
+    scopesOf(day).forEach(sc=>{ cell(dim, sc, key)[field] += n; });
   };
   const callDays = new Set();
   let blocks = 0;
@@ -5036,8 +5038,10 @@ function computeCidCallingAdvice(events, calls, opts){
     add('gateway', String(gwOf(cid, ev) || ''), day, 'blocks', 1);
     add('prefix', String(pxOf(cid) || ''), day, 'blocks', 1);
   });
-  const daysByWd = new Map();
-  callDays.forEach(d=>{ const wd = weekdayIndex(d); daysByWd.set(wd, (daysByWd.get(wd)||0) + 1); });
+  const daysByScope = new Map();
+  callDays.forEach(d=> scopesOf(d).forEach(sc=> daysByScope.set(sc, (daysByScope.get(sc)||0) + 1)));
+  const group = (scope, label, extra)=>{ const days = daysByScope.get(scope) || 0;
+    return Object.assign({ label, days, reliable:days >= minDays }, extra, scopeOut(scope)); };
   const rank = (dim, scope)=>{
     const list = Array.from(((cells[dim].get(scope)) || new Map()).values())
       .filter(c=> c.calls >= minCalls)
@@ -5050,9 +5054,10 @@ function computeCidCallingAdvice(events, calls, opts){
   };
   const scopeOut = scope => ({ gateway:rank('gateway', scope), prefix:rank('prefix', scope) });
   const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  const weekdays = [1, 2, 3, 4, 5, 6, 0].map(wd=> Object.assign({ weekday:wd, label:WD[wd],
-    days:daysByWd.get(wd) || 0, reliable:(daysByWd.get(wd) || 0) >= minDays }, scopeOut(wd)));
-  return { overall:scopeOut('all'), weekdays, days:callDays.size, blocks, minCalls, minDays };
+  const weekdays = [1, 2, 3, 4, 5, 6, 0].map(wd=> group(wd, WD[wd], { weekday:wd }));
+  const monthParts = ['Đầu tháng (1–10)', 'Giữa tháng (11–20)', 'Cuối tháng (21–31)'].map((label, i)=> group('p' + i, label, { part:i }));
+  const monthDays = Array.from({ length:31 }, (_, i)=> group('d' + (i + 1), 'Ngày ' + (i + 1), { day:i + 1 }));
+  return { overall:scopeOut('all'), weekdays, monthParts, monthDays, days:callDays.size, blocks, minCalls, minDays };
 }
 
 // ==========================================================================

@@ -1429,6 +1429,7 @@ function updateRN_CF_KPIs(rows){
       <div class="u-inline-06307df0 cid-breakdown-filters">
         <label class="muted u-inline-b88d1817">Xếp theo <select id="cidBdSort"><option value="block">Lượt Block</option><option value="reactive">Lượt Reactive</option><option value="blockedPct">% CID bị khoá</option><option value="reactivePct">% CID Reactive</option></select></label>
         <label class="muted u-inline-b88d1817">Biểu đồ <select id="cidBdUnit"><option value="count">Số lượt</option><option value="share">% tổng</option></select></label>
+        <label class="muted u-inline-b88d1817">Đề xuất theo <select id="cidBdAdviceBy"><option value="weekday">Thứ trong tuần</option><option value="month">Ngày trong tháng</option></select></label>
       </div>
       <div id="cidBdHeadline" class="cid-breakdown-headline"></div>
       <div id="cidBdAdvice"></div>
@@ -7838,19 +7839,27 @@ async function renderCidCallingAdvice(events, gwOf, f){
     + `<td ${td}>${list('gateway', s.gateway.best,'tone-good')}</td><td ${td}>${list('gateway', s.gateway.worst,'tone-bad')}</td>`
     + `<td ${td} class="muted">${rate(s.gateway.avg)} / ${rate(s.prefix.avg)}</td>`
     + `<td ${td}>${list('prefix', s.prefix.best,'tone-good')}</td><td ${td}>${list('prefix', s.prefix.worst,'tone-bad')}</td></tr>`;
+  const byMonth = (document.getElementById('cidBdAdviceBy')||{}).value === 'month';
+  const groupRow = w => w.days
+    ? row(w.label, w, ` <span class="muted">(${w.days} ngày${w.reliable?'':' — ít dữ liệu'})</span>`, !w.reliable)
+    : `<tr class="muted"><td ${td}><b>${w.label}</b></td><td ${td} colspan="5">Chưa có ngày nào trong dữ liệu</td></tr>`;
   const reliableCount = a.weekdays.filter(w=>w.reliable).length;
+  const reliableParts = a.monthParts.filter(w=>w.reliable).length;
+  // Từng ngày trong tháng: chỉ liệt kê ngày có dữ liệu (kỳ ngắn thì phần lớn trống).
+  const groups = byMonth ? a.monthParts.concat(a.monthDays.filter(w=> w.days)) : a.weekdays;
   host.innerHTML = '<h4 class="u-inline-eabef57d">Đề xuất: ngày nào nên gọi Gateway nào, đầu số nào</h4>'
     + `<div class="muted">Số trong ô = <b>lượt khoá trên 1.000 cuộc gọi</b> (tính trên toàn bộ cuộc gọi, không phải mẫu). <b>Nên dùng</b> = thấp hơn mức trung bình của ngày đó, <b>nên tránh</b> = cao hơn. `
     + `Chỉ xét gateway/đầu số có ≥ ${n(a.minCalls)} cuộc — nhóm ít dùng không được đề xuất vì "ít khoá" ở đó chỉ là chưa đủ quan sát. `
-    + `Một thứ chỉ đáng tin khi có ≥ ${a.minDays} ngày cùng thứ; dữ liệu hiện có ${n(a.days)} ngày, ${reliableCount}/7 thứ đủ điều kiện. `
+    + (byMonth
+      ? `Một nhóm chỉ đáng tin khi có ≥ ${a.minDays} ngày; dữ liệu hiện có ${n(a.days)} ngày, ${reliableParts}/3 nhóm đầu/giữa/cuối tháng đủ điều kiện. `
+        + `Từng ngày trong tháng chỉ lặp lại mỗi tháng một lần, mà MPT giữ lịch sử khoá số ${CID_EVENT_WINDOW_DAYS} ngày, nên từng ngày luôn là "ít dữ liệu" — chỉ để tham khảo. `
+      : `Một thứ chỉ đáng tin khi có ≥ ${a.minDays} ngày cùng thứ; dữ liệu hiện có ${n(a.days)} ngày, ${reliableCount}/7 thứ đủ điều kiện. `)
     + (f.missingDays ? `<b class="tone-bad">Đã bỏ ${f.missingDays} ngày chưa có lịch sử khoá số</b> (tính vào sẽ thành "0 khoá" giả). ` : '')
     + `Phạm vi: kỳ và Tài khoản ở thanh lọc; không theo bộ lọc Gateway, Đầu số, Nhà mạng của thẻ. Đây là thống kê quá khứ, không bảo đảm số sẽ không bị khoá.</div>`
     + '<div class="cid-breakdown-scroll"><table class="u-inline-6b266149"><thead><tr>'
     + `<th ${th}>Ngày</th><th ${th}>Gateway nên dùng</th><th ${th}>Gateway nên tránh</th><th ${th}>TB gateway / đầu số</th><th ${th}>Đầu số nên dùng</th><th ${th}>Đầu số nên tránh</th></tr></thead><tbody>`
     + row('Mọi ngày', a.overall, ` <span class="muted">(${n(a.days)} ngày)</span>`)
-    + a.weekdays.map(w=> w.days
-        ? row(w.label, w, ` <span class="muted">(${w.days} ngày${w.reliable?'':' — ít dữ liệu'})</span>`, !w.reliable)
-        : `<tr class="muted"><td ${td}><b>${w.label}</b></td><td ${td} colspan="5">Chưa có ngày nào trong dữ liệu</td></tr>`).join('')
+    + groups.map(groupRow).join('')
     + '</tbody></table></div>';
 }
 
@@ -13894,7 +13903,7 @@ initInfoPopover();
 initDrilldownTriggers();
 initCompactFilters();
 initAdwChrome();
-['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView','cidBdSort','cidBdUnit','riskEngineTelco'].forEach(id=>adwSegmented(document.getElementById(id)));
+['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView','cidBdSort','cidBdUnit','cidBdAdviceBy','riskEngineTelco'].forEach(id=>adwSegmented(document.getElementById(id)));
 initFilterDirtyState();
 loadMap();
 renderMapTable();

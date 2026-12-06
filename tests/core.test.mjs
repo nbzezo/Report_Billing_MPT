@@ -912,6 +912,12 @@ test('computeCidCallingAdvice — luot khoa / 1.000 cuoc, so voi trung binh, bo 
   const mon = r.weekdays.find(w => w.label === 'T2');
   assert.deepEqual([mon.days, mon.reliable], [1, false]);
   assert.equal(r.weekdays.find(w => w.label === 'T3').gateway.eligible, 0);
+  // Ngay trong thang: 07/09 thuoc dau thang, ngay 7
+  assert.deepEqual(r.monthParts.map(p => p.days), [1, 0, 0]);
+  assert.deepEqual(r.monthParts[0].gateway.worst.map(x => x.key), ['GW-A']);
+  assert.equal(r.monthDays.length, 31);
+  assert.deepEqual([r.monthDays[6].label, r.monthDays[6].days, r.monthDays[6].reliable], ['Ngày 7', 1, false]);
+  assert.equal(r.monthDays[7].gateway.eligible, 0);
   assert.equal(core.computeCidCallingAdvice(ev, calls, { gatewayOf: gwOf, minCalls: 100, from: '2026-09-08' }).days, 0);
   assert.equal(r.blocks, 12);                                             // ngay 08/09 khong co cuoc goi -> khong dem
   // Ngay chua co lich su khoa so bi bo, khong bien thanh "0 khoa"
