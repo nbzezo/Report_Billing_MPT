@@ -4,6 +4,7 @@ pub mod alerts;
 pub mod attempt;
 pub mod basic;
 pub mod ccu;
+pub mod duration;
 pub mod gateway;
 pub mod report;
 pub mod retry;
@@ -441,6 +442,10 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
         out.insert(
             "attemptStats".into(),
             timed("attemptStats", || attempt::attempt_stats(t, &rows)),
+        );
+        out.insert(
+            "hangupDuration".into(),
+            timed("hangupDuration", || duration::hangup_duration(t, &rows)),
         );
         out.insert(
             "concurrency".into(),

@@ -2117,3 +2117,37 @@ test('computeBilling — nhóm theo đầu số gọi ra cộng giây trước k
   // 12s × 250đ/phút = 50đ, làm tròn theo nhóm -> 0đ; trước đây cộng tiền từng cuộc 25đ đã làm tròn
   assert.equal(byKey[core.mapPrefix('0241234567')].cost, core.roundMoney(12 / 60 * 250, 1000));
 });
+
+test('computeHangupDuration — cùng kết quả với cube/duration.rs', () => {
+  const rows = core.enrichData([
+    ['0241234567', 2.9, 0, 'no_route_destination'],
+    ['0241234567', 3, 0, ' NO_ROUTE_DESTINATION '],
+    ['0991234567', 45, 0, 'NO_ANSWER'],
+    ['0991234567', 400, 380, 'NORMAL_CLEARING'],
+    ['0991234567', 61, 50, 'NORMAL_CLEARING'],
+    ['0991234567', 0, 0, 'NORMAL_CLEARING'],
+    ['0991234567', -5, 0, ''],
+  ].map(([cid, duration, billsec, hangup_cause], k) => ({
+    uuid: String(k), account_id: 'A', caller_id_number: cid, destination_number: '0900000000',
+    start_stamp: '2026-12-01 08:00:00', duration, billsec, hangup_cause
+  })), {});
+  const v = core.computeHangupDuration(rows);
+  assert.equal(v.bins.length, 10);
+  assert.deepEqual(v.gateways, ['']);
+  assert.deepEqual(v.prefixes, ['_024', '_099']);
+  assert.deepEqual(v.causes, [
+    { cause: 'NORMAL_CLEARING', group: 'Connected', total: 3 },
+    { cause: 'NO_ROUTE_DESTINATION', group: 'Fail', total: 2 },
+    { cause: 'NO_ANSWER', group: 'No Answer', total: 1 },
+    { cause: 'UNKNOWN', group: 'Unknown', total: 1 },
+  ]);
+  assert.deepEqual(v.rows, [
+    [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+    [0, 1, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+    [0, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  ]);
+  const params = { startDate: '2026-12-01', endDate: '2026-12-01', account: 'all', startTime: '00:00', endTime: '23:59' };
+  assert.ok('hangupDuration' in core.buildCube(rows, { ...params, sections: ['time'] }));
+  assert.ok(!('hangupDuration' in core.buildCube(rows, { ...params, sections: ['advanced'] })));
+});

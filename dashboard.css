@@ -2655,3 +2655,25 @@ body.adw .tone-dim{color:var(--text-2)}
 body.adw .cell-strong{font-weight:700}
 body.adw .cid-stat-value{font-size:20px;font-weight:700}
 body.adw .cid-sample-warning{margin-bottom:8px;padding:8px 10px;border-left:3px solid var(--brand);background:color-mix(in srgb,var(--brand) 6%,transparent);font-size:12px}
+
+/* Phân bổ duration theo hangup_cause (thẻ #table_hangup_duration, tab Vận hành) */
+#table_hangup_duration .hd-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:10px 0 6px}
+#table_hangup_duration .hd-filters .dropdown-list{min-width:300px;max-width:calc(100vw - 32px);max-height:360px}
+#table_hangup_duration .hd-filters .dropdown[data-hd="cause"] .dropdown-list{left:auto;right:0}
+#table_hangup_duration .hd-item{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer}
+#table_hangup_duration .hd-item:hover{background:var(--hover)}
+#table_hangup_duration .hd-group{font-weight:600;margin-top:6px;border-top:1px solid var(--border);padding-top:6px}
+#table_hangup_duration .hd-sub{padding-left:22px}
+#table_hangup_duration .hd-pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+#table_hangup_duration .hd-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 4px 2px 10px;border-radius:999px;background:var(--hover);border:1px solid var(--border)}
+#table_hangup_duration .hd-pill button{border:0;background:transparent;padding:0 6px;cursor:pointer;color:var(--dim);font-size:14px;line-height:1}
+#table_hangup_duration .hd-sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+#table_hangup_duration .hd-chart{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+#table_hangup_duration .hd-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+#table_hangup_duration .hd-count{margin-left:auto;font-size:12px}
+#table_hangup_duration .hd-tag{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--hover);color:var(--dim)}
+#table_hangup_duration .hd-tag.fail{background:var(--st-fail-bg,var(--hover));color:var(--st-fail-fg,var(--error))}
+#table_hangup_duration .hd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
+#table_hangup_duration .hd-stats div{background:var(--hover);border-radius:8px;padding:6px 10px}
+#table_hangup_duration .hd-stats span{display:block;font-size:11px;color:var(--dim)}
+#table_hangup_duration .hd-stats b{font-weight:600}

@@ -812,6 +812,19 @@ function updateRN_CF_KPIs(rows){
     <div id="chart_dest_telco_share" class="card small" data-tab="quality" draggable="true"></div>
     <div id="chart_duration_hist" class="card small" data-tab="time" draggable="true"></div>
     <div id="chart_answer_delay_telco" class="card large" data-tab="time" draggable="true"></div>
+    <div id="table_hangup_duration" class="card full" data-tab="time" draggable="true">
+      <h3 class="u-inline-02aaf7e0">Phân bổ thời lượng (duration) theo nguyên nhân kết thúc</h3>
+      <div class="muted">Mỗi mã <code>hangup_cause</code> một biểu đồ: số cuộc theo khoảng <code>duration</code> (tính cả thời gian đổ chuông). Cột đậm là khoảng giây ngắn nhất chứa 70% số cuộc của mã. Mặc định hiện 3 mã nhóm Lỗi (Fail) nhiều cuộc nhất. Gateway và đầu số tính theo số gọi đi (CID).</div>
+      <div class="hd-filters">
+        <span class="dropdown" data-hd="gw"><button type="button" class="filter-trigger" aria-haspopup="dialog" aria-expanded="false">Gateway: tất cả</button><div class="dropdown-list" role="dialog" aria-label="Chọn gateway" hidden></div></span>
+        <span class="dropdown" data-hd="px"><button type="button" class="filter-trigger" aria-haspopup="dialog" aria-expanded="false">Đầu số CID: tất cả</button><div class="dropdown-list" role="dialog" aria-label="Chọn đầu số" hidden></div></span>
+        <span class="dropdown" data-hd="cause"><button type="button" class="filter-trigger" aria-haspopup="dialog" aria-expanded="false">Hangupcause</button><div class="dropdown-list" role="dialog" aria-label="Chọn hangupcause" hidden></div></span>
+        <button type="button" id="hdReset">Bỏ lọc</button>
+      </div>
+      <div id="hdScope" class="muted"></div>
+      <div id="hdPills" class="hd-pills"></div>
+      <div id="hdCharts" class="hd-charts"></div>
+    </div>
     <div id="chart_rn_histogram" class="card small" data-tab="advanced" draggable="true"></div>
 
 <!-- Avg Duration by Prefix (Connected only) -->
@@ -1835,6 +1848,185 @@ function plotBillsecDurationGap(rows, colors){
     yaxis:{ title:'Billsec (giây)', range:[0,Math.min(maxVal+20,650)] },
     legend:{ orientation:'h', y:-0.2 }
   }, {responsive:true});
+}
+
+// ===== Phân bổ duration theo hangup_cause (cube.hangupDuration) =====
+// Lọc gateway/đầu số/mã ngay trên trình duyệt từ bảng gộp sẵn, không gọi lại worker.
+const HD_PREFIX_LABELS={_024:'024',_028:'028',_099:'099',_059:'059',_092:'092',_058:'058',vbn_vt:'VBN Viettel',vbn_vina:'VBN Vina',vbn_mobi:'VBN Mobi',Other:'Khác'};
+const HD_GROUP_ORDER=['Fail','CID_Blocked','Non-System Failure','No Answer','Cancelled','Connected','Unknown'];
+// Lưu phần BỎ chọn theo tên: gateway/đầu số mới xuất hiện ở báo cáo sau vẫn được tính.
+const hdState={gwOff:new Set(),pxOff:new Set(),sel:new Set(),touched:false,q:''};
+let hdData=null, hdColors=null;
+
+function renderHangupDuration(rows, colors){
+  hdData=cubeVal('hangupDuration', ()=>computeHangupDuration(rows||[]));
+  hdColors=colors||null;
+  hdSetupOnce();
+  hdDraw();
+}
+
+function hdSetupOnce(){
+  const card=document.getElementById('table_hangup_duration');
+  if(!card || card.dataset.ready==='1') return;
+  card.dataset.ready='1';
+  const close=(except)=>card.querySelectorAll('.hd-filters .dropdown').forEach(dd=>{
+    if(dd===except) return;
+    dd.querySelector('.dropdown-list').hidden=true;
+    dd.querySelector('.filter-trigger').setAttribute('aria-expanded','false');
+  });
+  card.querySelectorAll('.hd-filters .dropdown').forEach(dd=>{
+    const btn=dd.querySelector('.filter-trigger'), list=dd.querySelector('.dropdown-list');
+    btn.addEventListener('click',()=>{ const open=list.hidden; close(dd); list.hidden=!open; btn.setAttribute('aria-expanded',String(open)); if(open) list.querySelector('input')?.focus(); });
+  });
+  // composedPath: nút trong danh sách vẽ lại danh sách nên ev.target có thể đã rời DOM.
+  document.addEventListener('click',ev=>{ if(!ev.composedPath().some(n=>n.classList&&n.classList.contains('dropdown')&&card.contains(n))) close(null); });
+  document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') close(null); });
+  document.getElementById('hdReset').addEventListener('click',()=>{
+    hdState.gwOff.clear(); hdState.pxOff.clear(); hdState.touched=false; hdState.q=''; hdDraw();
+  });
+}
+
+function hdStats(d){
+  const n=d.reduce((a,b)=>a+b,0);
+  let cum=0, med=0, p90=0, mDone=false, pDone=false;
+  d.forEach((v,k)=>{ cum+=v; if(!mDone&&cum>=n*0.5){med=k;mDone=true;} if(!pDone&&cum>=n*0.9){p90=k;pDone=true;} });
+  // Khoảng liền nhau ngắn nhất chứa ≥70% số cuộc; bằng nhau thì lấy khoảng chứa nhiều hơn.
+  let best=null;
+  for(let a=0;a<d.length;a++){ let s=0; for(let b=a;b<d.length;b++){ s+=d[b]; if(s>=n*0.7){ if(!best||b-a<best[1]-best[0]||(b-a===best[1]-best[0]&&s>best[2])) best=[a,b,s]; break; } } }
+  const pk=d.indexOf(Math.max(...d));
+  return {n,med,p90,pk,lo:best?best[0]:0,hi:best?best[1]:0,pkPct:n?d[pk]/n*100:0};
+}
+
+// Khoảng gộp nhiều cột ghi bằng giây, theo đúng mốc HANGUP_DURATION_EDGES của dashboard-core.js.
+function hdRangeLabel(bins,a,b){
+  if(a===b) return bins[a];
+  const lo=a?HANGUP_DURATION_EDGES[a-1]:0;
+  return b>=HANGUP_DURATION_EDGES.length ? `từ ${lo}s` : `${lo}–${HANGUP_DURATION_EDGES[b]-1}s`;
+}
+
+function hdCheckList(list, items, off, onChange){
+  list.innerHTML='';
+  const bar=document.createElement('div'); bar.className='controls-row';
+  bar.innerHTML='<button type="button" data-a="all">Tất cả</button><button type="button" data-a="none">Bỏ chọn</button>';
+  bar.addEventListener('click',ev=>{ const a=ev.target.dataset&&ev.target.dataset.a; if(!a) return; items.forEach(([key])=>a==='all'?off.delete(key):off.add(key)); onChange(); });
+  list.appendChild(bar);
+  items.forEach(([key,label,extra])=>{
+    const l=document.createElement('label'); l.className='hd-item';
+    l.innerHTML=`<input type="checkbox" ${off.has(key)?'':'checked'}> <span>${reportTableEscape(label)}</span>${extra?` <span class="muted">${extra}</span>`:''}`;
+    l.querySelector('input').addEventListener('change',e=>{ e.target.checked?off.delete(key):off.add(key); onChange(); });
+    list.appendChild(l);
+  });
+}
+
+function hdSummary(prefix, items, off){
+  const on=items.filter(([key])=>!off.has(key));
+  if(on.length===items.length) return prefix+': tất cả';
+  if(!on.length) return prefix+': chưa chọn';
+  return prefix+': '+(on.length<=2?on.map(x=>x[1]).join(', '):on.length+' mục');
+}
+
+function hdDraw(){
+  const card=document.getElementById('table_hangup_duration');
+  const host=document.getElementById('hdCharts'), scope=document.getElementById('hdScope'), pills=document.getElementById('hdPills');
+  if(!card||!host) return;
+  host.querySelectorAll('.js-plotly-plot').forEach(el=>{ try{ Plotly.purge(el); }catch(_){} });
+  host.innerHTML=''; pills.innerHTML='';
+  const d=hdData;
+  if(!d||!Array.isArray(d.rows)||!d.rows.length){ scope.textContent=''; host.innerHTML='<div class="muted">Không có cuộc gọi trong khoảng lọc.</div>'; return; }
+  const bins=d.bins||[];
+  const gOk=d.gateways.map(n=>!hdState.gwOff.has(n)), pOk=d.prefixes.map(n=>!hdState.pxOff.has(n));
+  const per=d.causes.map(()=>new Array(bins.length).fill(0)), cnt=new Array(d.causes.length).fill(0);
+  let total=0, all=0;
+  d.rows.forEach(r=>{
+    let s=0; for(let b=0;b<bins.length;b++) s+=r[3+b];
+    total+=s;
+    if(!gOk[r[0]]||!pOk[r[1]]) return;
+    const h=per[r[2]]; for(let b=0;b<bins.length;b++) h[b]+=r[3+b];
+    cnt[r[2]]+=s; all+=s;
+  });
+  const pct=k=>all?UIFormat.pct(cnt[k]/all*100,1):'0%';
+  const live=d.causes.map((_,k)=>k).filter(k=>cnt[k]>0);
+  const byCnt=(a,b)=>cnt[b]-cnt[a]||String(d.causes[a].cause).localeCompare(String(d.causes[b].cause));
+  if(!hdState.touched) hdState.sel=new Set(live.filter(k=>d.causes[k].group==='Fail').sort(byCnt).slice(0,3).map(k=>d.causes[k].cause));
+
+  // --- bộ lọc gateway / đầu số ---
+  const gwItems=d.gateways.map(n=>[n, n||'Chưa map gateway']);
+  const pxItems=d.prefixes.map(n=>[n, HD_PREFIX_LABELS[n]||n]);
+  const ddOf=key=>card.querySelector(`.hd-filters .dropdown[data-hd="${key}"]`);
+  [['gw','Gateway',gwItems,hdState.gwOff],['px','Đầu số CID',pxItems,hdState.pxOff]].forEach(([key,label,items,off])=>{
+    const dd=ddOf(key); if(!dd) return;
+    dd.querySelector('.filter-trigger').textContent=hdSummary(label,items,off);
+    hdCheckList(dd.querySelector('.dropdown-list'),items,off,hdDraw);
+  });
+
+  // --- bộ lọc hangupcause: theo nhóm, có tìm kiếm, tick được cả nhóm ---
+  const cdd=ddOf('cause');
+  if(cdd){
+    const list=cdd.querySelector('.dropdown-list');
+    list.innerHTML=`<div class="controls-row"><input type="text" placeholder="Tìm mã, ví dụ TIMEOUT" value="${reportTableEscape(hdState.q)}"></div><div class="hd-cause-list"></div><div class="controls-row"><button type="button" data-a="top">3 mã Lỗi nhiều nhất</button><button type="button" data-a="none">Bỏ chọn hết</button></div>`;
+    const box=list.querySelector('.hd-cause-list');
+    const fill=()=>{
+      const q=hdState.q.trim().toUpperCase();
+      box.innerHTML='';
+      HD_GROUP_ORDER.forEach(g=>{
+        const ids=live.filter(k=>d.causes[k].group===g&&d.causes[k].cause.includes(q)).sort(byCnt);
+        if(!ids.length) return;
+        const on=ids.filter(k=>hdState.sel.has(d.causes[k].cause)).length;
+        const gsum=ids.reduce((s,k)=>s+cnt[k],0);
+        const hd=document.createElement('label'); hd.className='hd-item hd-group';
+        hd.innerHTML=`<input type="checkbox" ${on===ids.length?'checked':''}> <span>${reportTableEscape(statusLabel(g))}</span> <span class="muted">${all?UIFormat.pct(gsum/all*100,1):'0%'}</span>`;
+        const gi=hd.querySelector('input'); gi.indeterminate=on>0&&on<ids.length;
+        gi.addEventListener('change',e=>{ hdState.touched=true; ids.forEach(k=>e.target.checked?hdState.sel.add(d.causes[k].cause):hdState.sel.delete(d.causes[k].cause)); hdDraw(); });
+        box.appendChild(hd);
+        ids.forEach(k=>{
+          const l=document.createElement('label'); l.className='hd-item hd-sub';
+          l.innerHTML=`<input type="checkbox" ${hdState.sel.has(d.causes[k].cause)?'checked':''}> <span>${reportTableEscape(d.causes[k].cause)}</span> <span class="muted">${pct(k)}</span>`;
+          l.querySelector('input').addEventListener('change',e=>{ hdState.touched=true; e.target.checked?hdState.sel.add(d.causes[k].cause):hdState.sel.delete(d.causes[k].cause); hdDraw(); });
+          box.appendChild(l);
+        });
+      });
+      if(!box.children.length) box.innerHTML='<div class="muted">Không có mã nào khớp.</div>';
+    };
+    fill();
+    const input=list.querySelector('input[type="text"]');
+    input.addEventListener('input',()=>{ hdState.q=input.value; fill(); });
+    list.querySelector('[data-a="top"]').addEventListener('click',()=>{ hdState.touched=false; hdDraw(); });
+    list.querySelector('[data-a="none"]').addEventListener('click',()=>{ hdState.touched=true; hdState.sel.clear(); hdDraw(); });
+    const n=[...hdState.sel].filter(c=>live.some(k=>d.causes[k].cause===c)).length;
+    cdd.querySelector('.filter-trigger').textContent='Hangupcause: '+(n?n+' mã':'chưa chọn');
+  }
+
+  const filtered=hdState.gwOff.size||hdState.pxOff.size;
+  scope.textContent=`Đang xem ${all.toLocaleString('vi-VN')} / ${total.toLocaleString('vi-VN')} cuộc${filtered?' sau khi lọc gateway và đầu số':''}. ${hdState.touched?'Mã do bạn chọn:':'Mặc định 3 mã Lỗi nhiều cuộc nhất:'}`;
+  const order=live.filter(k=>hdState.sel.has(d.causes[k].cause))
+    .sort((a,b)=>HD_GROUP_ORDER.indexOf(d.causes[a].group)-HD_GROUP_ORDER.indexOf(d.causes[b].group)||byCnt(a,b));
+  if(!all){ host.innerHTML='<div class="muted">Không có cuộc gọi nào khớp bộ lọc. Chọn thêm gateway hoặc đầu số.</div>'; return; }
+  if(!order.length){ host.innerHTML='<div class="muted">Chọn ít nhất một mã trong bộ lọc Hangupcause để xem biểu đồ.</div>'; return; }
+
+  const failColor=(hdColors&&hdColors.Fail)||CHART_SEMANTIC.Fail;
+  const otherColor=((hdColors&&hdColors.Palette)||CHART_CATEGORY_COLORS)[0];
+  order.forEach(k=>{
+    const c=d.causes[k], isFail=c.group==='Fail', color=isFail?failColor:otherColor;
+    const pill=document.createElement('span'); pill.className='hd-pill';
+    pill.innerHTML=`<span class="hd-sw" style="background:${color}"></span>${reportTableEscape(c.cause)}<button type="button" aria-label="Bỏ ${reportTableEscape(c.cause)}">×</button>`;
+    pill.querySelector('button').addEventListener('click',()=>{ hdState.touched=true; hdState.sel.delete(c.cause); hdDraw(); });
+    pills.appendChild(pill);
+    const h=per[k], s=hdStats(h);
+    const item=document.createElement('div'); item.className='hd-chart';
+    item.innerHTML=`<div class="hd-head"><b>${reportTableEscape(c.cause)}</b> <span class="hd-tag${isFail?' fail':''}">${reportTableEscape(statusLabel(c.group))}</span><span class="muted hd-count">${s.n.toLocaleString('vi-VN')} cuộc · ${pct(k)}</span></div>
+      <div class="hd-stats"><div><span>70% cuộc nằm trong</span><b>${hdRangeLabel(bins,s.lo,s.hi)}</b></div><div><span>Khoảng nhiều nhất</span><b>${bins[s.pk]} · ${UIFormat.pct(s.pkPct,0)}</b></div><div><span>Trung vị</span><b>${bins[s.med]}</b></div><div><span>P90</span><b>${bins[s.p90]}</b></div></div>
+      <div class="hd-plot"></div>`;
+    host.appendChild(item);
+    Plotly.react(item.querySelector('.hd-plot'), [{
+      type:'bar', x:bins, y:h,
+      marker:{color, opacity:h.map((_,b)=>b>=s.lo&&b<=s.hi?1:0.3)},
+      customdata:h.map(v=>s.n?v/s.n*100:0),
+      hovertemplate:'%{x}: %{y:,} cuộc (%{customdata:.1f}%)<extra></extra>'
+    }], {
+      height:200, margin:{t:8,r:12,b:36,l:52}, showlegend:false, bargap:0.12,
+      xaxis:{type:'category', fixedrange:true}, yaxis:{fixedrange:true, rangemode:'tozero'}
+    }, {responsive:true, displayModeBar:false});
+  });
 }
 
 // ===== 5) Retry Analytics — gọi lại sau Fail/No Answer =====
@@ -5904,6 +6096,7 @@ function renderTimeTab(filtered, colors){
     ()=> safePlot('chart_short_call_rate',      ()=> plotShortCallRate(filtered, colors)),
     ()=> safePlot('chart_short_call_by_account',()=> plotShortCallByAccount(filtered, colors)),
     ()=> safePlot('chart_billsec_duration_gap', ()=> plotBillsecDurationGap(filtered, colors)),
+    ()=> renderHangupDuration(filtered, colors),
     ()=> safePlot('chart_retry_pattern',        ()=> plotRetryPattern(filtered, colors)),
     ()=> plotCallbackDistribution(filtered, colors),
     ()=> renderCallbackTopTable(filtered, 30, 3),

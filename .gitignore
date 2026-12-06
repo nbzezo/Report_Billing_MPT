@@ -26,3 +26,4 @@ tests/ui/node_modules/
 
 # Thư mục build của các crate Rust
 /rust/*/target/
+/rust/target/

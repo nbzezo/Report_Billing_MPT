@@ -1873,6 +1873,7 @@ function buildCube(enrichedRows, params, aggregates = {}) {
       answerRateByAccountPerDay: computeAnswerRateByAccountPerDay(rows),
       callbackStats: shared.callbackStats,
       attemptStats: shared.attemptStats || (shared.attemptStats = computeAttemptStats(rows)),
+      hangupDuration: computeHangupDuration(rows),
       retryPattern: shared.retryPattern
     });
     result.concurrency = (() => {
@@ -2996,6 +2997,56 @@ function computeAttemptStats(rows) {
     wasted: { calls: wastedCalls, destinations: wastedDest.size },
     byCaller: __stableTopIdx(callers, x => x.calls, SLIM_TOP_KEEP).map(i => callers[i]),
     callerTotal: callers.length
+  };
+}
+
+/**
+ * Phân bổ duration theo hangup_cause, chia sẵn theo gateway × đầu số CID để UI lọc
+ * mà không gọi lại worker. rows: [gatewayIdx, prefixIdx, causeIdx, ...số cuộc mỗi khoảng].
+ * causes[].group = nhóm phân loại gặp nhiều nhất của mã (Fail luôn là Fail). Bản Rust: cube/duration.rs.
+ */
+const HANGUP_DURATION_EDGES = [3, 6, 11, 21, 31, 46, 61, 121, 301];
+const HANGUP_DURATION_BINS = ['0–2s', '3–5s', '6–10s', '11–20s', '21–30s', '31–45s', '46–60s', '1–2 phút', '2–5 phút', '> 5 phút'];
+function computeHangupDuration(rows) {
+  const list = rows || [];
+  const gw = new Map(), px = new Map(), cs = new Map(), cells = new Map();
+  const idx = (map, key) => { let v = map.get(key); if (v === undefined) map.set(key, v = map.size); return v; };
+  const causeConn = [];
+  for (const r of list) {
+    const raw = String(r.hangup_cause || '').trim().toUpperCase();
+    const c = idx(cs, raw || 'UNKNOWN');
+    const g = idx(gw, String(r.gateway || ''));
+    const p = idx(px, String(r.prefix || 'Other'));
+    const d = Number(r.duration || 0);
+    let b = 0;
+    while (b < HANGUP_DURATION_EDGES.length && d >= HANGUP_DURATION_EDGES[b]) b++;
+    const key = (g * 64 + p) * 4096 + c;
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, cell = [g, p, c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    cell[3 + b]++;
+    const cc = causeConn[c] || (causeConn[c] = emptyConnCounts());
+    cc[r.connType]++;
+  }
+  // Đánh lại chỉ số theo thứ tự hiển thị: gateway/đầu số theo tên, mã theo số cuộc giảm dần.
+  const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  const gNames = [...gw.keys()].sort(cmp), pNames = [...px.keys()].sort(cmp);
+  const causes = [...cs.keys()].map((cause, i) => {
+    const cc = causeConn[i];
+    let group = 'Unknown', best = 0;
+    for (const k of CONN_TYPES.concat('Unknown')) if (cc[k] > best) { best = cc[k]; group = k; }
+    return { cause, group, total: Object.values(cc).reduce((s, v) => s + v, 0), old: i };
+  }).sort((a, b) => b.total - a.total || cmp(a.cause, b.cause));
+  const gNew = new Map(gNames.map((n, i) => [gw.get(n), i]));
+  const pNew = new Map(pNames.map((n, i) => [px.get(n), i]));
+  const cNew = new Map(causes.map((x, i) => [x.old, i]));
+  const out = [...cells.values()].map(v => [gNew.get(v[0]), pNew.get(v[1]), cNew.get(v[2]), ...v.slice(3)])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  return {
+    bins: HANGUP_DURATION_BINS,
+    gateways: gNames,
+    prefixes: pNames,
+    causes: causes.map(({ cause, group, total }) => ({ cause, group, total })),
+    rows: out
   };
 }
 
@@ -4860,7 +4911,7 @@ const __exports = {
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
   computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
-  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
+  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr,
