@@ -405,14 +405,108 @@ fn refresh_daily_stats(
         params_from_iter(&values),
     )
     .map_err(e)?;
+    stats_current(db, profile).map_err(e)
+}
+
+/// Ghi nhận call_daily_stats đã khớp revision dữ liệu hiện tại của profile.
+fn stats_current(db: &rusqlite::Connection, profile: &str) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO daily_stats_state(profile_id,revision) VALUES(?,\
         COALESCE((SELECT revision FROM data_revisions WHERE profile_id=?),0)) \
         ON CONFLICT(profile_id) DO UPDATE SET revision=excluded.revision",
         [profile, profile],
-    )
-    .map_err(e)?;
+    )?;
     Ok(())
+}
+
+/// Giá trị một dòng như lưu trong call_records: record_key, COLUMNS..., raw_json.
+fn stored_values(row: &Row) -> Vec<Sql> {
+    let mut v = vec![Sql::Text(row.text("uuid"))];
+    v.extend(COLUMNS.iter().map(|c| row.get(c).sql()));
+    v.push(Sql::Text(row.raw_json.clone()));
+    v
+}
+
+/// Một dòng đang có trong DB: rowid, có thuộc phạm vi đang nạp không, và giá trị (chỉ với dòng trong phạm vi).
+type Existing = (i64, bool, Vec<Sql>);
+
+/// Chọn những gì phải ghi để kết quả giống hệt "xoá cả khoảng rồi chèn lại theo thứ tự đã sắp".
+/// Thứ tự đọc là (start_stamp, rowid) nên chỉ các dòng cùng giây mới phụ thuộc rowid: một giây được
+/// giữ nguyên khi dòng trong phạm vi giống hệt dòng mới, cùng thứ tự, và nằm sau mọi dòng ngoài phạm vi.
+/// Trả về (rowid cần xoá, chỉ số dòng mới cần chèn theo thứ tự của `rows`, các ngày có ghi).
+fn diff_by_second(
+    tx: &rusqlite::Connection,
+    profile: &str,
+    rows: &[Row],
+    scopes: &[String],
+    from: &str,
+    to: &str,
+) -> rusqlite::Result<(Vec<i64>, Vec<usize>, Vec<String>)> {
+    let mut fresh: std::collections::BTreeMap<String, Vec<usize>> = Default::default();
+    let mut keys = std::collections::HashSet::new();
+    // uuid trùng trong CSV: lần chèn sau ghi đè lần trước, phải chèn lại cả khoảng như cũ.
+    let mut rewrite_all = false;
+    for (i, row) in rows.iter().enumerate() {
+        let stamp = row.text("start_stamp");
+        if !stamp.is_empty() {
+            rewrite_all |= !keys.insert(row.text("uuid"));
+            fresh.entry(stamp).or_default().push(i);
+        }
+    }
+    drop(keys);
+    let all = scopes == ["*"];
+    let (mut delete, mut insert) = (Vec::new(), Vec::new());
+    let mut changed = std::collections::BTreeSet::new();
+    let mut settle = |stamp: &str, existing: &[Existing], new: Vec<usize>| {
+        let ours: Vec<&Existing> = existing.iter().filter(|x| x.1).collect();
+        let last_other = existing.iter().filter(|x| !x.1).map(|x| x.0).max();
+        let same = !rewrite_all
+            && ours.len() == new.len()
+            && last_other.is_none_or(|o| ours.first().is_none_or(|f| o < f.0))
+            && ours
+                .iter()
+                .zip(&new)
+                .all(|(x, &i)| x.2 == stored_values(&rows[i]));
+        if !same {
+            changed.insert(stamp.chars().take(10).collect::<String>());
+            delete.extend(ours.iter().map(|x| x.0));
+            insert.extend(new);
+        }
+    };
+    let mut stmt = tx.prepare(&format!(
+        "SELECT rowid, start_stamp, account_id, record_key, {}, raw_json FROM call_records \
+        WHERE profile_id=? AND start_stamp>=? AND start_stamp<=? ORDER BY start_stamp, rowid",
+        COLUMNS.join(",")
+    ))?;
+    let mut q = stmt.query([
+        profile,
+        &format!("{from} 00:00:00"),
+        &format!("{to} 23:59:59"),
+    ])?;
+    let (mut stamp, mut group) = (String::new(), Vec::<Existing>::new());
+    while let Some(r) = q.next()? {
+        let s: String = r.get(1)?;
+        if s != stamp {
+            settle(&stamp, &group, fresh.remove(&stamp).unwrap_or_default());
+            (stamp, group) = (s, Vec::new());
+        }
+        let account: Option<String> = r.get(2)?;
+        let ours = all || account.is_some_and(|a| scopes.contains(&a));
+        let values = if ours {
+            (3..COLUMNS.len() + 5)
+                .map(|i| r.get::<_, Sql>(i))
+                .collect::<rusqlite::Result<_>>()?
+        } else {
+            Vec::new()
+        };
+        group.push((r.get(0)?, ours, values));
+    }
+    settle(&stamp, &group, fresh.remove(&stamp).unwrap_or_default());
+    for (stamp, new) in fresh {
+        settle(&stamp, &[], new);
+    }
+    insert.sort_unstable();
+    Ok((delete, insert, changed.into_iter().collect()))
 }
 
 impl Store {
@@ -625,25 +719,14 @@ impl Store {
             .map_err(e)?
             .is_none();
         let mut stats_ready = new_profile || Self::daily_stats_ready(&tx, profile).map_err(e)?;
-        let mut range: Vec<String> = vec![
-            profile.into(),
-            format!("{from} 00:00:00"),
-            format!("{to} 23:59:59"),
-        ];
-        if scopes == ["*"] {
-            tx.execute(
-                "DELETE FROM call_records WHERE profile_id=? AND start_stamp>=? AND start_stamp<=?",
-                params_from_iter(&range),
-            )
-            .map_err(e)?;
-        } else {
-            let ph = vec!["?"; scopes.len()].join(",");
-            range.extend(scopes.iter().cloned());
-            tx.execute(
-                &format!("DELETE FROM call_records WHERE profile_id=? AND start_stamp>=? AND start_stamp<=? AND account_id IN ({ph})"),
-                params_from_iter(&range),
-            )
-            .map_err(e)?;
+        let (delete, insert, changed) = diff_by_second(&tx, profile, &rows, scopes, from, to).map_err(e)?;
+        {
+            let mut stmt = tx
+                .prepare("DELETE FROM call_records WHERE rowid=?")
+                .map_err(e)?;
+            for rowid in delete {
+                stmt.execute([rowid]).map_err(e)?;
+            }
         }
         {
             let updates: Vec<String> = COLUMNS
@@ -659,13 +742,9 @@ impl Store {
                 updates.join(", ")
             );
             let mut stmt = tx.prepare(&sql).map_err(e)?;
-            for row in &rows {
-                if row.text("start_stamp").is_empty() {
-                    continue;
-                }
-                let mut values = vec![Sql::Text(profile.into()), Sql::Text(row.text("uuid"))];
-                values.extend(COLUMNS.iter().map(|c| row.get(c).sql()));
-                values.push(Sql::Text(row.raw_json.clone()));
+            for &i in &insert {
+                let mut values = vec![Sql::Text(profile.into())];
+                values.extend(stored_values(&rows[i]));
                 values.push(Sql::Text(now.clone()));
                 stmt.execute(params_from_iter(values)).map_err(e)?;
             }
@@ -739,7 +818,11 @@ impl Store {
         if new_profile {
             refresh_daily_stats(&tx, profile, None)?;
         } else if stats_ready {
-            refresh_daily_stats(&tx, profile, Some((from, to)))?;
+            // Ngày không có dòng nào ghi lại thì thống kê cũ vẫn đúng.
+            for day in &changed {
+                refresh_daily_stats(&tx, profile, Some((day, day)))?;
+            }
+            stats_current(&tx, profile).map_err(e)?;
         }
         tx.commit().map_err(e)?;
         Ok(
@@ -771,6 +854,86 @@ mod tests {
         ] {
             assert_eq!(timestamp(Some(input)), out, "{input}");
         }
+    }
+
+    #[test]
+    fn reingest_writes_only_changed_seconds() {
+        let root = std::env::temp_dir().join(format!("mpt-diff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (a, b) = (Store::new(&root.join("a")), Store::new(&root.join("b")));
+        a.ensure_schema().unwrap();
+        b.ensure_schema().unwrap();
+        let csv = |lines: &[&str]| {
+            format!("uuid,account_id,start_stamp,caller_id_number,destination_number,duration\n{}\n", lines.join("\n"))
+        };
+        let v1 = csv(&[
+            "u1,a1,2026-12-01 10:00:00,1,9,5",
+            "u2,a2,2026-12-01 10:00:00,2,9,5",
+            "u3,a1,2026-12-01 11:00:00,3,9,5",
+            "u4,a1,2026-12-02 08:00:00,4,9,5",
+            "u5,a2,2026-12-02 08:00:00,5,9,5",
+        ]);
+        // u2 đổi thời lượng, u5 bị xoá, u6 mới chen vào giây đã có, u3 và u4 không đổi.
+        let v2 = csv(&[
+            "u1,a1,2026-12-01 10:00:00,1,9,5",
+            "u2,a2,2026-12-01 10:00:00,2,9,7",
+            "u3,a1,2026-12-01 11:00:00,3,9,5",
+            "u4,a1,2026-12-02 08:00:00,4,9,5",
+            "u6,a1,2026-12-02 08:00:00,0,9,5",
+        ]);
+        let all = ["*".to_string()];
+        let names = HashMap::new();
+        let ingest = |s: &Store, data: &str, scopes: &[String]| {
+            s.ingest_csv("p", data.as_bytes(), &names, scopes, "2026-12-01", "2026-12-02")
+                .unwrap()
+        };
+        let read = |s: &Store| -> Vec<(i64, String, String)> {
+            let db = s.connect().unwrap();
+            let mut st = db
+                .prepare("SELECT rowid, record_key, raw_json || account_id || duration FROM call_records ORDER BY start_stamp, rowid")
+                .unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        ingest(&a, &v1, &all);
+        let before = read(&a);
+        ingest(&a, &v2, &all);
+        ingest(&b, &v2, &all);
+        let (after, fresh) = (read(&a), read(&b));
+        let strip = |v: &[(i64, String, String)]| v.iter().map(|x| (x.1.clone(), x.2.clone())).collect::<Vec<_>>();
+        assert_eq!(strip(&after), strip(&fresh), "giống hệt nạp mới từ đầu");
+        let stats = |s: &Store| -> Vec<String> {
+            let db = s.connect().unwrap();
+            let mut st = db
+                .prepare("SELECT day||account_id||telco||direction||row_count||total_billsec||min_stamp||max_stamp FROM call_daily_stats ORDER BY 1")
+                .unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+        };
+        assert_eq!(stats(&a), stats(&b), "thống kê ngày giống nạp mới");
+        assert_eq!(stats(&a).len(), 3);
+        let rowid = |v: &[(i64, String, String)], k: &str| v.iter().find(|x| x.1 == k).unwrap().0;
+        assert_eq!(rowid(&after, "u3"), rowid(&before, "u3"), "giây không đổi giữ nguyên dòng");
+        assert_ne!(rowid(&after, "u4"), rowid(&before, "u4"), "giây có dòng mới được ghi lại cả giây");
+
+        // Nạp riêng a1 (không đổi): giây 10:00 có a1 nằm trước a2 nên phải ghi lại để a1 xếp sau a2 như cũ.
+        let a1 = csv(&[
+            "u1,a1,2026-12-01 10:00:00,1,9,5",
+            "u3,a1,2026-12-01 11:00:00,3,9,5",
+            "u4,a1,2026-12-02 08:00:00,4,9,5",
+            "u6,a1,2026-12-02 08:00:00,0,9,5",
+        ]);
+        let stats_before = stats(&a);
+        ingest(&a, &a1, &["a1".to_string()]);
+        assert_eq!(stats(&a), stats_before);
+        let scoped = read(&a);
+        let order: Vec<&str> = scoped.iter().map(|x| x.1.as_str()).collect();
+        assert_eq!(order, ["u2", "u1", "u3", "u6", "u4"]);
+        assert_eq!(rowid(&scoped, "u3"), rowid(&before, "u3"));
+        let status = a.status("p", false).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(status["updatedAt"].is_string());
     }
 
     #[test]

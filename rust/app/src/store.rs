@@ -454,6 +454,17 @@ impl Store {
             };
             (json!(rows), edge("ASC")?, edge("DESC")?, updated)
         };
+        // Dòng không đổi giữ ingested_at cũ khi nạp lại, nên lấy thêm giờ của lần nạp cuối có ghi dòng
+        // mà khoảng ngày còn dữ liệu (bỏ lần nạp có dữ liệu đã bị xoá hết theo hạn lưu).
+        let updated = match (updated, &min_day) {
+            (Value::String(at), Value::String(first_day)) => {
+                let last: Option<String> = db.query_row(
+                    "SELECT MAX(finished_at) FROM ingestion_runs WHERE profile_id=? AND status='ok' AND stored_rows>0 AND to_day>=?",
+                    [profile, first_day], |r| r.get(0))?;
+                json!(last.filter(|l| *l > at).unwrap_or(at))
+            }
+            (other, _) => other,
+        };
         let total: i64 = db.query_row("SELECT COUNT(*) FROM call_records", [], |r| r.get(0))?;
         let page_size: i64 = db.query_row("PRAGMA page_size", [], |r| r.get(0))?;
         let free_pages: i64 = db.query_row("PRAGMA freelist_count", [], |r| r.get(0))?;
