@@ -3,7 +3,8 @@
 use crate::AppState;
 use crate::api::{error_response, json_body, json_response};
 use crate::gateway::py_dumps;
-use crate::llm::{LlmError, PROVIDER_KEYS, Resolved};
+use crate::llm::{LlmConfig, LlmError, PROVIDER_KEYS, Resolved};
+use crate::users::{User, limited};
 use crate::profiles::{py_str, str_field, truthy};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -28,28 +29,64 @@ fn py_text(v: &Value) -> String {
     }
 }
 
-/// GET /api/llm-config
-pub async fn llm_config_get(State(s): State<Arc<AppState>>) -> Response {
-    match s.llm.public_status() {
-        Ok(v) => json_response(&v, StatusCode::OK),
+/// File cấu hình AI người gọi được sửa/xem: người dùng thường (chế độ máy chủ) có file riêng;
+/// admin và chế độ ứng dụng dùng config/llm_config.json.
+fn own_llm(s: &AppState, user: Option<&User>) -> Option<LlmConfig> {
+    limited(user).map(|u| LlmConfig::for_user(&s.root, u.id))
+}
+
+/// Cấu hình AI để gọi model. Người dùng thường: khóa của chính họ; chưa nhập khóa nào mà admin
+/// chia sẻ AI thì dùng nguyên cấu hình của admin (khóa không bao giờ trả về trình duyệt).
+fn resolve_for(s: &AppState, user: Option<&User>, feature: &str) -> Result<Option<Resolved>, String> {
+    let Some(u) = limited(user) else {
+        return s.llm.resolve(feature);
+    };
+    let own = LlmConfig::for_user(&s.root, u.id);
+    if own.has_any_key()? {
+        own.resolve(feature)
+    } else if u.ai_shared {
+        s.llm.resolve(feature)
+    } else {
+        Ok(None)
+    }
+}
+
+/// GET /api/llm-config (+ sharedByAdmin: người dùng đang được dùng AI của admin)
+pub async fn llm_config_get(State(s): State<Arc<AppState>>, req: Request) -> Response {
+    let user = req.extensions().get::<User>();
+    let status = match own_llm(&s, user) {
+        Some(own) => own.public_status(),
+        None => s.llm.public_status(),
+    };
+    match status {
+        Ok(mut v) => {
+            if s.users.is_some() {
+                v["sharedByAdmin"] = json!(limited(user).is_some_and(|u| u.ai_shared));
+            }
+            json_response(&v, StatusCode::OK)
+        }
         Err(e) => error_response(e, StatusCode::BAD_GATEWAY),
     }
 }
 
 /// POST /api/llm-config
 pub async fn llm_config_post(State(s): State<Arc<AppState>>, req: Request) -> Response {
+    let own = own_llm(&s, req.extensions().get::<User>());
     let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
     };
-    match s.llm.save(&payload) {
+    match own.as_ref().unwrap_or(&s.llm).save(&payload) {
         Ok(v) => json_response(&v, StatusCode::OK),
         Err(e) => error_response(e, StatusCode::BAD_REQUEST),
     }
 }
 
 /// POST /api/llm-config/test: ô để trống = dùng giá trị đã lưu của đúng provider đó.
+/// Người dùng thường chỉ lấy giá trị đã lưu của chính họ: không bao giờ lấy khóa admin chia sẻ,
+/// nếu không đặt baseUrl về máy chủ của mình là lấy được khóa đó.
 pub async fn llm_config_test(State(s): State<Arc<AppState>>, req: Request) -> Response {
+    let own = own_llm(&s, req.extensions().get::<User>());
     let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -66,7 +103,7 @@ pub async fn llm_config_test(State(s): State<Arc<AppState>>, req: Request) -> Re
             .filter(|v| !v.is_null())
             .map(|v| py_str(Some(v)));
         if (api_key.is_empty() || model.is_empty() || base_url.is_none())
-            && let Some(saved) = s.llm.resolve_provider(&provider)?
+            && let Some(saved) = own.as_ref().unwrap_or(&s.llm).resolve_provider(&provider)?
         {
             if api_key.is_empty() {
                 api_key = saved.api_key;
@@ -100,7 +137,7 @@ pub async fn llm_config_test(State(s): State<Arc<AppState>>, req: Request) -> Re
 type Ask = (Resolved, String, Vec<(String, String)>);
 
 /// Kiểm tra + dựng tin nhắn của /api/llm-ask (mọi lỗi ở đây trả 400).
-fn ask_messages(s: &AppState, payload: &Map<String, Value>) -> Result<Ask, String> {
+fn ask_messages(s: &AppState, user: Option<&User>, payload: &Map<String, Value>) -> Result<Ask, String> {
     let mode = match payload.get("mode") {
         Some(Value::String(m))
             if matches!(m.as_str(), "summary" | "explain" | "chat" | "report") =>
@@ -110,9 +147,7 @@ fn ask_messages(s: &AppState, payload: &Map<String, Value>) -> Result<Ask, Strin
         _ => return Err("mode không hợp lệ (cần summary/explain/chat/report).".into()),
     };
     // Nhận xét báo cáo vận hành dùng chung cấu hình của tính năng Tóm tắt.
-    let cfg = s
-        .llm
-        .resolve(if mode == "report" { "summary" } else { &mode })?
+    let cfg = resolve_for(s, user, if mode == "report" { "summary" } else { &mode })?
         .ok_or("Tính năng AI này chưa được cấu hình hoặc đang tắt. Mở menu ☰ → Cấu hình LLM.")?;
     let history = match payload.get("history") {
         Some(Value::Array(h)) => h.clone(),
@@ -172,11 +207,12 @@ fn ask_messages(s: &AppState, payload: &Map<String, Value>) -> Result<Ask, Strin
 
 /// POST /api/llm-ask {mode, context, scope, question, history}
 pub async fn llm_ask(State(s): State<Arc<AppState>>, req: Request) -> Response {
+    let user = req.extensions().get::<User>().cloned();
     let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
     };
-    let (cfg, mode, messages) = match ask_messages(&s, &payload) {
+    let (cfg, mode, messages) = match ask_messages(&s, user.as_ref(), &payload) {
         Ok(v) => v,
         Err(e) => return error_response(e, StatusCode::BAD_REQUEST),
     };
@@ -188,6 +224,7 @@ pub async fn llm_ask(State(s): State<Arc<AppState>>, req: Request) -> Response {
 
 /// POST /api/risk-analysis {profile_id, telco, account_id, from_day, to_day}
 pub async fn risk_analysis(State(s): State<Arc<AppState>>, req: Request) -> Response {
+    let user = req.extensions().get::<User>().cloned();
     let payload = match json_body(req, StatusCode::BAD_REQUEST).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -315,7 +352,7 @@ pub async fn risk_analysis(State(s): State<Arc<AppState>>, req: Request) -> Resp
         result.insert(k.into(), Value::Null);
     }
     // shortcut: lỗi đọc cấu hình AI ở đây coi như chưa cấu hình (bản Python thì không trả lời được gì).
-    if let Ok(Some(cfg)) = s.llm.resolve("riskReport") {
+    if let Ok(Some(cfg)) = resolve_for(&s, user.as_ref(), "riskReport") {
         let text = format!(
             "Dữ liệu phân tích rủi ro CID/Gateway (JSON):\n{}",
             py_dumps(&crate::risk::redact(&cached))

@@ -45,7 +45,7 @@
 
 <h2>Người dùng</h2>
 <table>
-  <thead><tr><th>Tên</th><th>Quyền</th><th>Nguồn billing được xem</th><th>Thao tác</th></tr></thead>
+  <thead><tr><th>Tên</th><th>Quyền</th><th>Nguồn billing được xem</th><th>AI</th><th>Thao tác</th></tr></thead>
   <tbody id="users"></tbody>
 </table>
 
@@ -80,6 +80,7 @@ async function load() {
       <td>${u.admin ? '<span class="muted">tất cả</span>' : `<div class="sources">${data.sources.map(s => `
         <label><input type="checkbox" data-src="${esc(s.id)}" ${u.sources.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('') || '<span class="muted">chưa có nguồn</span>'}</div>
         ${u.sources.filter(id => !data.sources.some(s => s.id === id)).map(id => `<div class="muted">${esc(name(id))} (đã xoá)</div>`).join('')}`}</td>
+      <td>${u.admin ? '<span class="muted">cấu hình chung</span>' : `<label title="Người dùng chưa tự nhập API key thì dùng cấu hình AI của admin (key không hiện cho họ)"><input type="checkbox" data-ai ${u.aiShared ? 'checked' : ''}> Dùng AI của admin</label>`}</td>
       <td class="actions">
         ${u.admin ? '' : '<button data-act="save">Lưu nguồn</button>'}
         <button data-act="reset">Đặt lại mật khẩu</button>
@@ -101,6 +102,15 @@ $('create').onsubmit = async e => {
     await api('POST', '/api/admin/users', { username: f.get('username'), password: f.get('password'), admin: f.get('admin') === 'on' });
     e.target.reset(); say('Đã tạo tài khoản.'); await load();
   } catch (err) { say(err.message, true); }
+};
+
+$('users').onchange = async e => {
+  const box = e.target.closest('input[data-ai]'); if (!box) return;
+  const id = Number(box.closest('tr').dataset.id), u = data.users.find(x => x.id === id);
+  try {
+    await api('POST', '/api/admin/users', { id, aiShared: box.checked });
+    say(box.checked ? `Đã chia sẻ AI của admin cho ${u.username}.` : `Đã thôi chia sẻ AI cho ${u.username}.`); await load();
+  } catch (err) { box.checked = !box.checked; say(err.message, true); }
 };
 
 $('users').onclick = async e => {

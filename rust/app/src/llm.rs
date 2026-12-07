@@ -56,6 +56,23 @@ impl LlmConfig {
         }
     }
 
+    /// Chế độ máy chủ: cấu hình AI riêng của một người dùng (config/users/<id>/llm_config.json), cùng secret.key.
+    pub fn for_user(root: &Path, user_id: i64) -> LlmConfig {
+        let config = root.join("config");
+        LlmConfig {
+            path: config.join("users").join(user_id.to_string()).join("llm_config.json"),
+            secrets: SecretProtector::new(config.join("secret.key")),
+            lock: Mutex::new(()),
+        }
+    }
+
+    /// Đã lưu khóa API cho ít nhất một nhà cung cấp (người dùng tự cấu hình AI).
+    pub fn has_any_key(&self) -> Result<bool, String> {
+        Ok(self.read_raw()?["providers"]
+            .as_object()
+            .is_some_and(|p| p.values().any(|v| truthy(v.get("apiKeyEncrypted")))))
+    }
+
     fn default() -> Map<String, Value> {
         let mut providers = Map::new();
         for key in PROVIDER_KEYS {

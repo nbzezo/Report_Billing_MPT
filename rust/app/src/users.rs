@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS user_sources (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, profile_id TEXT NOT NULL,
     PRIMARY KEY(user_id, profile_id));
 CREATE INDEX IF NOT EXISTS idx_user_sources_profile ON user_sources(profile_id);
+-- ai_shared: người dùng được dùng cấu hình AI của admin khi chưa tự nhập khóa.
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at INTEGER NOT NULL);
@@ -43,6 +44,7 @@ pub struct User {
     pub id: i64,
     pub name: String,
     pub admin: bool,
+    pub ai_shared: bool,
 }
 
 pub struct Users {
@@ -83,10 +85,19 @@ impl Users {
         let users = Users {
             path: dir.join("users.sqlite3"),
         };
-        users
-            .connect()
-            .and_then(|db| db.execute_batch(SCHEMA))
+        let db = users.connect().map_err(db_err)?;
+        db.execute_batch(SCHEMA).map_err(db_err)?;
+        let has_ai: bool = db
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('users') WHERE name='ai_shared'",
+                [],
+                |r| r.get(0),
+            )
             .map_err(db_err)?;
+        if !has_ai {
+            db.execute_batch("ALTER TABLE users ADD COLUMN ai_shared INTEGER NOT NULL DEFAULT 0")
+                .map_err(db_err)?;
+        }
         Ok(users)
     }
 
@@ -217,7 +228,7 @@ impl Users {
         }
         let db = self.connect().ok()?;
         db.query_row(
-            "SELECT u.id, u.username, u.admin FROM sessions s JOIN users u ON u.id=s.user_id \
+            "SELECT u.id, u.username, u.admin, u.ai_shared FROM sessions s JOIN users u ON u.id=s.user_id \
              WHERE s.token_hash=?1 AND s.expires_at>?2 AND u.disabled=0",
             params![token_hash(token), now()],
             |r| {
@@ -225,6 +236,7 @@ impl Users {
                     id: r.get(0)?,
                     name: r.get(1)?,
                     admin: r.get(2)?,
+                    ai_shared: r.get(3)?,
                 })
             },
         )
@@ -240,6 +252,18 @@ impl Users {
                 [token_hash(token)],
             );
         }
+    }
+
+    pub fn set_ai_shared(&self, id: i64, shared: bool) -> Result<(), String> {
+        self.connect()
+            .and_then(|db| {
+                db.execute(
+                    "UPDATE users SET ai_shared=?2 WHERE id=?1",
+                    params![id, shared],
+                )
+            })
+            .map(|_| ())
+            .map_err(db_err)
     }
 
     pub fn can_see(&self, user: &User, profile: &str) -> bool {
@@ -320,17 +344,17 @@ impl Users {
         let db = self.connect().map_err(db_err)?;
         let mut stmt = db
             .prepare(
-                "SELECT u.id, u.username, u.admin, u.disabled, u.created_at, \
+                "SELECT u.id, u.username, u.admin, u.disabled, u.created_at, u.ai_shared, \
                  (SELECT group_concat(profile_id, char(31)) FROM user_sources WHERE user_id=u.id) \
                  FROM users u ORDER BY u.username",
             )
             .map_err(db_err)?;
         let rows = stmt
             .query_map([], |r| {
-                let sources: Option<String> = r.get(5)?;
+                let sources: Option<String> = r.get(6)?;
                 Ok(json!({ "id": r.get::<_, i64>(0)?, "username": r.get::<_, String>(1)?,
                     "admin": r.get::<_, bool>(2)?, "disabled": r.get::<_, bool>(3)?,
-                    "createdAt": r.get::<_, String>(4)?,
+                    "createdAt": r.get::<_, String>(4)?, "aiShared": r.get::<_, bool>(5)?,
                     "sources": sources.map(|s| s.split('\u{1f}').map(str::to_string).collect::<Vec<_>>()).unwrap_or_default() }))
             })
             .map_err(db_err)?;
@@ -355,20 +379,15 @@ pub fn limited(req_user: Option<&User>) -> Option<&User> {
     req_user.filter(|u| !u.admin)
 }
 
-/// Route chỉ admin được gọi ở chế độ máy chủ.
-fn admin_only(method: &axum::http::Method, path: &str) -> bool {
-    use axum::http::Method;
+/// Route chỉ admin được gọi ở chế độ máy chủ. Cấu hình AI thì ai cũng sửa được, nhưng người dùng
+/// thường chỉ sửa file riêng của mình (ai_api::own_llm).
+fn admin_only(path: &str) -> bool {
     path == "/admin"
         || path.starts_with("/api/admin/")
         || matches!(
             path,
-            "/api/db-compact"
-                | "/api/update-check"
-                | "/api/update-apply"
-                | "/api/llm-config/test"
-                | "/api/account-names"
+            "/api/db-compact" | "/api/update-check" | "/api/update-apply" | "/api/account-names"
         )
-        || (path == "/api/llm-config" && method != Method::GET)
 }
 
 /// Mọi `profile_id` (và `id` của /api/profiles) mà yêu cầu nhắc tới, ở query và thân JSON.
@@ -425,7 +444,7 @@ pub async fn gate(State(s): State<Arc<AppState>>, mut req: Request, next: Next) 
         };
     };
     if !user.admin {
-        if admin_only(req.method(), &path) {
+        if admin_only(&path) {
             return error_response("Chỉ admin được dùng chức năng này.", StatusCode::FORBIDDEN);
         }
         let mut body = None;
@@ -653,6 +672,9 @@ pub async fn admin_save(
                 .collect();
             users.set_sources(uid, &list)?;
         }
+        if let Some(shared) = flag("aiShared") {
+            users.set_ai_shared(uid, shared)?;
+        }
         Ok(json!({ "id": uid }))
     })
     .await
@@ -677,7 +699,12 @@ pub async fn admin_delete(
         return error_response("Không tự xoá chính mình.", StatusCode::BAD_REQUEST);
     }
     match s.users.as_ref().map(|u| u.delete_user(id)) {
-        Some(Ok(d)) => json_response(&json!({ "deleted": d }), StatusCode::OK),
+        Some(Ok(d)) => {
+            // Cấu hình AI riêng (khóa API của người đó) đi theo tài khoản.
+            let _ =
+                std::fs::remove_dir_all(s.root.join("config").join("users").join(id.to_string()));
+            json_response(&json!({ "deleted": d }), StatusCode::OK)
+        }
         Some(Err(e)) => error_response(e, StatusCode::BAD_REQUEST),
         None => error_response("Không ở chế độ máy chủ.", StatusCode::NOT_FOUND),
     }
@@ -727,6 +754,7 @@ mod tests {
             id: admin,
             name: "admin".into(),
             admin: true,
+            ai_shared: false,
         };
         assert!(users.can_see(&ad, "nguon-khac"));
         assert_eq!(users.unlink(a, "tala02").unwrap(), 0);
