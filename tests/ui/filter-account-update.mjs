@@ -37,7 +37,8 @@ try{
     };
   });
   if(state.reportId!==state.viewId||state.fallbackSyncId!==state.viewId) throw new Error(`Cập nhật không kế thừa tài khoản đang xem: ${JSON.stringify(state)}`);
-  if(state.overrideSyncId!==state.explicitId) throw new Error(`Phạm vi tải riêng không ghi đè: ${JSON.stringify(state)}`);
+  // Phạm vi riêng bổ sung chứ không thay tài khoản đang xem (nếu không, cảnh báo "chưa tải đủ" không bao giờ hết).
+  if(state.overrideSyncId!==`${state.viewId},${state.explicitId}`) throw new Error(`Phạm vi tải riêng phải cộng thêm vào tài khoản đang xem: ${JSON.stringify(state)}`);
   console.log(`OK account update scope: ${JSON.stringify(state)}`);
 }finally{
   if(browser) await browser.close();

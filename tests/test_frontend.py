@@ -427,9 +427,9 @@ class FrontendRegressionTests(unittest.TestCase):
             'id="mptAccountList"',
             'id="accountDropdown"',
             "const configuredSyncAccountIds=mode==='view'?[]:mptSelectedAccountIds()",
-            "configuredSyncAccountIds.length?configuredSyncAccountIds:accountIds",
+            "[...new Set([...accountIds,...configuredSyncAccountIds])]",
             "params.set('sync_account_id'",
-            'hệ thống sẽ cập nhật các <strong>tài khoản đang xem</strong>',
+            'Cập nhật luôn tải các <strong>tài khoản đang xem</strong>',
         ):
             self.assertIn(token, self.dashboard_html)
         self.assertIn('sync_params.remove("sync_account_id")', self.server_source)

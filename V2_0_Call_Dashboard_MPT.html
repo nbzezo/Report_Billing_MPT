@@ -234,7 +234,7 @@ function updateRN_CF_KPIs(rows){
         <button id="updateScopeButton" type="button" class="primary-btn icon-only" aria-label="Chọn tài khoản cần tải" aria-haspopup="dialog" aria-expanded="false" aria-controls="updateScopePopover"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.2 6.2L8 10l3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div id="updateScopePopover" class="filter-popover update-scope-popover" role="dialog" aria-labelledby="updateScopeTitle" hidden>
           <div id="updateScopeTitle" class="mpt-source-block-title">Tài khoản cần tải từ MPT</div>
-          <p class="update-scope-note">Nếu không chọn riêng tại đây, hệ thống sẽ cập nhật các <strong>tài khoản đang xem</strong> trong thanh lọc. Khi cả hai nơi đều không chọn, hệ thống mới tải mọi tài khoản.</p>
+          <p class="update-scope-note">Cập nhật luôn tải các <strong>tài khoản đang xem</strong> trong thanh lọc; tài khoản chọn tại đây được tải thêm. Khi cả hai nơi đều không chọn, hệ thống mới tải mọi tài khoản.</p>
           <div id="mptUpdateScopeContent"></div>
           <div id="updateScopeStatus" class="mpt-source-status" role="status" aria-live="polite"></div>
           <div class="filter-popover-actions"><button id="openConnectionSettings" type="button">Cài đặt kết nối</button><button type="button" class="primary-btn" data-filter-close>Đóng</button></div>
@@ -11608,10 +11608,10 @@ function unifiedReportDataUrl(mode='view'){
   const params=new URLSearchParams();
   const accountIds=getSelectedAccounts();
   const configuredSyncAccountIds=mode==='view'?[]:mptSelectedAccountIds();
-  // Phạm vi tải riêng chỉ ghi đè khi người dùng thực sự chọn account tại đó.
-  // Mặc định, nút Cập nhật phải tôn trọng tài khoản đang xem; chỉ khi cả hai
-  // danh sách đều rỗng mới gửi account_id=0 để tải tất cả.
-  const syncAccountIds=mode==='view'?[]:(configuredSyncAccountIds.length?configuredSyncAccountIds:accountIds);
+  // Cập nhật luôn gồm tài khoản đang xem (cảnh báo "chưa tải đủ" tính theo chúng),
+  // phạm vi tải riêng chỉ bổ sung thêm. Đang xem tất cả thì dùng phạm vi riêng;
+  // cả hai rỗng mới gửi account_id=0 để tải tất cả.
+  const syncAccountIds=mode==='view'?[]:(accountIds.length?[...new Set([...accountIds,...configuredSyncAccountIds])]:configuredSyncAccountIds);
   params.set('profile_id',mptActiveProfileId);
   params.set('account_id',accountIds.length?accountIds.join(','):'0');
   if(mode!=='view') params.set('sync_account_id',syncAccountIds.length?syncAccountIds.join(','):'0');
