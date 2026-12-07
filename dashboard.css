@@ -2660,8 +2660,9 @@ body.adw .cid-sample-warning{margin-bottom:8px;padding:8px 10px;border-left:3px 
 #table_hangup_duration .hd-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:10px 0 6px}
 #table_hangup_duration .hd-filters .dropdown-list{min-width:300px;max-width:calc(100vw - 32px);max-height:360px}
 #table_hangup_duration .hd-filters .dropdown[data-hd="cause"] .dropdown-list{left:auto;right:0}
-#table_hangup_duration .hd-item{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer}
-#table_hangup_duration .hd-item:hover{background:var(--hover)}
+#table_hangup_duration .hd-item,#stackPrefixFilter .hd-item{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer}
+#table_hangup_duration .hd-item:hover,#stackPrefixFilter .hd-item:hover{background:var(--hover)}
+#stackPrefixFilter .dropdown-list{left:auto;right:0;bottom:100%;top:auto;min-width:220px;max-height:320px}
 #table_hangup_duration .hd-group{font-weight:600;margin-top:6px;border-top:1px solid var(--border);padding-top:6px}
 #table_hangup_duration .hd-sub{padding-left:22px}
 #table_hangup_duration .hd-pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}

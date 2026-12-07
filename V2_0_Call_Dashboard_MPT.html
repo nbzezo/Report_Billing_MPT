@@ -3785,11 +3785,21 @@ function plotConnDonut(counts, colors){
 }
 
 //Chart tỷ lệ kết nối theo line/prefix gọi ra
+// Đầu số bị bỏ chọn ở bộ lọc riêng của biểu đồ; đầu số mới xuất hiện mặc định được hiện.
+const stackPrefixOff = new Set();
 function plotStackPrefixPct(prefixAgg, colors){
-  const prefixes = Object.keys(prefixAgg);
-  if(prefixes.length===0) 
-    return showNoData('chart_stack_prefix_pct','Không có dữ liệu');
-  prefixes.sort();
+  const el = document.getElementById('chart_stack_prefix_pct');
+  if(el) el.__replot = ()=> plotStackPrefixPct(prefixAgg, colors);
+  const all = Object.keys(prefixAgg).sort();
+  const dd = document.getElementById('stackPrefixFilter');
+  if(dd){
+    const items = all.map(p=> [p, p, (prefixAgg[p].total||0).toLocaleString('vi-VN')]);
+    dd.querySelector('.filter-trigger').textContent = hdSummary('Đầu số', items, stackPrefixOff);
+    hdCheckList(dd.querySelector('.dropdown-list'), items, stackPrefixOff, ()=>{ el.__replot(); renderPlotStatistics(el); });
+  }
+  const prefixes = all.filter(p=> !stackPrefixOff.has(p));
+  if(prefixes.length===0)
+    return showNoData('chart_stack_prefix_pct', all.length ? 'Chưa chọn đầu số nào' : 'Không có dữ liệu');
 
   // Bỏ nhóm không xuất hiện để không thêm trace 0% vào chú giải.
   const types = CONN_TYPES.filter(t=> prefixes.some(p=> (prefixAgg[p][t]||0) > 0));
@@ -4824,6 +4834,19 @@ function initChartReportCards(){
         renderPlotStatistics(chart);
       });
       wrapper.appendChild(label);
+    }
+    if(chart.id==='chart_stack_prefix_pct'){
+      // Danh sách đầu số do plotStackPrefixPct điền mỗi lần vẽ.
+      const box=document.createElement('div');
+      box.className='chart-view-switch';
+      box.innerHTML='<span class="dropdown" id="stackPrefixFilter"><button type="button" class="filter-trigger" aria-haspopup="dialog" aria-expanded="false">Đầu số: tất cả</button><div class="dropdown-list" role="dialog" aria-label="Chọn đầu số" hidden></div></span>';
+      const dd=box.firstElementChild, btn=dd.querySelector('.filter-trigger'), list=dd.querySelector('.dropdown-list');
+      const setOpen=open=>{ list.hidden=!open; btn.setAttribute('aria-expanded',String(open)); };
+      btn.addEventListener('click',()=>setOpen(list.hidden));
+      // composedPath: tick ô sẽ vẽ lại danh sách nên ev.target có thể đã rời DOM.
+      document.addEventListener('click',ev=>{ if(!ev.composedPath().includes(dd)) setOpen(false); });
+      document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') setOpen(false); });
+      wrapper.appendChild(box);
     }
     const details=document.createElement('details');
     details.className='report-statistics';
