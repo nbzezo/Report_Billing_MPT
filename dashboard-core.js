@@ -253,6 +253,44 @@ function hangupCauseInfo(cause) {
   return HANGUP_CAUSE_INFO[String(cause || '').trim().toUpperCase()] || null;
 }
 
+/* "Lỗi do đâu": gom nguyên nhân kết thúc của cuộc KHÔNG nghe máy theo nơi gây ra.
+   MPT không xuất mã SIP thật (status_code trống), nên chỉ dựa vào hangup_cause. */
+const FAIL_ORIGIN_GROUPS = Object.freeze([
+  { key: 'route', label: 'Do tuyến / nhà mạng', causes: ['NO_ROUTE_DESTINATION', 'DESTINATION_OUT_OF_ORDER',
+    'NORMAL_CIRCUIT_CONGESTION', 'NETWORK_OUT_OF_ORDER', 'NORMAL_TEMPORARY_FAILURE', 'SWITCH_CONGESTION',
+    'REQUESTED_CHAN_UNAVAIL', 'BEARERCAPABILITY_NOTAVAIL', 'RECOVERY_ON_TIMER_EXPIRE', 'CONGESTION',
+    'MEDIA_TIMEOUT', 'MEDIA_ERROR', 'CALL_BLOCKED'] },
+  { key: 'config', label: 'Do cấu hình / hệ thống', causes: ['INCOMPATIBLE_DESTINATION', 'SERVICE_NOT_IMPLEMENTED',
+    'FACILITY_NOT_IMPLEMENTED', 'INTERWORKING', 'PROTOCOL_ERROR', 'MANDATORY_IE_MISSING', 'OUTGOING_CALL_BARRED',
+    'BEARERCAPABILITY_NOTAUTH', 'CRASH', 'SYSTEM_SHUTDOWN'] },
+  { key: 'cid', label: 'CID bị khóa', causes: ['CALL_REJECTED'] },
+  { key: 'number', label: 'Số đích sai', causes: [...NonSystemFailure_Hangup_cause, 'REDIRECTION_TO_NEW_DESTINATION'] },
+  { key: 'subscriber', label: 'Do thuê bao', causes: [...NoAnswer_Hangup_cause, 'INCOMING_CALL_BARRED'] },
+  { key: 'cancel', label: 'Phía mình hủy', causes: [...Cancelled_Hangup_cause] },
+  { key: 'other', label: 'Không rõ', causes: [] }
+]);
+const __failOriginByCause = new Map(FAIL_ORIGIN_GROUPS.flatMap(g => g.causes.map(c => [c, g.key])));
+function failOriginOf(cause) {
+  return __failOriginByCause.get(String(cause || '').trim().toUpperCase()) || 'other';
+}
+/** Từ cube.gatewayHangupCause.rows: số cuộc không nghe máy theo Gateway × nhóm, kèm dòng "Tất cả Gateway" đầu tiên. */
+function failOriginByGateway(gatewayCauseRows) {
+  const empty = () => Object.fromEntries(FAIL_ORIGIN_GROUPS.map(g => [g.key, 0]));
+  const all = { gateway: '', total: 0, groups: empty() };
+  const byGw = new Map();
+  for (const r of gatewayCauseRows || []) {
+    const n = (r.total || 0) - (r.connected || 0);
+    if (n <= 0) continue;
+    let g = byGw.get(r.gateway);
+    if (!g) byGw.set(r.gateway, g = { gateway: r.gateway, total: 0, groups: empty() });
+    const key = failOriginOf(r.hangup_cause);
+    g.groups[key] += n; g.total += n;
+    all.groups[key] += n; all.total += n;
+  }
+  const rows = [...byGw.values()].sort((a, b) => b.total - a.total || String(a.gateway).localeCompare(String(b.gateway)));
+  return all.total ? [all, ...rows] : [];
+}
+
 // Bảng nhãn HIỂN THỊ (không đổi dữ liệu): mã nội bộ -> chữ cho khách. Dữ liệu, bộ lọc và parity Rust
 // vẫn dùng mã gốc; chỉ chỗ vẽ/ghi bảng gọi các hàm dưới đây.
 const PREFIX_LABELS = Object.freeze({
@@ -5348,7 +5386,7 @@ const __exports = {
   retryTimestamp, retryDelayBucket,
   mapPrefix,
   Fail_Hangup_cause, NonSystemFailure_Hangup_cause, NoAnswer_Hangup_cause, Cancelled_Hangup_cause,
-  HANGUP_CAUSE_INFO, hangupCauseInfo, PREFIX_LABELS, prefixLabel, hangupLabel,
+  HANGUP_CAUSE_INFO, hangupCauseInfo, FAIL_ORIGIN_GROUPS, failOriginOf, failOriginByGateway, PREFIX_LABELS, prefixLabel, hangupLabel,
   isConnectedStrict, CONN_TYPES, emptyConnCounts,
   classifyCall, dateKey, normalizeCallDirection,
   normalizeTelcoName, getTelco, isLikelyPhoneNumber,

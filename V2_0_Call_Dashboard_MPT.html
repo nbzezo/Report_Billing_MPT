@@ -971,6 +971,8 @@ function updateRN_CF_KPIs(rows){
 
     <div id="chart_gateway_hangup_cause_pie" class="card full" data-tab="diag" draggable="true"></div>
 
+    <div id="chart_gateway_fail_origin" class="card full" data-tab="diag" draggable="true"></div>
+
     <div id="table_gateway_by_account" class="card full" data-tab="diag" draggable="true">
       <h3 class="u-inline-02aaf7e0">Gateway theo tài khoản</h3>
       <div class="muted">Gộp cuộc gọi theo <code>account_id × gateway</code>. Gateway lấy từ ánh xạ <code>routing_id</code> đã đồng bộ ở tab Vòng đời CID, nối qua <code>caller_id_number</code>. Dòng <code>(chưa gán)</code> là CID chưa có trong danh sách routing đã gán.</div>
@@ -5067,7 +5069,7 @@ async function refreshCubeForConfig(){
 }
 const tablePagingState ={ dataTable: { page:0, pageSize:20, rows:[] } };
 
-const REPORT_ORDER_VERSION='2026-12-08-layout-c-diag-v1';
+const REPORT_ORDER_VERSION='2026-12-08-diag-fail-origin-v1';
 const REPORT_ORDER_VERSION_KEY='grid-layout-version';
 
 const REPORT_CARD_TITLES={
@@ -5135,6 +5137,7 @@ const REPORT_CARD_TITLES={
   chart_gateway_call_distribution:'Gateway nào gánh nhiều cuộc, nhiều phút, nhiều lỗi?',
   table_gateway_minutes:'Mỗi Gateway dùng bao nhiêu phút?',
   chart_gateway_hangup_cause_pie:'Cuộc gọi qua mỗi Gateway kết thúc vì sao?',
+  chart_gateway_fail_origin:'Cuộc không nghe máy do số, do tuyến hay do cấu hình?',
   chart_gateway_fail_timeline:'Lỗi Gateway tăng vào lúc nào?',
   table_gateway_hangup_cause:'Mỗi Gateway có những nguyên nhân kết thúc nào?',
   table_gateway_by_account:'Tài khoản nào đi qua Gateway nào?',
@@ -5211,6 +5214,7 @@ const REPORT_HOW_TO_READ={
   table_gateway_fail:'Mỗi dòng là một Gateway, xếp theo tỷ lệ lỗi giảm dần; ô tô đỏ là tỷ lệ lỗi từ 20%.',
   chart_gateway_call_distribution:'Ba cột cùng hàng Gateway: số cuộc, số phút và tỷ lệ lỗi, mỗi cột một thang riêng; nút phía trên đổi thứ tự hàng.',
   table_gateway_minutes:'Mỗi dòng là một Gateway, xếp theo tổng phút giảm dần, kèm thời lượng trung bình và tỷ lệ cuộc ngắn.',
+  chart_gateway_fail_origin:'Mỗi thanh là một Gateway, chỉ tính cuộc không nghe máy, gom nguyên nhân kết thúc theo nơi gây ra; thanh đầu là tất cả Gateway. Phần “Do tuyến / nhà mạng” lớn hơn hẳn thanh đầu là tuyến có vấn đề, phần “Số đích sai” lớn là danh sách số kém.',
   chart_gateway_hangup_cause_pie:'Mỗi thanh là một Gateway chia theo nguyên nhân kết thúc; phần lỗi lớn bất thường ở một Gateway là dấu hiệu tuyến có vấn đề.',
   chart_gateway_fail_timeline:'Mỗi đường là số cuộc lỗi của một Gateway theo từng khung thời gian; đỉnh nhọn là thời điểm sự cố.',
   table_gateway_hangup_cause:'Mỗi Gateway một nhóm thu gọn; cột tỷ trọng là phần của nguyên nhân trong tổng cuộc của Gateway đó.',
@@ -5318,7 +5322,7 @@ const REPORT_FINDER_TITLES={
   table_line_anomalies:'Đầu số bất thường',chart_caller_participation_heatmap:'Đầu số tham gia theo nhà mạng và thời gian',
   gatewayGroupEmpty:'Trạng thái dữ liệu Gateway',table_data_quality:'Chất lượng dữ liệu',
   chart_gateway_call_distribution:'Cuộc gọi, phút và tỷ lệ fail theo Gateway',table_gateway_minutes:'Bảng thời lượng gọi theo Gateway',chart_gateway_hangup_cause_pie:'Nguyên nhân kết thúc theo Gateway',
-  chart_gateway_fail_timeline:'Lỗi Gateway theo thời gian',table_gateway_hangup_cause:'Bảng nguyên nhân kết thúc theo Gateway',
+  chart_gateway_fail_origin:'Lỗi do đâu theo Gateway',chart_gateway_fail_timeline:'Lỗi Gateway theo thời gian',table_gateway_hangup_cause:'Bảng nguyên nhân kết thúc theo Gateway',
   table_gateway_by_account:'Gateway theo tài khoản',
   table_gateway_block_reconcile:'Đối soát Gateway bị chặn',chart_rn_histogram:'Phân bố số ngẫu nhiên RN',
   report_rn_cf_by_account:'RN và cuộc gọi theo tài khoản',report_rn_detail:'Chi tiết số ngẫu nhiên RN',
@@ -5383,7 +5387,7 @@ const REPORT_LAYOUT={
   diag:{ primary:4,
     primaryIds:['table_gateway_fail','chart_gateway_call_distribution','chart_rn_histogram','table_data_quality'],
     order:[
-    'gatewayGroupEmpty','table_gateway_fail','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause',
+    'gatewayGroupEmpty','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause',
     'table_gateway_by_account','table_gateway_block_reconcile',
     'chart_rn_histogram','report_rn_cf_by_account','report_rn_detail',
     'table_data_quality'
@@ -5422,7 +5426,7 @@ const INTERNAL_REPORTS=new Set([
   'chart_short_call_rate','chart_short_call_by_account','chart_billsec_duration_gap',
   'table_line_anomalies','chart_caller_participation_heatmap','table_hangup_duration',
   // Dữ liệu & Tài khoản: Gateway, RN/CF, chất lượng dữ liệu; bảng tài khoản trùng biểu đồ
-  'table_data_quality','gatewayGroupEmpty','table_gateway_fail','chart_gateway_call_distribution','table_gateway_minutes',
+  'table_data_quality','gatewayGroupEmpty','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes',
   'chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause','table_gateway_by_account',
   'table_gateway_block_reconcile','chart_rn_histogram','report_rn_cf_by_account','report_rn_detail','table_agent_perf',
   // Vòng đời CID: giữ đường hồi phục + bảng theo nhà mạng, kho CID, tổn thất, bảng chỉ báo theo tài khoản, việc cần làm
@@ -5646,7 +5650,7 @@ function applyDashboardV2Layout(){
   document.querySelectorAll('#reportGrid > .card[data-tab]').forEach(card=>{
     card.classList.remove('layout-wide','layout-narrow','layout-full');
   });
-  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
+  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
    'panel_billing_config','panel_billing_kpi','chart_billing_by_period','chart_billing_by_telco','table_billing_by_period','table_billing_by_account'].forEach(id=>{
     const card=resolveReportCard(id); if(card) card.classList.add('layout-full');
   });
@@ -5740,7 +5744,7 @@ const ADVANCED_TIER_GROUPS=[
   {id:'advancedGroupOverview',tab:'advanced',label:'Cần xử lý',color:uiColor('--accent'),anchor:'panel_alerts',cards:['panel_alerts']},
   {id:'advancedGroupAccount',tab:'advanced',label:'Hiệu suất tài khoản',color:uiColor('--st-connected'),anchor:'chart_agent_perf',cards:['chart_agent_perf','table_agent_perf']},
   {id:'advancedGroupDetail',tab:'advanced',label:'Tra cứu cuộc gọi',color:uiColor('--text-3'),anchor:'table_card',cards:['table_card']},
-  {id:'advancedGroupGateway',tab:'diag',label:'Gateway & tuyến',color:uiColor('--st-fail'),anchor:'gatewayGroupEmpty',cards:['gatewayGroupEmpty','table_gateway_fail','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile']},
+  {id:'advancedGroupGateway',tab:'diag',label:'Gateway & tuyến',color:uiColor('--st-fail'),anchor:'gatewayGroupEmpty',cards:['gatewayGroupEmpty','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile']},
   {id:'advancedGroupDiagnostics',tab:'diag',label:'Số ngẫu nhiên (RN)',color:uiColor('--st-cidblocked'),anchor:'chart_rn_histogram',cards:['chart_rn_histogram','report_rn_cf_by_account','report_rn_detail']},
   {id:'diagGroupData',tab:'diag',label:'Chất lượng dữ liệu',color:uiColor('--text-3'),anchor:'table_data_quality',cards:['table_data_quality']}
 ];
@@ -6573,7 +6577,7 @@ function renderTimeTab(filtered, colors){
   ]);
 }
 
-const GATEWAY_REPORT_IDS=['table_gateway_fail','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile'];
+const GATEWAY_REPORT_IDS=['table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','chart_gateway_fail_timeline','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile'];
 function updateGatewayGroupVisibility(){
   const empty=document.getElementById('gatewayGroupEmpty');
   if(!empty) return;
@@ -6597,6 +6601,7 @@ function renderAdvancedTab(filtered, colors){
     ()=> safePlot('chart_gateway_call_distribution', ()=> plotGatewayCallDistribution(filtered, colors)),
     ()=> renderGatewayMinutesTable(filtered),
     ()=> safePlot('chart_gateway_hangup_cause_pie', ()=> plotGatewayHangupCausePie(filtered, colors)),
+    ()=> safePlot('chart_gateway_fail_origin', ()=> plotGatewayFailOrigin(filtered)),
     ()=> renderGatewayHangupCauseTable(filtered),
     ()=> renderGatewayByAccountTable(filtered),
     ()=> renderGatewayBlockReconcileTable(filtered),
@@ -9880,6 +9885,37 @@ function plotGatewayHangupCausePie(rows, colors){
     plot.on('plotly_afterplot',refitGatewayHangupCauseCard);
     requestAnimationFrame(()=>fitGatewayHangupCauseCard(plot));
   }).catch(()=>{});
+}
+
+function plotGatewayFailOrigin(rows){
+  const elId = 'chart_gateway_fail_origin';
+  if(!gatewayCidIndex || !Object.keys(gatewayCidIndex).length)
+    return showNoData(elId, 'Chưa gán Gateway cho tài khoản — vào tab Vòng đời CID để gán tuyến');
+  const res = cubeVal('gatewayHangupCause', ()=>computeGatewayHangupCause(rows));
+  const data = failOriginByGateway(res && res.rows);
+  if(!data.length) return showNoData(elId, 'Không có cuộc không nghe máy đã map gateway trong khoảng lọc');
+  const st = currentPlotColors().status;
+  const groupColor = { route:st.Fail, config:getColorScheme()[7], cid:st.CID_Blocked, number:st['Non-System Failure'],
+    subscriber:st['No Answer'], cancel:st.Cancelled, other:uiColor('--text-3') };
+  const names = data.map(r=> r.gateway || 'Tất cả Gateway');
+  const traces = FAIL_ORIGIN_GROUPS.filter(g=> data[0].groups[g.key] > 0).map(g=>({
+    type:'bar', orientation:'h', name:g.label, y:names,
+    x:data.map(r=> r.total ? r.groups[g.key]/r.total*100 : 0),
+    customdata:data.map(r=>[r.groups[g.key], r.total]),
+    marker:{color:groupColor[g.key]},
+    text:data.map(r=>{ const p = r.total ? r.groups[g.key]/r.total*100 : 0; return p >= 8 ? UIFormat.pct(p,1) : ''; }),
+    textposition:'inside', insidetextanchor:'middle', textfont:{size:11},
+    hovertemplate:'%{y}<br>'+reportTableEscape(g.label)+': %{customdata[0]:,} / %{customdata[1]:,} cuộc không nghe máy (%{x:.1f}%)<extra></extra>'
+  }));
+  Plotly.react(elId, traces, {
+    title:'Cuộc không nghe máy theo nơi gây ra (%)',
+    barmode:'stack', height:stackBarHeight(document.getElementById(elId), data.length),
+    margin:{t:80,r:20},
+    xaxis:{range:[0,100],ticksuffix:'%',fixedrange:true},
+    yaxis:{type:'category',autorange:'reversed',automargin:true,fixedrange:true},
+    uniformtext:{minsize:10,mode:'hide'},
+    legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom',traceorder:'normal'}
+  },{responsive:true,displaylogo:false}).catch(()=>{});
 }
 
 function plotGatewayFailTimeline(rows, colors){

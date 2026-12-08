@@ -1947,6 +1947,31 @@ test('HANGUP_CAUSE_INFO giải thích mọi mã mà classifyCall dùng', () => {
   assert.equal(core.hangupCauseInfo('KHONG_CO'), null);
 });
 
+test('Lỗi do đâu: mỗi mã thuộc đúng một nhóm, gom theo Gateway chỉ tính cuộc không nghe máy', () => {
+  const all = core.FAIL_ORIGIN_GROUPS.flatMap(g => g.causes);
+  assert.equal(new Set(all).size, all.length, 'một mã nằm ở hai nhóm');
+  // Mọi mã lỗi phía mạng của classifyCall đều có nhóm riêng, trừ mã "không rõ".
+  const unmapped = [...core.Fail_Hangup_cause].filter(c => core.failOriginOf(c) === 'other');
+  assert.deepEqual(unmapped.sort(), ['UNKNOWN', 'UNSPECIFIED']);
+  assert.equal(core.failOriginOf(' call_rejected '), 'cid');
+  assert.equal(core.failOriginOf('UNALLOCATED_NUMBER'), 'number');
+  assert.equal(core.failOriginOf('NORMAL_CLEARING'), 'other');
+
+  const rows = [
+    { gateway: 'GW1', hangup_cause: 'RECOVERY_ON_TIMER_EXPIRE', total: 6, connected: 0 },
+    { gateway: 'GW1', hangup_cause: 'NORMAL_CLEARING', total: 10, connected: 9 },
+    { gateway: 'GW2', hangup_cause: 'USER_BUSY', total: 3, connected: 0 },
+    { gateway: 'GW2', hangup_cause: 'UNALLOCATED_NUMBER', total: 1, connected: 0 },
+    { gateway: 'GW3', hangup_cause: 'NORMAL_CLEARING', total: 4, connected: 4 }
+  ];
+  const got = core.failOriginByGateway(rows);
+  assert.deepEqual(got.map(r => [r.gateway, r.total]), [['', 11], ['GW1', 7], ['GW2', 4]]);
+  assert.equal(got[0].groups.route, 6);
+  assert.equal(got[1].groups.other, 1);
+  assert.deepEqual([got[2].groups.subscriber, got[2].groups.number], [3, 1]);
+  assert.deepEqual(core.failOriginByGateway([]), []);
+});
+
 // Ca chung với bản Rust (rust/analytics-proto/src/cube/attempt.rs).
 const attemptRows = list => core.enrichData(list.map((r, i) => ({
   account_id: 'A', caller_id_number: '0241', uuid: String(i), duration: 30, billsec: 0, hangup_cause: 'NO_USER_RESPONSE', ...r
