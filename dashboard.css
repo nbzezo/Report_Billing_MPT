@@ -2685,6 +2685,14 @@ body.adw .cid-sample-warning{margin-bottom:8px;padding:8px 10px;border-left:3px 
 .cid-breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;align-items:start}
 .cid-breakdown-scroll{overflow-x:auto}
 #cidBdGatewayTable,#cidBdPrefixTable{grid-column:1/-1}
+#cidBdLoadLock{margin:12px 0}
+.cid-loadlock-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+.cid-loadlock-kpi{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius)}
+.cid-loadlock-kpi span{display:block;font-size:12px}
+.cid-loadlock-kpi b{font-size:18px}
+.cid-loadlock-text{margin-top:8px;line-height:1.65}
+.cid-loadlock-text ul{margin:4px 0 0;padding-left:20px}
+.cid-loadlock-concl{margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);line-height:1.65}
 
 /* Trang chú giải chỉ số (docs/jev-score-plan.md giai đoạn 2) */
 .glossary-link{margin:6px 12px 0 auto;display:block;font-size:12px}

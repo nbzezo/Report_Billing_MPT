@@ -1450,9 +1450,11 @@ function updateRN_CF_KPIs(rows){
         <label class="muted u-inline-b88d1817">Xếp theo <select id="cidBdSort"><option value="block">Lượt khoá</option><option value="reactive">Lượt mở lại</option><option value="blockedPct">% CID bị khoá</option><option value="reactivePct">% CID được mở lại</option></select></label>
         <label class="muted u-inline-b88d1817">Biểu đồ <select id="cidBdUnit"><option value="count">Số lượt</option><option value="share">% tổng</option></select></label>
         <label class="muted u-inline-b88d1817">Đề xuất theo <select id="cidBdAdviceBy"><option value="weekday">Thứ trong tuần</option><option value="month">Ngày trong tháng</option></select></label>
+        <label class="muted u-inline-b88d1817">Tương quan theo <select id="cidBdLoadDim"><option value="gateway">Gateway × ngày</option><option value="prefix">Đầu số × ngày</option></select></label>
       </div>
       <div id="cidBdHeadline" class="cid-breakdown-headline"></div>
       <div id="cidBdAdvice"></div>
+      <div id="cidBdLoadLock"></div>
       <div class="cid-breakdown-grid">
         <div id="cidBdGatewayTable"></div>
         <div id="cidBdPrefixTable"></div>
@@ -8265,16 +8267,117 @@ async function cidPeriodCube(from, to){
   }
   return cidPeriodCubes.get(key);
 }
+/* Tương quan tải trên mỗi CID ↔ khoá trên 1.000 cuộc (computeCidLoadLock), kèm cách đọc,
+   phân tích và kết luận sinh từ chính số liệu. Cùng phạm vi với bảng Đề xuất: kỳ + Tài khoản. */
+function renderCidLoadLock(events, gwOf, f, cube){
+  const host = document.getElementById('cidBdLoadLock');
+  if(!host) return;
+  const title = '<h4 class="u-inline-eabef57d">Thêm CID có làm giảm khoá thật không?</h4>';
+  if(!cube){ host.innerHTML = title + '<div class="muted">Chưa có số cuộc gọi cho kỳ này nên chưa vẽ được.</div>'; return; }
+  const dim = (document.getElementById('cidBdLoadDim')||{}).value === 'prefix' ? 'prefix' : 'gateway';
+  const dimName = dim === 'prefix' ? 'đầu số' : 'gateway';
+  const r = computeCidLoadLock(events, cidAdviceCalls(cube), (dashState && dashState.filtered) || [],
+                               { dim, gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
+  const n = v => v.toLocaleString('vi-VN', { maximumFractionDigits:0 });
+  const d1 = v => v.toLocaleString('vi-VN', { maximumFractionDigits:1 });
+  const d2 = v => v.toLocaleString('vi-VN', { maximumFractionDigits:2 });
+  const pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+  const B = s => '<b>' + reportTableEscape(String(s)) + '</b>';
+  const verdictText = { up:['Có liên hệ','tone-bad'], down:['Ngược chiều','tone-bad'], flat:['Không liên hệ',''],
+                        few:['Chưa đủ điểm','tone-bad'], noblocks:['Không có lượt khoá',''], nodata:['Chưa có dữ liệu',''] }[r.verdict];
+  const kpi = (label, value, tone) => `<div class="cid-loadlock-kpi"><span class="muted">${label}</span><b class="${tone||''}">${value}</b></div>`;
+
+  const ana = [];
+  if(!r.n){
+    ana.push(`Chưa có ${dimName} × ngày nào vừa có ≥ ${n(r.minCalls)} cuộc gọi vừa có lịch sử khoá số trong kỳ.`);
+  }else if(r.verdict === 'noblocks'){
+    ana.push(`${n(r.n)} điểm nhưng không có lượt khoá nào, nên không có gì để so.`);
+  }else if(r.verdict === 'few'){
+    ana.push(`Mới có ${B(r.n)} điểm, cần ít nhất ${r.minPoints}. Với chừng này điểm, đường xu hướng và ρ có thể đổi chiều chỉ vì thêm hay bớt một ngày.`);
+  }else{
+    ana.push(`Trên ${B(r.n)} điểm, ρ = ${B(d2(r.rho))}: liên hệ ${B(r.strength)}${r.rho < 0 ? ', ngược chiều' : ''}. `
+      + `Tải trên mỗi CID tăng gấp đôi thì khoá/1.000 cuộc ${r.perDoubling >= 0 ? 'tăng' : 'giảm'} khoảng ${B(d2(Math.abs(r.perDoubling)))} `
+      + `(mức chung là ${d2(r.meanRate)}).`);
+    ana.push(r.above.length
+      ? `${r.above.slice(0, 3).map(g=> B(g.key) + ' (' + pct(g.residual) + ')').join(', ')} nằm cao hơn đường xu hướng: bị khoá nhiều hơn mức tải của nó giải thích được, nên vấn đề nằm ở chính ${dimName} đó (hoặc nhà mạng đích, cách quay số), không ở số lượng CID.`
+      : `Không ${dimName} nào lệch rõ khỏi đường xu hướng (đều trong khoảng ±30%, xét nhóm có ≥ 3 ngày).`);
+  }
+  if(r.hiLoad && r.n) ana.push(`${B(r.hiLoad.key)} có tải cao nhất: ${d1(r.hiLoad.load)} cuộc mỗi CID có gọi mỗi ngày.`);
+  if(r.decomp) ana.push(`Phân rã: khoá trên mỗi CID của ${B(r.decomp.hi)} gấp ${B('×' + d2(r.decomp.total))} so với ${B(r.decomp.lo)}, `
+    + `trong đó tải trên mỗi CID ×${d2(r.decomp.loadRatio)} và khoá trên mỗi cuộc ×${d2(r.decomp.rateRatio)}. `
+    + `Phần chênh chủ yếu do ${B(r.decomp.main === 'load' ? 'mỗi CID gánh nhiều cuộc hơn' : 'mỗi cuộc dễ bị khoá hơn')}.`);
+
+  const top = r.above[0];
+  const concl = {
+    up: `${B('Thêm CID có tác dụng thật.')} Tải trên mỗi CID càng cao thì mỗi cuộc càng dễ bị khoá. Ưu tiên tăng kho cho ${r.hiLoad ? B(r.hiLoad.key) : dimName + ' tải cao'}.`
+      + (!top ? '' : r.hiLoad && top.key === r.hiLoad.key
+        ? ` ${B(top.key)} còn bị khoá nhiều hơn cả mức tải giải thích được, nên xử lý trước.`
+        : ` Riêng ${B(top.key)} còn bị khoá nhiều hơn mức tải giải thích được, nên cần kiểm tra thêm.`)
+      + ' Không có mức tải "an toàn": chỉ là xu hướng càng ít càng đỡ.',
+    flat: `${B('Thêm CID không giảm tổng lượt khoá')}, chỉ làm "% CID bị khoá" trông thấp hơn. `
+      + (top ? `Tập trung vào ${B(top.key)}: nhóm này bị khoá nhiều hơn mức tải của nó, nên soát lại cách gọi, đầu số và nhà mạng đích.`
+             : 'Nên tìm nguyên nhân ở nhà mạng đích và cách quay số của từng tài khoản, không phải ở số lượng CID.'),
+    down: `${B('Ngày tải cao lại ít bị khoá hơn.')} Đừng đọc thành "gọi nhiều thì an toàn": thường là CID khoẻ được dồn tải (thiên lệch người sống sót, xem biểu đồ "Tải mỗi CID/ngày vs rủi ro"). Không có bằng chứng thêm CID giảm khoá.`,
+    few: `${B('Chưa kết luận được.')} Cần ít nhất khoảng 2 tuần có cả số liệu cuộc gọi và lịch sử khoá (bấm Tải bổ sung từ MPT nếu thiếu ngày). Trong lúc chờ, đừng dùng "% CID bị khoá" để quyết định thêm CID, vì tỷ lệ này luôn giảm khi kho to ra.`,
+    noblocks: `${B('Chưa có gì để kết luận.')} Kỳ này không có lượt khoá nào trùng ngày có cuộc gọi.`,
+    nodata: `${B('Chưa có gì để kết luận.')} Kỳ này chưa có ngày nào vừa có số cuộc gọi vừa có lịch sử khoá số; tải bổ sung ngày còn thiếu rồi xem lại.`,
+  }[r.verdict];
+
+  host.innerHTML = title
+    + `<div class="muted">Câu hỏi: thêm CID để mỗi CID gánh ít cuộc hơn có làm <b>giảm số lần bị khoá trên mỗi cuộc gọi</b> không? `
+    + `Không dùng "% CID bị khoá" để trả lời: tỷ lệ đó luôn giảm khi kho to ra, vì cùng số lượt khoá được chia cho nhiều CID hơn.</div>`
+    + cidSampleWarning()
+    + '<div class="cid-loadlock-kpis">' + kpi('Số điểm (' + dimName + ' × ngày)', n(r.n))
+    + kpi('Spearman ρ', r.verdict === 'few' || r.rho == null ? '—' : d2(r.rho))
+    + kpi('Kết luận', verdictText[0], verdictText[1]) + '</div>'
+    + '<div id="cidBdLoadLockChart"></div>'
+    + '<div class="cid-loadlock-text"><b>Cách đọc.</b> Mỗi điểm là một ' + dimName + ' trong một ngày. Càng sang phải, mỗi CID gánh càng nhiều cuộc; càng lên cao, càng bị khoá nhiều trên 1.000 cuộc; điểm to là ngày có nhiều CID gọi. '
+    + 'Đường nét đứt dốc lên nghĩa là tải cao đi kèm khoá nhiều; phẳng nghĩa là tải không liên quan. ρ dưới 0,3 là yếu hoặc không có liên hệ, 0,3–0,5 là vừa, từ 0,5 là mạnh. '
+    + 'Nhóm nằm cao hơn hẳn đường xu hướng bị khoá nhiều hơn mức tải giải thích được.</div>'
+    + '<div class="cid-loadlock-text"><b>Phân tích.</b><ul>' + ana.map(t=> '<li>' + t + '</li>').join('') + '</ul></div>'
+    + '<div class="cid-loadlock-concl">' + concl + '</div>'
+    + `<div class="muted cid-loadlock-text">Giới hạn: liên hệ không phải nguyên nhân (ngày gọi nhiều cũng có thể là ngày nhà mạng quét mạnh). Gộp nhiều tài khoản có thể che mất tín hiệu, nên lọc từng tài khoản ở thanh lọc. `
+    + `Biểu đồ không theo bộ lọc Gateway / Đầu số / Nhà mạng của thẻ vì số cuộc gọi không tách theo nhà mạng. Chỉ tính ${dimName} × ngày có ≥ ${n(r.minCalls)} cuộc và có lịch sử khoá`
+    + (r.excluded ? ` (bỏ ${n(r.excluded)} điểm ít cuộc)` : '') + `; mẫu số là CID có gọi, không phải cả kho.</div>`;
+
+  if(!r.n) return;
+  const keys = Array.from(new Set(r.points.map(p=> p.key)));
+  const symbols = ['circle', 'square', 'triangle-up', 'diamond', 'cross', 'x', 'star', 'pentagon'];
+  const xMin = Math.min(...r.points.map(p=> p.load)) * 0.8, xMax = Math.max(...r.points.map(p=> p.load)) * 1.25;
+  // Vạch 1-2-3-5 mỗi bậc 10: nhãn mặc định của Plotly ở thang log chỉ in phần định trị ("2", "5").
+  const ticks = [];
+  for(let e = Math.floor(Math.log10(xMin)); e <= Math.ceil(Math.log10(xMax)); e++)
+    [1, 2, 3, 5].forEach(m=>{ const v = m * 10 ** e; if(v >= xMin && v <= xMax) ticks.push(v); });
+  const traces = keys.map((k, i)=>{
+    const ps = r.points.filter(p=> p.key === k);
+    return { type:'scatter', mode:'markers', name:k, x:ps.map(p=> p.load), y:ps.map(p=> p.rate),
+      marker:{ color:categoryColor(k), symbol:symbols[i % symbols.length], opacity:0.75,
+               size:ps.map(p=> 7 + Math.sqrt(p.cids) * 1.5), line:{ width:1, color:categoryColor(k) } },
+      customdata:ps.map(p=> [cidBdDate(p.day), p.cids, p.calls, p.blocks]),
+      hovertemplate:'<b>' + reportTableEscape(k) + '</b> · %{customdata[0]}<br>%{x:.1f} cuộc / CID có gọi'
+        + '<br>%{y:.2f} khoá / 1.000 cuộc<br>%{customdata[1]} CID có gọi · %{customdata[2]:,} cuộc · %{customdata[3]} khoá<extra></extra>' };
+  });
+  if(r.n >= 2) traces.push({ type:'scatter', mode:'lines', name:'Xu hướng', x:[xMin, xMax],
+    y:[xMin, xMax].map(x=> Math.max(0, r.fit.a + r.fit.b * Math.log(x))), hoverinfo:'skip',
+    line:{ dash:'dash', width:1.5, color:uiColor('--muted') || '#888' } });
+  safePlot('cidBdLoadLockChart', ()=> Plotly.react('cidBdLoadLockChart', traces, {
+    height:380, margin:{ t:16, r:16, b:90, l:56 }, legend:{ orientation:'h', y:-0.3 },
+    xaxis:{ type:'log', ...(ticks.length >= 2 ? { tickvals:ticks, ticktext:ticks.map(v=> n(v)) } : {}), title:'Cuộc gọi trên mỗi CID có gọi, mỗi ngày (thang log)' },
+    yaxis:{ title:'Lượt khoá / 1.000 cuộc', rangemode:'tozero' } }, { responsive:true }));
+}
+
 let cidAdviceRun = 0;   // lượt chạy mới nhất; lượt cũ xong muộn không được ghi đè kết quả
 async function renderCidCallingAdvice(events, gwOf, f){
   const host = document.getElementById('cidBdAdvice');
   if(!host) return;
   const run = ++cidAdviceRun;
-  if(!f.from || !f.to){ host.innerHTML = '<div class="muted">Chưa có kỳ phân tích: chọn khoảng ngày ở thanh lọc rồi bấm Cập nhật.</div>'; return; }
+  if(!f.from || !f.to){ host.innerHTML = '<div class="muted">Chưa có kỳ phân tích: chọn khoảng ngày ở thanh lọc rồi bấm Cập nhật.</div>';
+                        renderCidLoadLock(events, gwOf, f, null); return; }
   host.innerHTML = '<div class="muted">Đang tính số cuộc gọi ' + cidBdDate(f.from) + '–' + cidBdDate(f.to) + '…</div>';
   let cube = null;
   try{ cube = await cidPeriodCube(f.from, f.to); }catch(e){ console.warn('cube kỳ phân tích lỗi', e); }
   if(run !== cidAdviceRun) return;
+  renderCidLoadLock(events, gwOf, f, cube);
   if(!cube){ host.innerHTML = '<div class="muted">Không tính được số cuộc gọi cho kỳ này nên chưa có đề xuất.</div>'; return; }
   const a = computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
   if(!a.days){ host.innerHTML = '<div class="muted">' + (f.missingDays
@@ -14394,7 +14497,7 @@ initInfoPopover();
 initDrilldownTriggers();
 initCompactFilters();
 initAdwChrome();
-['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView','cidBdSort','cidBdUnit','cidBdAdviceBy','riskEngineTelco'].forEach(id=>adwSegmented(document.getElementById(id)));
+['appearanceMode','asrTimeMode','billGroupBy','concurTelcoMode','connDonutView','cidBdSort','cidBdUnit','cidBdAdviceBy','cidBdLoadDim','riskEngineTelco'].forEach(id=>adwSegmented(document.getElementById(id)));
 initFilterDirtyState();
 loadMap();
 renderMapTable();

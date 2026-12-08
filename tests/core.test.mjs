@@ -983,6 +983,48 @@ test('computeCidCallingAdvice — luot khoa / 1.000 cuoc, so voi trung binh, bo 
   assert.deepEqual([cov.days, cov.blocks, cov.overall.gateway.eligible], [0, 0, 0]);
 });
 
+test('computeCidLoadLock — tai/CID co goi vs khoa/1.000 cuoc, Spearman, phan ra, du diem', () => {
+  const day = i => `2026-09-${String(i + 1).padStart(2, '0')}`;
+  const calls = { gateway: [], prefix: [] }, rows = [], ev = [];
+  const cidOf = (g, i, k) => `09${g === 'GW-A' ? 1 : 2}${String(i).padStart(2, '0')}${String(k).padStart(5, '0')}`;
+  // GW-A: 16 ngay, 1.000 cuoc/ngay, CID co goi giam 20 -> 5 (tai tang), khoa tang 0 -> 15
+  for (let i = 0; i < 16; i++) {
+    calls.gateway.push({ key: 'GW-A', day: day(i), calls: 1000 });
+    for (let k = 0; k < 20 - i; k++) rows.push({ caller_id_number: cidOf('GW-A', i, k), date: day(i) });
+    for (let b = 0; b < i; b++) ev.push(E(cidOf('GW-A', i, 0), 'VT', `${day(i)} 10:00:00`, 'block'));
+  }
+  // GW-B: 3 ngay, 10 CID, 1 khoa/ngay
+  for (let i = 0; i < 3; i++) {
+    calls.gateway.push({ key: 'GW-B', day: day(i), calls: 1000 });
+    for (let k = 0; k < 10; k++) rows.push({ caller_id_number: cidOf('GW-B', i, k), date: day(i) });
+    ev.push(E(cidOf('GW-B', i, 0), 'VT', `${day(i)} 11:00:00`, 'block'));
+  }
+  calls.gateway.push({ key: 'GW-C', day: day(0), calls: 50 });   // duoi minCalls -> bo
+  const gwOf = cid => (cid.startsWith('091') ? 'GW-A' : 'GW-B');
+  const r = core.computeCidLoadLock(ev, calls, rows, { gatewayOf: gwOf });
+  assert.equal(r.n, 19);
+  assert.equal(r.excluded, 1);
+  const a5 = r.points.find(p => p.key === 'GW-A' && p.day === day(5));
+  assert.deepEqual([a5.cids, a5.load, a5.blocks, a5.rate], [15, 1000 / 15, 5, 5]);
+  assert.ok(r.rho > 0.3, 'tai tang thi khoa tang -> rho duong');
+  assert.equal(r.verdict, 'up');
+  assert.ok(r.perDoubling > 0);
+  const A = r.groups.find(g => g.key === 'GW-A');
+  assert.deepEqual([A.cidDays, A.load, A.rate, A.perCid], [200, 80, 7.5, 0.6]);
+  // GW-A khoa/CID gap 6 lan GW-B (0,6 vs 0,1) = tai x0,8 * khoa/cuoc x7,5 -> chu yeu do khoa/cuoc
+  assert.equal(r.decomp.hi, 'GW-A');
+  assert.equal(r.decomp.lo, 'GW-B');
+  assert.ok(Math.abs(r.decomp.total - 6) < 1e-9);
+  assert.ok(Math.abs(r.decomp.loadRatio - 0.8) < 1e-9);
+  assert.equal(r.decomp.main, 'rate');
+  assert.equal(r.hiLoad.key, 'GW-B');
+  // It diem -> chua ket luan; khong co khoa -> noblocks; ngay chua co lich su khoa bi bo
+  assert.equal(core.computeCidLoadLock(ev, calls, rows, { gatewayOf: gwOf, minPoints: 20 }).verdict, 'few');
+  assert.equal(core.computeCidLoadLock([], calls, rows, { gatewayOf: gwOf }).verdict, 'noblocks');
+  assert.equal(core.computeCidLoadLock(ev, calls, rows, { gatewayOf: gwOf, from: '2027-01-01' }).verdict, 'nodata');
+  assert.equal(core.computeCidLoadLock(ev, calls, rows, { gatewayOf: gwOf, eventDays: [day(0), day(1)] }).n, 4);
+});
+
 test('computeBlockPressure — MA7 de null khi chua du 7 ngay', () => {
   const days = Array.from({ length: 9 }, (_, i) => `2026-09-0${i + 1}`);
   const ev = days.map((d, i) => E('090' + i, 'VT', d + ' 10:00:00', 'block'));

@@ -5368,6 +5368,101 @@ function computeCidCallingAdvice(events, calls, opts){
   return { overall:scopeOut('all'), weekdays, monthParts, monthDays, days:callDays.size, blocks, minCalls, minDays };
 }
 
+/* "Thêm CID có làm giảm khoá thật không?" Mỗi điểm = (gateway hoặc đầu số) × ngày:
+   x = cuộc gọi / CID có gọi, y = lượt khoá / 1.000 cuộc. Không dùng % CID bị khoá vì nó
+   luôn giảm khi kho to ra (B/N = B/C × C/N) — chỉ là chia đều, không phải giảm khoá.
+   calls: như computeCidCallingAdvice (số cuộc đầy đủ từ cube); rows: dòng CDR để đếm CID có gọi. */
+function computeCidLoadLock(events, calls, rows, opts){
+  const o = opts || {};
+  const dim = o.dim === 'prefix' ? 'prefix' : 'gateway';
+  const minCalls = o.minCalls != null ? o.minCalls : 100;
+  const minPoints = o.minPoints != null ? o.minPoints : 15;
+  const gwOf = typeof o.gatewayOf === 'function' ? o.gatewayOf : (cid, ev)=> ev.routing;
+  const pxOf = typeof o.prefixOf === 'function' ? o.prefixOf : mapPrefix;
+  const keyOf = (cid, rec)=> String((dim === 'prefix' ? pxOf(cid) : gwOf(cid, rec)) || '');
+  const covered = o.eventDays ? new Set(o.eventDays) : null;
+  const inRange = day => day.length === 10 && !(o.from && day < o.from) && !(o.to && day > o.to)
+    && (!covered || covered.has(day));
+  const cells = new Map();
+  ((calls && calls[dim]) || []).forEach(c=>{
+    const key = String(c.key || ''), day = String(c.day || ''), n = Number(c.calls) || 0;
+    if(!key || n <= 0 || !inRange(day)) return;
+    const k = key + '\u0001' + day;
+    if(!cells.has(k)) cells.set(k, { key, day, calls:0, cids:new Set(), blocks:0 });
+    cells.get(k).calls += n;
+  });
+  const at = (cid, rec, day)=> cells.get(keyOf(cid, rec) + '\u0001' + day);
+  (rows||[]).forEach(r=>{
+    const cid = normalizeCidNational(r && r.caller_id_number);
+    const c = cid && at(cid, r, String(r.date || dateKey(r.start_stamp)));
+    if(c) c.cids.add(cid);
+  });
+  (events||[]).forEach(ev=>{
+    if(!ev || ev.kind !== 'block') return;
+    const cid = normalizeCidNational(ev.cid);
+    const c = cid && at(cid, ev, String(ev.ts || '').slice(0, 10));
+    if(c) c.blocks++;
+  });
+  const all = Array.from(cells.values());
+  const points = all.filter(c=> c.calls >= minCalls && c.cids.size > 0)
+    .map(c=>({ key:c.key, day:c.day, calls:c.calls, cids:c.cids.size, blocks:c.blocks,
+               load:c.calls / c.cids.size, rate:1000 * c.blocks / c.calls }))
+    .sort((a, b)=> a.key < b.key ? -1 : a.key > b.key ? 1 : a.day < b.day ? -1 : 1);
+  const n = points.length, sum = a => a.reduce((t, v)=> t + v, 0);
+  const rank = a => {   // hạng trung bình cho giá trị trùng (nhiều ngày 0 khoá)
+    const idx = a.map((v, i)=> [v, i]).sort((p, q)=> p[0] - q[0]), r = new Array(a.length);
+    for(let i = 0; i < idx.length;){
+      let j = i; while(j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
+      for(let k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2 + 1;
+      i = j + 1;
+    }
+    return r;
+  };
+  const pearson = (a, b)=>{
+    const ma = sum(a) / a.length, mb = sum(b) / b.length;
+    let ab = 0, aa = 0, bb = 0;
+    a.forEach((v, i)=>{ ab += (v - ma) * (b[i] - mb); aa += (v - ma) ** 2; bb += (b[i] - mb) ** 2; });
+    return aa && bb ? ab / Math.sqrt(aa * bb) : null;
+  };
+  const xs = points.map(p=> p.load), ys = points.map(p=> p.rate);
+  const rho = n >= 3 ? pearson(rank(xs), rank(ys)) : null;
+  // Xu hướng y = a + b·ln(x): trục x vẽ thang log nên đường thẳng trên hình.
+  const lx = xs.map(Math.log), mx = n ? sum(lx) / n : 0, my = n ? sum(ys) / n : 0;
+  let sxy = 0, sxx = 0;
+  lx.forEach((v, i)=>{ sxy += (v - mx) * (ys[i] - my); sxx += (v - mx) ** 2; });
+  const slope = sxx ? sxy / sxx : 0;
+  const fitAt = x => my + slope * (Math.log(x) - mx);
+  const totalCalls = sum(points.map(p=> p.calls)), totalBlocks = sum(points.map(p=> p.blocks));
+  const meanRate = totalCalls ? 1000 * totalBlocks / totalCalls : 0;
+  const gm = new Map();
+  points.forEach(p=>{
+    let g = gm.get(p.key);
+    if(!g) gm.set(p.key, g = { key:p.key, days:0, calls:0, cidDays:0, blocks:0, resid:0 });
+    g.days++; g.calls += p.calls; g.cidDays += p.cids; g.blocks += p.blocks; g.resid += p.rate - fitAt(p.load);
+  });
+  const groups = Array.from(gm.values()).map(g=>({ key:g.key, days:g.days, calls:g.calls, cidDays:g.cidDays, blocks:g.blocks,
+    load:g.calls / g.cidDays, rate:1000 * g.blocks / g.calls, perCid:g.blocks / g.cidDays,
+    // độ lệch khỏi đường xu hướng, tính theo phần của mức trung bình: +0,4 = khoá nhiều hơn 40% so với tải giải thích
+    residual:meanRate ? g.resid / g.days / meanRate : 0 }));
+  const steady = groups.filter(g=> g.days >= 3);
+  const above = steady.filter(g=> g.residual >= 0.3).sort((a, b)=> b.residual - a.residual);
+  const hiLoad = groups.slice().sort((a, b)=> b.load - a.load)[0] || null;
+  const withBlocks = steady.filter(g=> g.blocks > 0).sort((a, b)=> b.perCid - a.perCid);
+  let decomp = null;
+  if(withBlocks.length >= 2){
+    const hi = withBlocks[0], lo = withBlocks[withBlocks.length - 1];
+    const loadRatio = hi.load / lo.load, rateRatio = hi.rate / lo.rate;
+    decomp = { hi:hi.key, lo:lo.key, total:hi.perCid / lo.perCid, loadRatio, rateRatio,
+               main:Math.abs(Math.log(loadRatio)) >= Math.abs(Math.log(rateRatio)) ? 'load' : 'rate' };
+  }
+  const verdict = !n ? 'nodata' : !totalBlocks ? 'noblocks' : n < minPoints ? 'few'
+    : rho == null ? 'flat' : rho >= 0.3 ? 'up' : rho <= -0.3 ? 'down' : 'flat';
+  const strength = rho == null ? null : Math.abs(rho) >= 0.5 ? 'mạnh' : Math.abs(rho) >= 0.3 ? 'vừa' : 'yếu';
+  return { dim, points, n, excluded:all.length - n, minCalls, minPoints, rho, strength,
+           fit:{ a:my - slope * mx, b:slope }, perDoubling:slope * Math.LN2, meanRate,
+           groups, above, hiLoad, decomp, verdict, totalBlocks };
+}
+
 // ==========================================================================
 // Xuất ra: gán vào global (self trong worker, window/globalThis trong trang)
 // + module.exports cho Node test.
@@ -5394,7 +5489,7 @@ const __exports = {
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr, kmMedianRecoveryMin,
   computeCidRecoverySurvival, computeCidReblockStats, computeCidInventoryTrend,
-  computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, computeCidCallingAdvice, cidRiskRecommendation,
+  computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, computeCidCallingAdvice, computeCidLoadLock, cidRiskRecommendation,
   normalizeCidNational, deriveRoutingAccountMap, telcoBlockCode, filterCidScope,
   buildCidCoverage, computeRoutingLeaks,
   computeBlockPressure, computeBlockBursts, computeDeadNumberLoss,
