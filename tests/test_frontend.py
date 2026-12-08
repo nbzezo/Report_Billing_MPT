@@ -1044,7 +1044,7 @@ class CuratedReportDefaultsTests(unittest.TestCase):
         self.assertIn("function reportScopeFilters()", self.HTML)
         # Nhãn hiển thị là bảng tra lúc vẽ, không thay chữ trên dữ liệu gốc.
         core = (ROOT / "dashboard-core.js").read_text(encoding="utf-8")
-        for token in ("const PREFIX_LABELS = Object.freeze({", "function prefixLabel(key)", "function hangupLabel(cause)"):
+        for token in ("function hangupLabel(cause)",):
             self.assertIn(token, core)
 
     def test_customer_view_hides_internal_and_duplicate_cards(self):

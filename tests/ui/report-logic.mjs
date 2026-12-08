@@ -121,8 +121,9 @@ try {
   check('mọi card biểu đồ có nút chú giải', g.buttons >= 20 && visibleBtn, { buttons: g.buttons, visibleBtn });
 
   // Giai đoạn 3: mỗi card đọc độc lập — có Cách đọc, nút Chú giải, Tải CSV ở bảng số liệu; tiêu đề không còn mã/thuật ngữ nội bộ.
+  // Mã đầu số gốc (_092, vbn_vt…) được phép: người dùng muốn giữ mã như bản cũ (08/12).
   const st = await page.evaluate(() => {
-    const BAN = /\b(Telco|Account|account_id|Heatmap|CCU|billsec|Billsec|hangup_cause|Peak|ASR|Erlang|MTTR|RN|CF|Reactive|Block|Random Number|vbn_\w+|_0\d\d|NORMAL_\w+|USER_BUSY|NO_ANSWER|CALL_REJECTED|UNALLOCATED_NUMBER|ORIGINATOR_CANCEL|NO_USER_RESPONSE)\b/;
+    const BAN = /\b(Telco|Account|account_id|Heatmap|CCU|billsec|Billsec|hangup_cause|Peak|ASR|Erlang|MTTR|RN|CF|Reactive|Block|Random Number|NORMAL_\w+|USER_BUSY|NO_ANSWER|CALL_REJECTED|UNALLOCATED_NUMBER|ORIGINATOR_CANCEL|NO_USER_RESPONSE)\b/;
     const cards = [...document.querySelectorAll('#reportGrid > .card[data-tab]')]
       .filter(c => c.dataset.tab !== 'settings' && !/^(reportMore_|advancedGroup|diagGroup|cidGroup|gatewayGroup)/.test(c.id));
     const plotText = pl => {

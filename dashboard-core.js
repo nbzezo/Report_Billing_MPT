@@ -291,14 +291,6 @@ function failOriginByGateway(gatewayCauseRows) {
   return all.total ? [all, ...rows] : [];
 }
 
-// Bảng nhãn HIỂN THỊ (không đổi dữ liệu): mã nội bộ -> chữ cho khách. Dữ liệu, bộ lọc và parity Rust
-// vẫn dùng mã gốc; chỉ chỗ vẽ/ghi bảng gọi các hàm dưới đây.
-const PREFIX_LABELS = Object.freeze({
-  _024:'Cố định 024', _028:'Cố định 028', _099:'Gtel 099', _059:'Gtel 059',
-  _092:'Vietnamobile 092', _058:'Vietnamobile 058',
-  vbn_vt:'Di động Viettel', vbn_vina:'Di động VinaPhone', vbn_mobi:'Di động MobiFone', Other:'Khác'
-});
-function prefixLabel(key) { return PREFIX_LABELS[key] || String(key == null ? '' : key); }
 /** Tên ngắn tiếng Việt của mã kết thúc (bỏ phần giải thích trong ngoặc); mã lạ giữ nguyên. */
 function hangupLabel(cause) {
   const info = hangupCauseInfo(cause);
@@ -5386,7 +5378,7 @@ const __exports = {
   retryTimestamp, retryDelayBucket,
   mapPrefix,
   Fail_Hangup_cause, NonSystemFailure_Hangup_cause, NoAnswer_Hangup_cause, Cancelled_Hangup_cause,
-  HANGUP_CAUSE_INFO, hangupCauseInfo, FAIL_ORIGIN_GROUPS, failOriginOf, failOriginByGateway, PREFIX_LABELS, prefixLabel, hangupLabel,
+  HANGUP_CAUSE_INFO, hangupCauseInfo, FAIL_ORIGIN_GROUPS, failOriginOf, failOriginByGateway, hangupLabel,
   isConnectedStrict, CONN_TYPES, emptyConnCounts,
   classifyCall, dateKey, normalizeCallDirection,
   normalizeTelcoName, getTelco, isLikelyPhoneNumber,

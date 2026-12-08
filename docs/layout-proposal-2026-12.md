@@ -209,7 +209,7 @@ Chưa làm: ẩn nhóm "Chẩn đoán kỹ thuật" theo vai trò người dùng
 - Phút gọi theo ngày: đã làm ở đợt A.
 - Khung giờ vàng: trục giờ chỉ trải trên các giờ có ô đủ 30 cuộc.
 - Lỗi tập trung ở đâu: thang từ 0 tới giá trị lớn nhất (làm tròn lên 10%), có số % trong từng ô, bỏ tên trục y vốn đè lên nhãn.
-- Trạng thái theo đầu số / nhà mạng: thanh ngang sắp theo % nghe máy giảm dần. Nghe máy đứng đầu thanh, chú giải cùng thứ tự với các đoạn. Chiều cao theo số thanh (`stackBarHeight`, `data-plot-height`).
+- Trạng thái theo đầu số / nhà mạng: thanh ngang sắp theo % nghe máy giảm dần (riêng đầu số: 08/12 trả lại cột đứng như bản cũ và mã gốc `_092`, `vbn_vt`… theo yêu cầu). Nghe máy đứng đầu thanh, chú giải cùng thứ tự với các đoạn. Chiều cao theo số thanh (`stackBarHeight`, `data-plot-height`).
 - Tài khoản nào hiệu quả: một trục; cột một màu, cột cam là tài khoản dưới trung bình. Bỏ tên trục x vốn đè lên dòng Cách đọc.
 - Đồng thời: khi xem nhiều ngày, mỗi cột là đỉnh của một ngày (kèm giờ đạt đỉnh); xem một ngày vẫn là đường theo từng thời điểm.
 - Màu trạng thái: đỏ chỉ dành cho Lỗi. CID bị khóa dùng đỏ sẫm, Lỗi ngoài hệ thống dùng xám ấm (nâu), ở cả hai theme (`--mac-st-cidblocked`, `--mac-st-nonsystem`).
