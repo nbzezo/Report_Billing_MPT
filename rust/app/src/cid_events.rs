@@ -225,6 +225,45 @@ impl EventCache {
     }
 }
 
+/// Tải đủ một ngày. Truy vấn chạm trần ROW_CAP là bị cắt (MPT trả dòng mới nhất trước, mất
+/// phần đầu ngày), nên tách theo loại; loại nào vẫn chạm trần thì tách tiếp theo từng routing.
+/// Dòng của truy vấn bị cắt vẫn giữ lại, nên không bao giờ ít hơn một truy vấn chung.
+/// Trả (sự kiện đã bỏ trùng, còn bị cắt không).
+// shortcut: tách tuần tự (POST đổi bộ lọc trong phiên MPT nên không chạy song song); login thấy
+// hàng trăm routing sẽ chậm vài phút mỗi ngày bị cắt — nếu vậy thì tách theo nửa ngày/CID.
+// Routing đã bị gỡ khỏi dropdown không tách được: vẫn có thể thiếu, ngày đó giữ cờ truncated.
+async fn fetch_day<F, Fut>(
+    mut fetch: F,
+    routing_ids: &[String],
+) -> Result<(Vec<Value>, bool), String>
+where
+    F: FnMut(String, &'static str) -> Fut,
+    Fut: std::future::Future<Output = Result<Vec<Value>, String>>,
+{
+    let mut out = fetch("0".into(), "0").await?;
+    if out.len() < ROW_CAP {
+        return Ok((dedup(out), false));
+    }
+    let mut truncated = false;
+    for kind in ["block", "reactive"] {
+        let rows = fetch("0".into(), kind).await?;
+        let capped = rows.len() >= ROW_CAP;
+        out.extend(rows);
+        if !capped {
+            continue;
+        }
+        if routing_ids.is_empty() {
+            truncated = true;
+        }
+        for id in routing_ids {
+            let rows = fetch(id.clone(), kind).await?;
+            truncated |= rows.len() >= ROW_CAP;
+            out.extend(rows);
+        }
+    }
+    Ok((dedup(out), truncated))
+}
+
 /// = sync(client, cache, days, progress): bổ sung ngày còn thiếu; hôm nay và hôm qua luôn tải lại.
 pub async fn sync(
     client: &mut MptClient,
@@ -240,38 +279,65 @@ pub async fn sync(
         .to_string();
     let todo: Vec<&String> = wanted
         .iter()
-        .filter(|d| cache.read_day(d).is_none() || **d >= force_from)
+        // Ngày từng bị cắt (bản cũ chưa tách truy vấn) cũng tải lại.
+        .filter(|d| {
+            **d >= force_from
+                || cache
+                    .read_day(d)
+                    .is_none_or(|r| crate::profiles::truthy(r.get("truncated")))
+        })
         .collect();
-    let mut truncated_days = Vec::new();
-    for (i, day) in todo.iter().enumerate() {
-        progress(i, todo.len(), day);
-        let page = client
-            .post_multipart(
-                "/routing/reports",
-                &[
-                    ("routing_id", "0"),
-                    ("cid", ""),
-                    ("type", "0"),
-                    ("from_day", day),
-                    ("to_day", day),
-                ],
-            )
-            .await?;
-        let rows = parse_report_rows(&page.text());
-        let truncated = rows.len() >= ROW_CAP;
-        cache.write_day(day, &dedup(rows), truncated)?;
-        if truncated {
-            truncated_days.push((*day).clone());
-        }
-    }
-    progress(todo.len(), todo.len(), "");
-    // Danh sách routing lỗi thì giữ bản cũ, không làm hỏng cả lần đồng bộ.
+    // Danh sách routing lấy trước: cần để tách ngày bị cắt. Lỗi thì giữ bản cũ.
     if let Ok(page) = client.get("/routing/reports", 60).await {
         let routings = parse_routing_options(&page.text());
         if !routings.is_empty() {
             let _ = cache.write_routings(&routings);
         }
     }
+    let routing_ids: Vec<String> = cache
+        .read_routings()
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|r| r.get("id").and_then(Value::as_str).map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    let client = &*client;
+    let mut truncated_days = Vec::new();
+    for (i, day) in todo.iter().enumerate() {
+        progress(i, todo.len(), day);
+        let fetch = |routing_id: String, kind: &'static str| {
+            let day = (*day).clone();
+            async move {
+                let page = client
+                    .post_multipart(
+                        "/routing/reports",
+                        &[
+                            ("routing_id", &routing_id),
+                            ("cid", ""),
+                            ("type", kind),
+                            ("from_day", &day),
+                            ("to_day", &day),
+                        ],
+                    )
+                    .await?;
+                // Hết phiên giữa chừng: báo lỗi, không ghi một ngày rỗng đè lên cache.
+                if page.is_login() {
+                    return Err(
+                        "Phiên MPT hết hạn khi tải lịch sử khoá số, hãy tải lại.".to_string()
+                    );
+                }
+                Ok(parse_report_rows(&page.text()))
+            }
+        };
+        let (events, truncated) = fetch_day(fetch, &routing_ids).await?;
+        cache.write_day(day, &events, truncated)?;
+        if truncated {
+            truncated_days.push((*day).clone());
+        }
+    }
+    progress(todo.len(), todo.len(), "");
     cache.prune(&day_range(WINDOW_DAYS, today));
     let routing_count = match cache.read_routings() {
         Value::Array(a) => a.len(),
@@ -301,5 +367,57 @@ mod tests {
         assert_eq!(rows[0]["cid"], "0912");
         assert_eq!(rows[1]["kind"], "reactive");
         assert_eq!(rows[1]["telco"], "");
+    }
+
+    /// MPT giả: 2 routing; R1 có 1.500 block + 2.500 reactive, R2 có 300 reactive.
+    /// Mỗi truy vấn trả tối đa ROW_CAP dòng.
+    fn fake_mpt(routing: &str, kind: &str) -> Vec<Value> {
+        let mut rows = Vec::new();
+        for (r, k, n) in [
+            ("1", "block", 1500),
+            ("1", "reactive", 2500),
+            ("2", "reactive", 300),
+        ] {
+            if (routing == "0" || routing == r) && (kind == "0" || kind == k) {
+                rows.extend((0..n).map(|i| json!({ "routing": r, "cid": i.to_string(), "ts": "t", "kind": k, "telco": "VT" })));
+            }
+        }
+        rows.truncate(ROW_CAP);
+        rows
+    }
+
+    #[tokio::test]
+    async fn truncated_day_is_split_by_kind_then_routing() {
+        let calls = std::cell::RefCell::new(Vec::new());
+        let fetch = |r: String, k: &'static str| {
+            calls.borrow_mut().push(format!("{r}/{k}"));
+            let rows = fake_mpt(&r, k);
+            async move { Ok(rows) }
+        };
+        let ids = vec!["1".to_string(), "2".to_string()];
+        let (events, truncated) = fetch_day(fetch, &ids).await.unwrap();
+        // R1 reactive 2.500 vẫn vượt trần khi hỏi riêng -> còn bị cắt, nhưng đã lấy đủ phần còn lại.
+        assert!(truncated);
+        assert_eq!(events.len(), 1500 + ROW_CAP + 300);
+        assert_eq!(
+            *calls.borrow(),
+            ["0/0", "0/block", "0/reactive", "1/reactive", "2/reactive"]
+        );
+
+        // Ngày không chạm trần: chỉ 1 truy vấn.
+        let small = |_: String, _: &'static str| async { Ok(vec![json!({ "cid": "1" })]) };
+        assert!(!fetch_day(small, &ids).await.unwrap().1);
+        // Không có danh sách routing: giữ dòng đã có, báo còn bị cắt.
+        let (events, truncated) = fetch_day(
+            |r, k| {
+                let rows = fake_mpt(&r, k);
+                async move { Ok(rows) }
+            },
+            &[],
+        )
+        .await
+        .unwrap();
+        assert!(truncated);
+        assert_eq!(events.len(), 1500 + ROW_CAP);
     }
 }

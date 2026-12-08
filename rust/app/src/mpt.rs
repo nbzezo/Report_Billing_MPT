@@ -35,7 +35,7 @@ impl Page {
         String::from_utf8_lossy(&self.body).into_owned()
     }
     /// = _is_login_page: trang HTML có ô đăng nhập, hoặc bị chuyển về /user.
-    fn is_login(&self) -> bool {
+    pub fn is_login(&self) -> bool {
         if !self.content_type.to_lowercase().contains("html") {
             return false;
         }
