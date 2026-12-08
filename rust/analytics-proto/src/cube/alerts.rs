@@ -421,8 +421,8 @@ pub fn compute(
             };
             if (acd_now - acd_base).abs() >= 20.0 && change.abs() >= 25.0 {
                 items.push(item(if change <= -50.0 { "red" } else { "yellow" },
-                    format!("Thời lượng cuộc kết nối {} bất thường", if change > 0.0 { "tăng" } else { "giảm" }),
-                    format!("Trung bình {}s → {}s/cuộc ({}{}%); {} cuộc kết nối ngày {last}, so với {} cuộc của {} ngày trước.",
+                    format!("Thời lượng cuộc nghe máy {} bất thường", if change > 0.0 { "tăng" } else { "giảm" }),
+                    format!("Trung bình {}s → {}s/cuộc ({}{}%); {} cuộc nghe máy ngày {last}, so với {} cuộc của {} ngày trước.",
                         to_fixed(acd_base, 0), to_fixed(acd_now, 0), sign(change), to_fixed(change, 1), today.connected, base.connected, prev_dates.len())));
             }
         }
@@ -437,7 +437,7 @@ pub fn compute(
                 && (rate_base == 0.0 || rate_now >= rate_base * 1.5)
             {
                 items.push(item(if delta >= 10.0 { "red" } else { "yellow" }, "Cuộc kết nối dưới 10 giây tăng bất thường",
-                    format!("{}% → {}% (+{} điểm %); {}/{} cuộc kết nối ngày {last}, so với {} ngày trước.",
+                    format!("{}% → {}% (+{} điểm %); {}/{} cuộc nghe máy ngày {last}, so với {} ngày trước.",
                         to_fixed(rate_base, 1), to_fixed(rate_now, 1), to_fixed(delta, 1), today.short, today.connected, prev_dates.len())));
             }
         }
@@ -450,9 +450,9 @@ pub fn compute(
         } else {
             "green"
         },
-        "Tỷ lệ kết nối tổng",
+        "Tỷ lệ nghe máy tổng",
         format!(
-            "Tỷ lệ kết nối: {}% ({connected}/{total})",
+            "Tỷ lệ nghe máy: {}% ({connected}/{total})",
             to_fixed(100.0 * overall_rate, 2)
         ),
     ));

@@ -29,7 +29,8 @@ fn account_param(p: &Map<String, Value>) -> Value {
 }
 /// Số dòng theo nguyên nhân kết thúc của bộ lọc đang xem: đếm trên cả khoảng mất 7-8 s với 3 triệu dòng,
 /// nên lật trang trong cùng bộ lọc dùng lại. Khóa có datasetKey (kèm revision dữ liệu) nên dữ liệu mới là khóa mới.
-static CAUSES: std::sync::Mutex<Vec<(String, Vec<(String, i64)>)>> = std::sync::Mutex::new(Vec::new());
+type CauseCounts = Vec<(String, i64)>;
+static CAUSES: std::sync::Mutex<Vec<(String, CauseCounts)>> = std::sync::Mutex::new(Vec::new());
 const CAUSES_CACHE: usize = 8;
 
 fn int_or(v: Option<&Value>, fallback: f64) -> f64 {

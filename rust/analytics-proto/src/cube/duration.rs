@@ -1,5 +1,6 @@
 //! = computeHangupDuration của dashboard-core.js: phân bổ duration theo hangup_cause,
-//! chia sẵn theo gateway × đầu số CID để UI lọc tại chỗ.
+//! chia sẵn theo gateway × đầu số CID để UI lọc tại chỗ. Mỗi dòng: [gw, đầu số, mã, giây, số cuộc, ...],
+//! giây = phần nguyên duration (âm = 0), tăng dần, chặn ở MAX_SEC (= "> 5 phút").
 
 use super::Counts;
 use crate::js;
@@ -8,19 +9,29 @@ use crate::table::{self, Table};
 use indexmap::IndexMap;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 type FxIndexMap<K, V> = IndexMap<K, V, FxBuildHasher>;
 
-const EDGES: [f64; 9] = [3.0, 6.0, 11.0, 21.0, 31.0, 46.0, 61.0, 121.0, 301.0];
+const MAX_SEC: u64 = 301;
 const BINS: [&str; 10] = [
-    "0–2s", "3–5s", "6–10s", "11–20s", "21–30s", "31–45s", "46–60s", "1–2 phút", "2–5 phút", "> 5 phút",
+    "0–2s",
+    "3–5s",
+    "6–10s",
+    "11–20s",
+    "21–30s",
+    "31–45s",
+    "46–60s",
+    "1–2 phút",
+    "2–5 phút",
+    "> 5 phút",
 ];
 
 pub fn hangup_duration(t: &Table, rows: &[u32]) -> Value {
     let mut gw: FxIndexMap<&str, ()> = FxIndexMap::default();
     let mut cs: FxIndexMap<String, Counts> = FxIndexMap::default();
     let mut cause_of: FxHashMap<u32, usize> = FxHashMap::default();
-    let mut cells: FxIndexMap<(usize, u8, usize), [u64; 10]> = FxIndexMap::default();
+    let mut cells: FxIndexMap<(usize, u8, usize), BTreeMap<u64, u64>> = FxIndexMap::default();
     for &r in rows {
         let i = r as usize;
         let h = t.text[table::HANGUP][i];
@@ -28,7 +39,11 @@ pub fn hangup_duration(t: &Table, rows: &[u32]) -> Value {
         let c = *cause_of.entry(h).or_insert_with(|| {
             let raw = if h == table::NONE { "" } else { t.str(h) };
             let up = js::trim(raw).to_uppercase();
-            let e = cs.entry(if up.is_empty() { "UNKNOWN".to_string() } else { up });
+            let e = cs.entry(if up.is_empty() {
+                "UNKNOWN".to_string()
+            } else {
+                up
+            });
             let k = e.index();
             e.or_default();
             k
@@ -36,8 +51,16 @@ pub fn hangup_duration(t: &Table, rows: &[u32]) -> Value {
         cs[c].add(t.conn[i]);
         let (g, _) = gw.insert_full(t.gateway(i), ());
         let d = t.num_or_zero(table::DURATION, i);
-        let b = EDGES.iter().take_while(|&&e| d >= e).count();
-        cells.entry((g, t.prefix[i], c)).or_insert([0; 10])[b] += 1;
+        let sec = if d > 0.0 {
+            (d.floor() as u64).min(MAX_SEC)
+        } else {
+            0
+        };
+        *cells
+            .entry((g, t.prefix[i], c))
+            .or_default()
+            .entry(sec)
+            .or_insert(0) += 1;
     }
     let mut g_names: Vec<(usize, &str)> = gw.keys().copied().enumerate().collect();
     g_names.sort_by(|a, b| js::utf16_cmp(a.1, b.1));
@@ -74,7 +97,7 @@ pub fn hangup_duration(t: &Table, rows: &[u32]) -> Value {
         p_new[*old as usize] = new;
     }
     let c_new = pos(cs.len(), &mut causes.iter().map(|x| x.0));
-    let mut out: Vec<(usize, usize, usize, &[u64; 10])> = cells
+    let mut out: Vec<(usize, usize, usize, &BTreeMap<u64, u64>)> = cells
         .iter()
         .map(|((g, p, c), n)| (g_new[*g], p_new[*p as usize], c_new[*c], n))
         .collect();
@@ -86,7 +109,7 @@ pub fn hangup_duration(t: &Table, rows: &[u32]) -> Value {
         "causes": causes.iter().map(|x| json!({ "cause": x.1, "group": x.2, "total": x.3 })).collect::<Vec<_>>(),
         "rows": out.iter().map(|(g, p, c, n)| {
             let mut v = vec![*g as u64, *p as u64, *c as u64];
-            v.extend_from_slice(&n[..]);
+            v.extend(n.iter().flat_map(|(s, k)| [*s, *k]));
             v
         }).collect::<Vec<_>>(),
     })
@@ -113,7 +136,8 @@ mod tests {
             )
             .unwrap_or_else(|e| panic!("{e}"));
         }
-        let mut t = Table::query(&db, "profile_id=?", &["p".to_string()]).unwrap_or_else(|e| panic!("{e}"));
+        let mut t =
+            Table::query(&db, "profile_id=?", &["p".to_string()]).unwrap_or_else(|e| panic!("{e}"));
         t.enrich(&[]);
         let all: Vec<u32> = (0..t.len() as u32).collect();
         hangup_duration(&t, &all)
@@ -144,10 +168,10 @@ mod tests {
         assert_eq!(
             v["rows"],
             json!([
-                [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-                [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
-                [0, 1, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
-                [0, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 1, 2, 1, 3, 1],
+                [0, 1, 0, 0, 1, 61, 1, 301, 1],
+                [0, 1, 2, 45, 1],
+                [0, 1, 3, 0, 1],
             ])
         );
     }

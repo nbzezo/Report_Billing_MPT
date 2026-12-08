@@ -114,10 +114,10 @@ pub fn hangup_group(raw: &str) -> Hangup {
 /// = classifyCall(rec); `duration`/`billsec` = Number(x || 0).
 pub fn classify(duration: f64, billsec: f64, hangup: Hangup) -> Conn {
     match hangup {
+        _ if billsec > 0.0 => Conn::Connected,
         Hangup::Rejected => Conn::CidBlocked,
         Hangup::NonSystem => Conn::NonSystem,
         Hangup::Fail => Conn::Fail,
-        _ if billsec > 0.0 => Conn::Connected,
         Hangup::Cancelled => Conn::Cancelled,
         Hangup::NoAnswer => Conn::NoAnswer,
         _ if duration > 0.0 => Conn::NoAnswer,
@@ -279,7 +279,7 @@ pub fn direction_class(raw: &str) -> u8 {
 }
 
 pub mod labels {
-    pub const CONNECTED: &str = "Kết nối";
+    pub const CONNECTED: &str = "Nghe máy";
     pub const NO_ANSWER: &str = "Không nghe";
     pub const FAIL: &str = "Lỗi";
 }
@@ -303,6 +303,10 @@ mod tests {
         );
         assert_eq!(
             classify(0.0, 5.0, hangup_group("CALL_REJECTED")),
+            Conn::Connected
+        );
+        assert_eq!(
+            classify(0.0, 0.0, hangup_group("CALL_REJECTED")),
             Conn::CidBlocked
         );
         assert_eq!(classify(3.0, 0.0, hangup_group("")), Conn::NoAnswer);

@@ -97,12 +97,13 @@
   --mac-st-fail:#FF3B30;
   --mac-st-fail-bg:#FFEBEA;
   --mac-st-fail-fg:#D70015;
-  --mac-st-cidblocked:#FF2D55;
-  --mac-st-cidblocked-bg:#FFEAEF;
-  --mac-st-cidblocked-fg:#D30F45;
-  --mac-st-nonsystem:#AF52DE;
-  --mac-st-nonsystem-bg:#F7EEFC;
-  --mac-st-nonsystem-fg:#8944AB;
+  /* Đợt D: đỏ chỉ dành cho Lỗi; CID bị khóa đỏ sẫm, Lỗi ngoài hệ thống xám ấm (nâu) để không lẫn với Lỗi/Hủy. */
+  --mac-st-cidblocked:#9E1B3B;
+  --mac-st-cidblocked-bg:#F8E8EC;
+  --mac-st-cidblocked-fg:#9E1B3B;
+  --mac-st-nonsystem:#A2845E;
+  --mac-st-nonsystem-bg:#F4EFE8;
+  --mac-st-nonsystem-fg:#76603F;
   --mac-dark-bg:#1E1E1E;
   --mac-dark-surface:#2A2A2C;
   --mac-dark-surface-2:#323234;
@@ -124,10 +125,10 @@
   --mac-dark-st-cancelled-fg:#C7C7CC;
   --mac-dark-st-fail:#FF453A;
   --mac-dark-st-fail-fg:#FF6961;
-  --mac-dark-st-cidblocked:#FF375F;
-  --mac-dark-st-cidblocked-fg:#FF6482;
-  --mac-dark-st-nonsystem:#BF5AF2;
-  --mac-dark-st-nonsystem-fg:#DA8FFF;
+  --mac-dark-st-cidblocked:#B4284A;
+  --mac-dark-st-cidblocked-fg:#FF8FA6;
+  --mac-dark-st-nonsystem:#AC8E68;
+  --mac-dark-st-nonsystem-fg:#D2B48C;
   --mac-dark-scale-volume-1:#1F3A5F;
   --mac-dark-scale-volume-2:#3A78C2;
   --mac-dark-scale-volume-3:#8EC5FF;
@@ -2504,8 +2505,8 @@ html[data-appearance=dark] body.adw:not(.dark){
   --st-noanswer:var(--mac-dark-st-noanswer);--st-noanswer-bg:rgba(255,159,10,.16);--st-noanswer-fg:var(--mac-dark-st-noanswer-fg);
   --st-cancelled:var(--mac-dark-st-cancelled);--st-cancelled-bg:rgba(152,152,157,.18);--st-cancelled-fg:var(--mac-dark-st-cancelled-fg);
   --st-fail:var(--mac-dark-st-fail);--st-fail-bg:rgba(255,69,58,.16);--st-fail-fg:var(--mac-dark-st-fail-fg);
-  --st-cidblocked:var(--mac-dark-st-cidblocked);--st-cidblocked-bg:rgba(255,55,95,.16);--st-cidblocked-fg:var(--mac-dark-st-cidblocked-fg);
-  --st-nonsystem:var(--mac-dark-st-nonsystem);--st-nonsystem-bg:rgba(191,90,242,.16);--st-nonsystem-fg:var(--mac-dark-st-nonsystem-fg);
+  --st-cidblocked:var(--mac-dark-st-cidblocked);--st-cidblocked-bg:rgba(180,40,74,.22);--st-cidblocked-fg:var(--mac-dark-st-cidblocked-fg);
+  --st-nonsystem:var(--mac-dark-st-nonsystem);--st-nonsystem-bg:rgba(172,142,104,.18);--st-nonsystem-fg:var(--mac-dark-st-nonsystem-fg);
 }
 html[data-appearance=dark] body.adw .alert-item{background:var(--surface-2);border-color:var(--border)}
 html[data-appearance=dark] body.adw .badge{border-color:var(--border)}
@@ -2684,3 +2685,62 @@ body.adw .cid-sample-warning{margin-bottom:8px;padding:8px 10px;border-left:3px 
 .cid-breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;align-items:start}
 .cid-breakdown-scroll{overflow-x:auto}
 #cidBdGatewayTable,#cidBdPrefixTable{grid-column:1/-1}
+
+/* Trang chú giải chỉ số (docs/jev-score-plan.md giai đoạn 2) */
+.glossary-link{margin:6px 12px 0 auto;display:block;font-size:12px}
+.glossary-list{display:grid;gap:10px;max-height:65vh;overflow:auto}
+.glossary-item{border:1px solid var(--line, var(--divider));border-radius:8px;padding:10px 12px}
+.glossary-item.is-relevant{border-color:var(--accent, var(--chart-answer-rate));box-shadow:inset 3px 0 0 var(--accent, var(--chart-answer-rate))}
+.glossary-item h4{margin:0 0 6px;font-size:14px}
+.glossary-term{font-weight:400;font-size:12px;color:var(--text-2, var(--dim))}
+.glossary-item dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0;font-size:13px}
+.glossary-item dt{font-weight:600;color:var(--text-2, var(--dim))}
+.glossary-item dd{margin:0}
+.report-howto{margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--text-2, var(--dim))}
+.report-howto b{font-weight:600;color:var(--text, inherit)}
+.report-stat-actions{display:flex;justify-content:flex-end;margin:4px 0 6px}
+.card:not(:has(table)) > .report-stat-actions,.card:not(:has(table)) .table-card-body > .report-stat-actions{display:none}
+.report-howto .glossary-link{display:inline;margin:0 0 0 4px;padding:0 4px;min-height:0;font-size:12px;vertical-align:baseline}
+
+/* Khung card thống nhất (docs/layout-proposal-2026-12.md §3.1–3.2): card cùng hàng cùng cao,
+   hàng chân Cách đọc · Chú giải neo đáy card biểu đồ, phạm vi luôn nằm dưới tiêu đề. */
+body.adw #reportGrid{align-items:stretch}
+body.adw #reportGrid>.chart-report-card{display:flex;flex-direction:column}
+body.adw #reportGrid>.chart-report-card>*{min-width:0}
+body.adw #reportGrid>.chart-report-card>[id^="chart_"]{flex:0 0 auto}
+.report-foot{display:flex;align-items:baseline;gap:12px;margin-top:auto;padding-top:8px}
+.report-foot>.report-howto{flex:1 1 auto;margin:0}
+.report-foot>.glossary-link{flex:0 0 auto;margin:0}
+.table-card-details>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+.table-card-details>summary::after{grid-column:2;grid-row:1/span 2}
+.table-card-details>summary>.report-scope-subtitle{grid-column:1;grid-row:2;margin:2px 0 0}
+
+/* KPI có bối cảnh + bảng tài khoản Tổng quan (docs/layout-proposal-2026-12.md §3.3–3.4). */
+.overview-kpi-card .kpi-trend{flex-basis:100%;display:flex;align-items:center;gap:10px;min-height:22px}
+.overview-kpi-card .kpi-delta{font-size:12px;font-weight:600;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.overview-kpi-card .kpi-delta:empty{display:none}
+.overview-kpi-card .kpi-spark svg{display:block;overflow:visible}
+.overview-kpi-card .kpi-spark polyline{fill:none;stroke:var(--text-3,var(--dim));stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.overview-kpi-card .kpi-spark circle{fill:var(--accent)}
+.overview-hotspot-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+body.adw #reportGrid table.overview-hotspot-table th,body.adw #reportGrid table.overview-hotspot-table td{position:static;background:transparent;box-shadow:none;padding:8px 10px;border-bottom:1px solid var(--divider);text-align:left;font-weight:400}
+body.adw #reportGrid table.overview-hotspot-table thead th{color:var(--text-2);font-size:12px;font-weight:600}
+body.adw #reportGrid table.overview-hotspot-table tbody th{font-weight:600;color:var(--text)}
+body.adw #reportGrid table.overview-hotspot-table tr>:first-child{padding-left:0}
+body.adw #reportGrid table.overview-hotspot-table tr>:last-child{padding-right:0}
+body.adw #reportGrid table.overview-hotspot-table tbody tr:last-child>*{border-bottom:0}
+body.adw #reportGrid table.overview-hotspot-table .num{text-align:right;white-space:nowrap}
+.hotspot-bar{display:inline-block;width:72px;height:6px;margin-right:8px;border-radius:3px;background:var(--surface-2);vertical-align:middle;overflow:hidden}
+.hotspot-bar>span{display:block;height:100%;background:var(--st-connected)}
+body.adw #reportGrid table.overview-hotspot-table tbody tr:hover{background:transparent}
+/* Bảng tài khoản chỉ là tóm tắt; CSV đầy đủ nằm ở bảng tài khoản tab Dữ liệu & Tài khoản. */
+#overviewHighlights > .report-stat-actions{display:none}
+
+/* Đợt C: tab Chẩn đoán kỹ thuật chỉ có báo cáo nội bộ, ẩn cả nút lẫn nhãn nhóm khi xem như khách hàng. */
+body.customer-view .tab-btn[data-tab="diag"],
+body.customer-view .sidebar-group:has(+ .tab-btn[data-tab="diag"]){display:none}
+
+/* Đợt D: các kiểm tra "Ổn" gom thành một dòng thu gọn dưới danh sách cảnh báo. */
+.alert-ok-group{margin:8px 0}
+.alert-ok-group>summary{cursor:pointer;padding:8px 10px;color:var(--text-2);font-size:13px;list-style-position:inside}
+.alert-ok-group>summary .badge{margin-right:6px}

@@ -14,13 +14,12 @@
 // Nhãn giao diện tập trung; giá trị nghiệp vụ (ví dụ connType) giữ nguyên.
 const UI_LABELS = Object.freeze({
   status: Object.freeze({
-    connected: 'Kết nối', noAnswer: 'Không nghe', cancelled: 'Hủy',
+    connected: 'Nghe máy', noAnswer: 'Không nghe', cancelled: 'Hủy',
     fail: 'Lỗi', cidBlocked: 'CID bị khóa', nonSystemFailure: 'Lỗi ngoài hệ thống', unknown: 'Không rõ'
   }),
   kpi: Object.freeze({
-    totalCalls: 'Tổng cuộc', connectRate: 'Tỷ lệ kết nối',
-    validAsr: 'ASR hợp lệ', totalMinutes: 'Tổng phút gọi',
-    connectExcludingFail: 'Tỷ lệ kết nối (trừ cuộc lỗi)',
+    totalCalls: 'Tổng cuộc', connectRate: 'Tỷ lệ nghe máy',
+    validAsr: 'Tỷ lệ nghe máy khi đổ chuông', totalMinutes: 'Tổng phút gọi',
     averageBillsec: 'Thời lượng tính cước TB',
     longestFailRun: 'Chuỗi lỗi dài nhất',
     medianRandomNumber: 'Trung vị số ngẫu nhiên (RN)',
@@ -254,6 +253,21 @@ function hangupCauseInfo(cause) {
   return HANGUP_CAUSE_INFO[String(cause || '').trim().toUpperCase()] || null;
 }
 
+// Bảng nhãn HIỂN THỊ (không đổi dữ liệu): mã nội bộ -> chữ cho khách. Dữ liệu, bộ lọc và parity Rust
+// vẫn dùng mã gốc; chỉ chỗ vẽ/ghi bảng gọi các hàm dưới đây.
+const PREFIX_LABELS = Object.freeze({
+  _024:'Cố định 024', _028:'Cố định 028', _099:'Gtel 099', _059:'Gtel 059',
+  _092:'Vietnamobile 092', _058:'Vietnamobile 058',
+  vbn_vt:'Di động Viettel', vbn_vina:'Di động VinaPhone', vbn_mobi:'Di động MobiFone', Other:'Khác'
+});
+function prefixLabel(key) { return PREFIX_LABELS[key] || String(key == null ? '' : key); }
+/** Tên ngắn tiếng Việt của mã kết thúc (bỏ phần giải thích trong ngoặc); mã lạ giữ nguyên. */
+function hangupLabel(cause) {
+  const info = hangupCauseInfo(cause);
+  if (info) return info.vi.replace(/\s*\([^)]*\)\s*$/, '');
+  return String(cause || '').trim() || 'Không rõ';
+}
+
 /** Đã nghe máy hay chưa — chỉ cần billsec > 0. */
 function isConnectedStrict(rec) {
   return Number(rec && rec.billsec || 0) > 0;
@@ -273,10 +287,11 @@ function classifyCall(rec) {
   const billsec = Number(rec.billsec || 0);
   const hangup = (rec.hangup_cause || "").toString().trim().toUpperCase();
 
+  // Có thời lượng tính cước là nghe máy, xét trước mã lỗi: tỷ lệ nghe máy, phút và cước cùng một tập cuộc.
+  if (billsec > 0) return "Connected";
   if (hangup === "CALL_REJECTED") return "CID_Blocked";
   if (NonSystemFailure_Hangup_cause.has(hangup)) return "Non-System Failure";
   if (Fail_Hangup_cause.has(hangup)) return "Fail";
-  if (billsec > 0) return "Connected";
   if (Cancelled_Hangup_cause.has(hangup)) return "Cancelled";
   if (NoAnswer_Hangup_cause.has(hangup)) return "No Answer";
   if (duration > 0) return "No Answer";
@@ -830,6 +845,108 @@ function computeCallCounts(rows){
   return counts;
 }
 
+// Trang Chú giải: một định nghĩa cho mỗi chỉ số. `match` dò trên tiêu đề card để nút "Chú giải"
+// của card đưa đúng mục lên đầu (giữ thứ tự mảng: chỉ số chính trước định nghĩa nền). Đổi công thức ở đây thì sửa cả hàm tính tương ứng.
+const METRIC_GLOSSARY = Object.freeze([
+  { id:'connectRate', name:'Tỷ lệ nghe máy', term:'Connect rate',
+    formula:'Nghe máy / Tổng cuộc',
+    denominator:'Mọi cuộc trong phạm vi lọc, kể cả lỗi, CID bị khóa, hủy và số không tồn tại',
+    example:'1.000 cuộc, 300 nghe máy → 30%.',
+    match:/tỷ lệ nghe máy(?! khi đổ chuông)|hiệu quả|nghe máy theo|nghe máy lần đầu|khung giờ|sức khỏe/i },
+  { id:'answerRate', name:'Tỷ lệ nghe máy khi đổ chuông', term:'ASR',
+    formula:'Nghe máy / (Nghe máy + Không nghe)',
+    denominator:'Chỉ cuộc đã đổ chuông tới thuê bao; bỏ lỗi, CID bị khóa, hủy, số không tồn tại và không rõ',
+    example:'300 nghe máy, 200 không nghe, 500 lỗi → 300 / 500 = 60%.',
+    match:/khi đổ chuông|trả lời/i },
+  { id:'answered', name:'Nghe máy', term:'Connected',
+    formula:'Cuộc có thời lượng tính cước lớn hơn 0 giây (billsec > 0)',
+    denominator:'Không áp dụng (đây là cách xếp một cuộc)',
+    example:'Cuộc kết thúc bằng mã lỗi nhưng có 12 giây tính cước vẫn là nghe máy, và 12 giây đó vào tổng phút và cước.',
+    match:/nghe máy|trạng thái/i },
+  { id:'statuses', name:'Nhóm trạng thái cuộc gọi', term:'connType',
+    formula:'Xét lần lượt: nghe máy (billsec > 0) → CID bị khóa (CALL_REJECTED) → Lỗi ngoài hệ thống (số không tồn tại, sai định dạng) → Lỗi (lỗi tuyến, mạng) → Hủy → Không nghe → còn lại: có thời gian đổ chuông là Không nghe, không có là Lỗi',
+    denominator:'Mỗi cuộc thuộc đúng một nhóm; tổng các nhóm bằng tổng cuộc',
+    example:'USER_BUSY, 0 giây tính cước → Không nghe.',
+    match:/trạng thái|lỗi|phễu|nguyên nhân/i },
+  { id:'failRate', name:'Tỷ lệ lỗi', term:'Fail rate',
+    formula:'Lỗi / Tổng cuộc',
+    denominator:'Mọi cuộc trong phạm vi lọc',
+    example:'1.000 cuộc, 80 lỗi → 8%. CID bị khóa và lỗi ngoài hệ thống có tỷ lệ riêng, không cộng vào đây.',
+    match:/lỗi|fail|rủi ro/i },
+  { id:'minutes', name:'Phút gọi', term:'billsec / 60',
+    formula:'Tổng thời lượng tính cước của mọi cuộc / 60',
+    denominator:'Không áp dụng; chỉ cuộc nghe máy có thời lượng tính cước nên cộng mọi cuộc hay chỉ cuộc nghe máy cho cùng một số',
+    example:'Ba cuộc 90 giây, 0 giây, 30 giây → 2 phút.',
+    match:/phút|thời lượng|lưu lượng/i },
+  { id:'billedMinutes', name:'Phút tính cước', term:'billed seconds',
+    formula:'Mỗi cuộc làm tròn lên theo block cước (block đầu, block tiếp) rồi cộng lại / 60',
+    denominator:'Không áp dụng',
+    example:'Block 6 giây + 1 giây: cuộc 4 giây tính 6 giây, cuộc 20 giây tính 20 giây. Vì làm tròn lên nên phút tính cước ≥ phút gọi.',
+    match:/cước|chi phí/i },
+  { id:'avgBillsec', name:'Thời lượng tính cước trung bình', term:'ACD',
+    formula:'Tổng thời lượng tính cước / Số cuộc nghe máy',
+    denominator:'Chỉ cuộc nghe máy',
+    example:'Hai cuộc nghe máy 60 giây và 120 giây, một cuộc không nghe → 90 giây.',
+    match:/thời lượng/i },
+  { id:'shortCall', name:'Tỷ lệ cuộc ngắn', term:'Short call rate',
+    formula:'Cuộc nghe máy dưới 10 giây / Cuộc nghe máy',
+    denominator:'Chỉ cuộc nghe máy',
+    example:'200 cuộc nghe máy, 30 cuộc dưới 10 giây → 15%.',
+    match:/ngắn/i },
+  { id:'concurrency', name:'Cuộc gọi đồng thời', term:'CCU',
+    formula:'Số cuộc diễn ra cùng một lúc; báo cáo lấy mức cao nhất trong từng khoảng thời gian',
+    denominator:'Không áp dụng. Mặc định chỉ tính cuộc nghe máy, từ lúc bắt đầu tới lúc kết thúc; chọn "chiếm kênh" thì tính thêm cuộc đổ chuông mà không nghe',
+    example:'Cuộc A 09:00:00–09:02:00 và cuộc B 09:01:00–09:03:00 → 2 cuộc đồng thời lúc 09:01:30.',
+    match:/đồng thời|kênh|tải/i },
+  { id:'hangupCause', name:'Nguyên nhân kết thúc', term:'hangup_cause',
+    formula:'Mã tổng đài ghi khi cuộc gọi kết thúc; báo cáo hiện tên tiếng Việt, mã gốc nằm trong phần chi tiết khi rê chuột',
+    denominator:'Không áp dụng',
+    example:'NORMAL_CLEARING = Kết thúc bình thường; USER_BUSY = Thuê bao bận; CALL_REJECTED = Cuộc gọi bị từ chối.',
+    match:/nguyên nhân/i },
+  { id:'ringTime', name:'Thời gian đổ chuông', term:'duration − billsec',
+    formula:'Tổng thời lượng cuộc gọi trừ thời lượng tính cước',
+    denominator:'Theo từng cuộc; báo cáo lấy trung vị và các phân vị',
+    example:'Cuộc dài 40 giây, tính cước 28 giây → đổ chuông 12 giây.',
+    match:/đổ chuông|chờ trả lời|chênh lệch thời lượng/i },
+  { id:'cid', name:'Số gọi ra (CID)', term:'Caller ID',
+    formula:'Số điện thoại hiện trên máy người nhận; mỗi CID có thể bị một nhà mạng khóa riêng',
+    denominator:'Không áp dụng',
+    example:'CID 0241234567 có thể đang bị Viettel khóa nhưng vẫn gọi VinaPhone bình thường.',
+    match:/\bCID\b|số gọi ra/i },
+  { id:'cidBlock', name:'Khóa số và mở lại', term:'Block / Reactive',
+    formula:'Khóa: hệ thống MPT gắn cờ CID nghi bị nhà mạng chặn. Mở lại: công cụ tự mở CID đó. Quá 24 giờ chưa mở lại thì cảnh báo đỏ, quá 48 giờ coi như số đã chết',
+    denominator:'Một lượt khóa = một CID với một nhà mạng, từ lúc khóa tới lúc mở lại',
+    example:'Khóa 09:00 thứ Hai, mở lại 15:00 cùng ngày → khóa 6 giờ.',
+    match:/khoá|khóa|hồi phục|phục hồi|chết|khả dụng/i },
+  { id:'recovery', name:'Thời gian hồi phục', term:'MTTR, Kaplan–Meier',
+    formula:'Trung vị thời gian từ lúc khóa tới lúc mở lại, tính cả các lượt chưa mở lại (ước lượng Kaplan–Meier) để không thiên về lượt mở nhanh',
+    denominator:'Mọi lượt khóa trong phạm vi lọc, kể cả lượt chưa mở lại',
+    example:'Nếu một nửa số lượt khóa đã mở lại sau 5 giờ thì thời gian hồi phục trung vị là 5 giờ.',
+    match:/hồi phục|phục hồi/i },
+  { id:'rn', name:'Khoảng cách dùng lại số gọi ra', term:'RN (Random Number)',
+    formula:'Số cuộc của cùng tài khoản xen giữa hai lần dùng lại cùng một số gọi ra',
+    denominator:'Bỏ lần đầu một số xuất hiện (chưa có khoảng cách)',
+    example:'Số A dùng ở cuộc thứ 1 và cuộc thứ 5 → khoảng cách 4. Càng nhỏ thì số bị quay vòng càng dày.',
+    match:/dùng lại|\bRN\b|quay vòng/i },
+  { id:'failStreak', name:'Chuỗi cuộc lỗi liên tiếp', term:'CF (Call Fail)',
+    formula:'Số cuộc Lỗi liền nhau trên cùng một số gọi ra, không xen cuộc thành công',
+    denominator:'Không áp dụng',
+    example:'Lỗi, Lỗi, Lỗi, Nghe máy → chuỗi dài 3.',
+    match:/chuỗi|\bCF\b/i },
+  { id:'gateway', name:'Gateway (tuyến gọi)', term:'routing',
+    formula:'Tuyến kết nối mà tài khoản dùng để gọi ra nhà mạng; cuộc gọi được gán Gateway qua bảng gán routing ↔ tài khoản',
+    denominator:'Chỉ cuộc đã gán được Gateway; độ phủ ghi ngay trên card',
+    example:'Tài khoản 101 gắn routing R1 thuộc Gateway GW-HN → mọi CID của R1 tính vào GW-HN.',
+    match:/gateway|tuyến/i },
+]);
+function glossaryForTitle(title){
+  const text = String(title || '');
+  return METRIC_GLOSSARY.filter(e => e.match.test(text)).map(e => e.id);
+}
+// Hai tỷ lệ chuẩn cho khách, mọi báo cáo dùng chung (trang Chú giải):
+//   Tỷ lệ nghe máy               = nghe máy / tổng cuộc               -> computeConnectRate
+//   Tỷ lệ nghe máy khi đổ chuông = nghe máy / (nghe máy + không nghe) -> computeASRExcludingFail
+// "Nghe máy" = billsec > 0 (classifyCall xếp Connected trước mọi mã lỗi), nên tử số khớp isConnectedStrict.
 function computeASRExcludingFail(rowsOrCounts){
   const counts = Array.isArray(rowsOrCounts) ? computeCallCounts(rowsOrCounts) : (rowsOrCounts||{});
   const connected = counts.Connected || 0;
@@ -842,16 +959,6 @@ function computeConnectRate(rowsOrCounts){
   const total = (counts.Fail||0) + (counts.CID_Blocked||0) + (counts['Non-System Failure']||0) + (counts['No Answer']||0) + (counts.Cancelled||0)
               + (counts.Connected||0) + (counts.Unknown||0);
   return total ? +((counts.Connected||0)/total*100).toFixed(2) : 0;
-}
-
-// Connected / (Tổng - Fail - CID_Blocked). Chỉ số này khác ASR hợp lệ bên trên:
-// mẫu số vẫn giữ No Answer, Cancelled và Unknown, chỉ loại lỗi hệ thống/CID.
-function computeConnectRateExcludingFail(rowsOrCounts){
-  const counts = Array.isArray(rowsOrCounts) ? computeCallCounts(rowsOrCounts) : (rowsOrCounts||{});
-  const total = (counts.Fail||0) + (counts.CID_Blocked||0) + (counts['Non-System Failure']||0) + (counts['No Answer']||0) + (counts.Cancelled||0)
-              + (counts.Connected||0) + (counts.Unknown||0);
-  const denominator = total - (counts.Fail||0) - (counts.CID_Blocked||0);
-  return denominator ? +((counts.Connected||0)/denominator*100).toFixed(2) : 0;
 }
 
 function computeBillsecMetrics(rows, shortThreshold=10){
@@ -948,7 +1055,7 @@ function aggregateOverview(rows){
       pct.NoAnswer  = +(counts['No Answer']/total*100).toFixed(2);
       pct.Cancelled = +(counts.Cancelled/total*100).toFixed(2);
       pct.Connected = +(counts.Connected/total*100).toFixed(2);
-    } const billsecMetrics = computeBillsecMetrics(rows); const answerRate = computeASRExcludingFail(counts); const connectRate = computeConnectRate(counts); const connectRateExcludingFail = computeConnectRateExcludingFail(counts); const destinationQuality = computeDestinationQualityMetrics(rows); return {counts,pct,totalMinutes: billsecMetrics.totalMinutes,totalCalls:total,answerRate,connectRate,connectRateExcludingFail,billsecMetrics,destinationQuality};
+    } const billsecMetrics = computeBillsecMetrics(rows); const answerRate = computeASRExcludingFail(counts); const connectRate = computeConnectRate(counts); const destinationQuality = computeDestinationQualityMetrics(rows); return {counts,pct,totalMinutes: billsecMetrics.totalMinutes,totalCalls:total,answerRate,connectRate,billsecMetrics,destinationQuality};
   });
 }
 
@@ -1087,8 +1194,8 @@ function computeOperationalAlerts(rows, precomputed){
       const change=acdBase?(acdNow/acdBase-1)*100:0;
       if(Math.abs(acdNow-acdBase)>=20 && Math.abs(change)>=25) items.push({
         level:change<=-50?'red':'yellow',
-        title:`Thời lượng cuộc kết nối ${change>0?'tăng':'giảm'} bất thường`,
-        desc:`Trung bình ${acdBase.toFixed(0)}s → ${acdNow.toFixed(0)}s/cuộc (${change>0?'+':''}${change.toFixed(1)}%); ${today.connected} cuộc kết nối ngày ${lastDate}, so với ${base.connected} cuộc của ${prevDates.length} ngày trước.`
+        title:`Thời lượng cuộc nghe máy ${change>0?'tăng':'giảm'} bất thường`,
+        desc:`Trung bình ${acdBase.toFixed(0)}s → ${acdNow.toFixed(0)}s/cuộc (${change>0?'+':''}${change.toFixed(1)}%); ${today.connected} cuộc nghe máy ngày ${lastDate}, so với ${base.connected} cuộc của ${prevDates.length} ngày trước.`
       });
     }
     if(today.connected>=100 && base.connected>=300){
@@ -1096,12 +1203,12 @@ function computeOperationalAlerts(rows, precomputed){
       const delta=rateNow-rateBase;
       if(today.short>=10 && delta>=5 && (!rateBase || rateNow>=rateBase*1.5)) items.push({
         level:delta>=10?'red':'yellow',title:'Cuộc kết nối dưới 10 giây tăng bất thường',
-        desc:`${rateBase.toFixed(1)}% → ${rateNow.toFixed(1)}% (+${delta.toFixed(1)} điểm %); ${today.short}/${today.connected} cuộc kết nối ngày ${lastDate}, so với ${prevDates.length} ngày trước.`
+        desc:`${rateBase.toFixed(1)}% → ${rateNow.toFixed(1)}% (+${delta.toFixed(1)} điểm %); ${today.short}/${today.connected} cuộc nghe máy ngày ${lastDate}, so với ${prevDates.length} ngày trước.`
       });
     }
   }
-  items.push({level:overallRate<0.25?'red':overallRate<0.35?'yellow':'green',title:'Tỷ lệ kết nối tổng',
-    desc:`Tỷ lệ kết nối: ${(100*overallRate).toFixed(2)}% (${connected}/${total})`});
+  items.push({level:overallRate<0.25?'red':overallRate<0.35?'yellow':'green',title:'Tỷ lệ nghe máy tổng',
+    desc:`Tỷ lệ nghe máy: ${(100*overallRate).toFixed(2)}% (${connected}/${total})`});
   items.push(invalidRatio>0.05
     ? {level:invalidRatio>0.12?'red':'yellow',title:'Dữ liệu có dấu hiệu kém',desc:`Tỷ lệ số đích không hợp lệ: ${(100*invalidRatio).toFixed(2)}%`}
     : {level:'green',title:'Chất lượng định dạng số đích',desc:`Tỷ lệ số không hợp lệ: ${(100*invalidRatio).toFixed(2)}%`});
@@ -1276,23 +1383,23 @@ function computeOperationalCommentary(cube, previous, thresholds){
 
   // --- Tóm tắt điều hành ---
   const connLevel = level(ov.connectRate, th.connectRate, true);
-  summary.push(`Tỷ lệ kết nối ${p(ov.connectRate)} trên ${int(total)} cuộc — ${connLevel==='bad'?`dưới ngưỡng nghiêm trọng ${p(th.connectRate.bad)}`:connLevel==='warn'?`dưới ngưỡng cảnh báo ${p(th.connectRate.warn)}`:`đạt ngưỡng (≥ ${p(th.connectRate.warn)})`}; ASR hợp lệ ${p(ov.answerRate)}.`);
+  summary.push(`Tỷ lệ nghe máy ${p(ov.connectRate)} trên ${int(total)} cuộc — ${connLevel==='bad'?`dưới ngưỡng nghiêm trọng ${p(th.connectRate.bad)}`:connLevel==='warn'?`dưới ngưỡng cảnh báo ${p(th.connectRate.warn)}`:`đạt ngưỡng (≥ ${p(th.connectRate.warn)})`}; Tỷ lệ nghe máy khi đổ chuông ${p(ov.answerRate)}.`);
   const failLevel = level(failRate, th.failRate, false);
   summary.push(`Tỷ lệ Fail ${p(failRate)}${failLevel==='bad'?` vượt ngưỡng nghiêm trọng ${p(th.failRate.bad)}`:failLevel==='warn'?` vượt ngưỡng cảnh báo ${p(th.failRate.warn)}`:', trong ngưỡng cho phép'}${cidRate?`; CID bị khóa chiếm ${p(cidRate)} tổng cuộc`:''}.`);
   if(failLevel!=='ok') act(failLevel==='bad'?0:1,'Rà soát nguyên nhân Fail theo Gateway/nhà mạng (mục Nguyên nhân kết thúc) và xử lý tuyến lỗi.');
-  if(connLevel!=='ok') act(connLevel==='bad'?0:1,'Tỷ lệ kết nối thấp: kiểm tra chất lượng danh sách số, khung giờ gọi và trạng thái CID.');
+  if(connLevel!=='ok') act(connLevel==='bad'?0:1,'Tỷ lệ nghe máy thấp: kiểm tra chất lượng danh sách số, khung giờ gọi và trạng thái CID.');
   if(cidRate>=5) act(0,`CID bị khóa chiếm ${p(cidRate)}: xoay/thay CID bị chặn và giảm tải gọi trên mỗi CID.`);
   else if(cidRate>=2) act(1,`CID bị khóa ${p(cidRate)}: theo dõi các CID bị từ chối nhiều.`);
   if(ov.billsecMetrics.connected){
-    summary.push(`Thời lượng trung bình mỗi cuộc kết nối ${UIFormat.seconds(ov.billsecMetrics.avgBillsecConnected)}; ${p(shortRate)} cuộc kết nối dưới 10 giây${shortRate>=30?' — cao, khách có thể dập máy sớm, nên xem lại kịch bản mở đầu':''}.`);
-    if(shortRate>=30) act(1,'Nhiều cuộc kết nối dưới 10 giây: xem lại kịch bản mở đầu và chất lượng âm thanh tuyến.');
+    summary.push(`Thời lượng trung bình mỗi cuộc nghe máy ${UIFormat.seconds(ov.billsecMetrics.avgBillsecConnected)}; ${p(shortRate)} cuộc nghe máy dưới 10 giây${shortRate>=30?' — cao, khách có thể dập máy sớm, nên xem lại kịch bản mở đầu':''}.`);
+    if(shortRate>=30) act(1,'Nhiều cuộc nghe máy dưới 10 giây: xem lại kịch bản mở đầu và chất lượng âm thanh tuyến.');
   }
   const prev = previous && previous.overview;
   if(prev && prev.totalCalls){
     const vol = prev.totalCalls ? (total/prev.totalCalls-1)*100 : 0;
     const dConn = ov.connectRate-prev.connectRate;
-    summary.push(`So với kỳ trước: lưu lượng ${vol>=0?'tăng':'giảm'} ${f1(Math.abs(vol))}%, tỷ lệ kết nối ${dConn>=0?'tăng':'giảm'} ${f1(Math.abs(dConn))} điểm %.`);
-    if(dConn<=-5) act(0,`Tỷ lệ kết nối giảm ${f1(-dConn)} điểm % so với kỳ trước: tìm ngày/tài khoản/nhà mạng bắt đầu giảm.`);
+    summary.push(`So với kỳ trước: lưu lượng ${vol>=0?'tăng':'giảm'} ${f1(Math.abs(vol))}%, tỷ lệ nghe máy ${dConn>=0?'tăng':'giảm'} ${f1(Math.abs(dConn))} điểm %.`);
+    if(dConn<=-5) act(0,`Tỷ lệ nghe máy giảm ${f1(-dConn)} điểm % so với kỳ trước: tìm ngày/tài khoản/nhà mạng bắt đầu giảm.`);
   }
 
   // --- Cảnh báo ---
@@ -1321,9 +1428,9 @@ function computeOperationalCommentary(cube, previous, thresholds){
       const half = Math.floor(days.length/2);
       const avg = list => { const t=list.reduce((s,r)=>s+r.total,0); return t?100*list.reduce((s,r)=>s+r.connected,0)/t:0; };
       const diff = avg(days.slice(-half))-avg(days.slice(0,half));
-      lines.push(Math.abs(diff)<2 ? 'Tỷ lệ kết nối ổn định giữa nửa đầu và nửa sau kỳ.'
-        : `Tỷ lệ kết nối nửa sau kỳ ${diff>0?'tăng':'giảm'} ${f1(Math.abs(diff))} điểm % so với nửa đầu.`);
-      if(diff<=-5) act(0,'Tỷ lệ kết nối đang giảm dần theo ngày: kiểm tra CID bị khóa và chất lượng tuyến gần đây.');
+      lines.push(Math.abs(diff)<2 ? 'Tỷ lệ nghe máy ổn định giữa nửa đầu và nửa sau kỳ.'
+        : `Tỷ lệ nghe máy nửa sau kỳ ${diff>0?'tăng':'giảm'} ${f1(Math.abs(diff))} điểm % so với nửa đầu.`);
+      if(diff<=-5) act(0,'Tỷ lệ nghe máy đang giảm dần theo ngày: kiểm tra CID bị khóa và chất lượng tuyến gần đây.');
     }
     const avgVol = rep.byDay.reduce((s,r)=>s+r.total,0)/rep.byDay.length;
     const odd = rep.byDay.filter(r=>avgVol>=50 && Math.abs(r.total-avgVol)>=avgVol*0.5);
@@ -1370,7 +1477,7 @@ function computeOperationalCommentary(cube, previous, thresholds){
   const telco = compareGroup(rep.byTelco.filter(r=>r.key!=='Unknown'),'nhà mạng');
   sections.byTelco = telco.lines || telco;
   if(telco.cid && telco.cid.length) act(0,`CID bị khóa cao ở nhà mạng ${names(telco.cid.slice(0,2))}: kiểm tra trạng thái CID theo nhà mạng.`);
-  if(telco.low && telco.low.length) act(1,`Kết nối thấp ở nhà mạng ${names(telco.low.slice(0,2))}: kiểm tra tuyến tới nhà mạng này.`);
+  if(telco.low && telco.low.length) act(1,`Tỷ lệ nghe máy thấp ở nhà mạng ${names(telco.low.slice(0,2))}: kiểm tra tuyến tới nhà mạng này.`);
   const gwList = rep.byGateway.filter(r=>r.key!=='(chưa gán)');
   if(gwList.length){
     const gw = compareGroup(gwList,'Gateway');
@@ -1435,7 +1542,7 @@ function computeOperationalInsights(cube, opts){
   const funnel = [
     {stage:'Tổng cuộc gọi', count:total},
     {stage:'Qua được mạng (không lỗi tuyến, không bị chặn, số tồn tại)', count:reachable},
-    {stage:'Khách nghe máy (kết nối)', count:connected},
+    {stage:'Khách nghe máy', count:connected},
     {stage:'Hội thoại thực (≥ 10 giây)', count:conversation}
   ].map((s,i,arr) => Object.assign(s, {pctOfTotal:pct(s.count,total),
     stepRate: i ? pct(s.count, arr[i-1].count) : 100, dropped: i ? arr[i-1].count - s.count : 0}));
@@ -1465,7 +1572,7 @@ function computeOperationalInsights(cube, opts){
     reachableConnectRate:100*reachableConnectRate,
     connectRateAfter: total ? pct(connected + recoverable*reachableConnectRate, total) : 0};
 
-  // ---------- Yếu tố tác động tới tỷ lệ kết nối ----------
+  // ---------- Yếu tố tác động tới tỷ lệ nghe máy ----------
   const minGroup = Math.max(30, Math.round(total*0.02));
   const dimNames = {byHour:'Khung giờ', byTelco:'Nhà mạng', byAccount:'Tài khoản', byGateway:'Gateway', byDay:'Ngày', byDirection:'Hướng gọi'};
   const drivers = Object.keys(dimNames).map(dim => {
@@ -1511,8 +1618,8 @@ function computeOperationalInsights(cube, opts){
         shortRate:pct(list.reduce((s,r)=>s+r.shortRate*r.connected/100,0),con), acd: con?list.reduce((s,r)=>s+r.acd*r.connected,0)/con:0}; };
     const A = agg(a), B = agg(b);
     trends = [
-      ['Lưu lượng/ngày','perDay',true,'vol'],['Tỷ lệ kết nối','connectRate',true,'pp'],['Tỷ lệ Fail','failRate',false,'pp'],
-      ['Tỷ lệ CID bị chặn','cidBlockedRate',false,'pp'],['Kết nối < 10 giây','shortRate',false,'pp'],['Thời lượng TB','acd',true,'rel']
+      ['Lưu lượng/ngày','perDay',true,'vol'],['Tỷ lệ nghe máy','connectRate',true,'pp'],['Tỷ lệ Fail','failRate',false,'pp'],
+      ['Tỷ lệ CID bị chặn','cidBlockedRate',false,'pp'],['Nghe máy < 10 giây','shortRate',false,'pp'],['Thời lượng TB','acd',true,'rel']
     ].map(([label,key,higherBetter,kind]) => {
       const from = A[key], to = B[key];
       const change = kind==='pp' ? to-from : (from ? (to/from-1)*100 : 0);
@@ -1540,7 +1647,7 @@ function computeOperationalInsights(cube, opts){
   const failRate = pct(c.Fail||0,total), cidRate = pct(c.CID_Blocked||0,total);
   const reach = rep.reach || {}, cidUsage = rep.cidUsage || {};
   const scorecard = [];
-  scorecard.push({area:'Tỷ lệ kết nối', value:p(ov.connectRate), grade:grade(ov.connectRate, th.connectRate.warn, th.connectRate.bad, true),
+  scorecard.push({area:'Tỷ lệ nghe máy', value:p(ov.connectRate), grade:grade(ov.connectRate, th.connectRate.warn, th.connectRate.bad, true),
     reason:`ngưỡng cảnh báo ${p(th.connectRate.warn)}, nghiêm trọng ${p(th.connectRate.bad)}`});
   scorecard.push({area:'Lỗi tuyến/hệ thống', value:p(failRate), grade:grade(failRate, th.failRate.warn, th.failRate.bad, false),
     reason:`ngưỡng cảnh báo ${p(th.failRate.warn)}, nghiêm trọng ${p(th.failRate.bad)}`});
@@ -1559,7 +1666,7 @@ function computeOperationalInsights(cube, opts){
       reason:`TB ${f1(reach.callsPerDestination)} cuộc/số đích; ${p(over)} cuộc dồn vào số gọi ≥ 5 lần chưa liên lạc được`});
   }
   scorecard.push({area:'Chất lượng hội thoại', value:`${p(ov.billsecMetrics.shortCallRate)} kết nối < 10 giây`,
-    grade:grade(ov.billsecMetrics.shortCallRate, 20, 35, false), reason:`thời lượng TB ${UIFormat.seconds(ov.billsecMetrics.avgBillsecConnected)}/cuộc kết nối`});
+    grade:grade(ov.billsecMetrics.shortCallRate, 20, 35, false), reason:`thời lượng TB ${UIFormat.seconds(ov.billsecMetrics.avgBillsecConnected)}/cuộc nghe máy`});
   const inv = ov.destinationQuality ? ov.destinationQuality.invalidDestinationRate : 0;
   const missing = (cube.columnHealth && cube.columnHealth.missing.length) || 0;
   scorecard.push({area:'Chất lượng dữ liệu', value:`${p(inv)} số đích không hợp lệ`,
@@ -1582,10 +1689,10 @@ function computeOperationalInsights(cube, opts){
     q.push(`Trong ${int(total)} cuộc, ${p(funnel[1].pctOfTotal)} qua được mạng, ${p(funnel[2].pctOfTotal)} được khách nghe máy và chỉ ${p(funnel[3].pctOfTotal)} thành hội thoại thực (≥ 10 giây).`);
     if(worstStep && worstStep.dropped) q.push(`Rơi nhiều nhất ở bước "${worstStep.stage}": mất ${int(worstStep.dropped)} cuộc (${p(100-worstStep.stepRate)} so với bước trước) — đây là nơi cần tập trung cải thiện trước.`);
     if(losses.length) q.push(`Trong ${int(lost)} cuộc không kết nối, nguyên nhân lớn nhất là ${losses[0].group.toLowerCase()} (${p(losses[0].shareOfLost)}): ${losses[0].meaning}. Phần kiểm soát được từ phía vận hành chiếm ${p(pct(controllable,lost))}.`);
-    if(potential.connections >= 10) q.push(`Ước tính: nếu khắc phục lỗi tuyến và CID bị chặn (${int(recoverable)} cuộc), có thể thêm khoảng ${int(potential.connections)} kết nối, đưa tỷ lệ kết nối từ ${p(ov.connectRate)} lên ~${p(potential.connectRateAfter)} (giả định các cuộc này kết nối như nhóm đã qua mạng, ${p(potential.reachableConnectRate)}).`);
+    if(potential.connections >= 10) q.push(`Ước tính: nếu khắc phục lỗi tuyến và CID bị chặn (${int(recoverable)} cuộc), có thể thêm khoảng ${int(potential.connections)} kết nối, đưa tỷ lệ nghe máy từ ${p(ov.connectRate)} lên ~${p(potential.connectRateAfter)} (giả định các cuộc này kết nối như nhóm đã qua mạng, ${p(potential.reachableConnectRate)}).`);
     if(stability){
-      q.push(stability.sd < 3 ? `Tỷ lệ kết nối ổn định giữa các ngày (độ lệch chuẩn ${f1(stability.sd)} điểm %).`
-        : `Tỷ lệ kết nối dao động mạnh giữa các ngày (độ lệch chuẩn ${f1(stability.sd)} điểm %) — vận hành chưa ổn định.`);
+      q.push(stability.sd < 3 ? `Tỷ lệ nghe máy ổn định giữa các ngày (độ lệch chuẩn ${f1(stability.sd)} điểm %).`
+        : `Tỷ lệ nghe máy dao động mạnh giữa các ngày (độ lệch chuẩn ${f1(stability.sd)} điểm %) — vận hành chưa ổn định.`);
       if(stability.outliers.length) q.push(`Ngày bất thường (lệch ≥ 2 độ lệch chuẩn): ${stability.outliers.map(x=>`${UIFormat.date(x.day)} ${p(x.rate)}`).join(', ')} — nên đối chiếu sự cố/thay đổi cấu hình trong các ngày này.`);
     }
   }
@@ -1593,12 +1700,12 @@ function computeOperationalInsights(cube, opts){
   if(worstStep && worstStep.stage.startsWith('Qua được mạng') && worstStep.dropped/Math.max(total,1) >= 0.1)
     act(0, `Bước qua mạng mất ${p(100-worstStep.stepRate)} cuộc: ưu tiên xử lý lỗi tuyến, CID bị chặn và số đích lỗi trước khi tối ưu kịch bản.`);
   if(worstStep && worstStep.stage.startsWith('Hội thoại') && worstStep.dropped/Math.max(connected,1) >= 0.3)
-    act(1, 'Nhiều cuộc kết nối dưới 10 giây: rà soát lời chào/kịch bản mở đầu và chất lượng âm thanh tuyến.');
+    act(1, 'Nhiều cuộc nghe máy dưới 10 giây: rà soát lời chào/kịch bản mở đầu và chất lượng âm thanh tuyến.');
 
   const dr = [];
   if(drivers.length){
     const top = drivers[0];
-    dr.push(`Yếu tố gây chênh lệch tỷ lệ kết nối lớn nhất là ${top.name.toLowerCase()} (độ lệch chuẩn ${f1(top.sd)} điểm %, chênh ${f1(top.spread)} điểm giữa ${top.best.key} ${p(top.best.rate)} và ${top.worst.key} ${p(top.worst.rate)}).`);
+    dr.push(`Yếu tố gây chênh lệch tỷ lệ nghe máy lớn nhất là ${top.name.toLowerCase()} (độ lệch chuẩn ${f1(top.sd)} điểm %, chênh ${f1(top.spread)} điểm giữa ${top.best.key} ${p(top.best.rate)} và ${top.worst.key} ${p(top.worst.rate)}).`);
     drivers.slice(1,3).forEach(d=>dr.push(`${d.name}: chênh ${f1(d.spread)} điểm (${d.best.key} ${p(d.best.rate)} → ${d.worst.key} ${p(d.worst.rate)}).`));
     const g = drivers.slice().sort((a,b)=>b.gain-a.gain)[0];
     if(g && g.gain >= 10) dr.push(`Nâng các nhóm ${g.name.toLowerCase()} kém lên mức trung bình sẽ thêm ~${int(g.gain)} kết nối — đòn bẩy lớn nhất tính theo số cuộc.`);
@@ -1606,9 +1713,9 @@ function computeOperationalInsights(cube, opts){
     if(weak.length) dr.push(`${weak.map(d=>d.name).join(', ')} gần như không tạo khác biệt (độ lệch chuẩn < 2 điểm) — không nên kỳ vọng cải thiện từ các yếu tố này.`);
     // Chỉ khuyến nghị khi chênh lệch đủ lớn (độ lệch chuẩn >= 3 điểm %).
     const actionable = top.sd >= 3;
-    if(actionable && top.dim==='byHour') act(1, `Tỷ lệ kết nối phụ thuộc mạnh vào khung giờ: dồn lưu lượng sang khung ${top.best.key}, giảm khung ${top.worst.key}.`);
-    else if(actionable && ['byGateway','byTelco'].includes(top.dim)) act(0, `${top.name} ${top.worst.key} kéo tỷ lệ kết nối xuống (${p(top.worst.rate)}): kiểm tra tuyến/nhà mạng này trước.`);
-    else if(actionable && top.dim==='byAccount') act(1, `Tài khoản ${top.worst.key} có tỷ lệ kết nối thấp nhất (${p(top.worst.rate)}): rà soát danh sách số và cấu hình quay số của tài khoản này.`);
+    if(actionable && top.dim==='byHour') act(1, `Tỷ lệ nghe máy phụ thuộc mạnh vào khung giờ: dồn lưu lượng sang khung ${top.best.key}, giảm khung ${top.worst.key}.`);
+    else if(actionable && ['byGateway','byTelco'].includes(top.dim)) act(0, `${top.name} ${top.worst.key} kéo tỷ lệ nghe máy xuống (${p(top.worst.rate)}): kiểm tra tuyến/nhà mạng này trước.`);
+    else if(actionable && top.dim==='byAccount') act(1, `Tài khoản ${top.worst.key} có tỷ lệ nghe máy thấp nhất (${p(top.worst.rate)}): rà soát danh sách số và cấu hình quay số của tài khoản này.`);
   }else dr.push('Chưa đủ nhóm có mẫu lớn để xác định yếu tố tác động.');
   notes.drivers = dr;
 
@@ -1670,7 +1777,8 @@ function computeCidReportAnalysis(input){
   if(!timeline || !(timeline.intervals||[]).length) return null;
   const p = v => UIFormat.pct(v,1), int = v => UIFormat.int(v), h = min => min==null ? '—' : UIFormat.dec(min/60,1)+' giờ';
   const mttr = computeBlockMttr(timeline);
-  const byTelco = mttr.byTelco.map(b=>({telco:b.telco, blocks:b.total, recovered:b.recovered, mttrH:b.mttrMin==null?null:+(b.mttrMin/60).toFixed(1),
+  const byTelco = mttr.byTelco.map(b=>({telco:b.telco, blocks:b.total, recovered:b.recovered, mttrH:b.kmMedianMin==null?null:+(b.kmMedianMin/60).toFixed(1), // trung vị KM: tính cả ca chưa mở lại; null = quá nửa chưa mở lại
+   
     presumedDead:b.presumedDead, deadPct:b.total?+(100*b.presumedDead/b.total).toFixed(1):0}));
   const pressure = computeBlockPressure(i.events||[]);
   const ma = pressure.ma7.filter(v=>v!=null);
@@ -1680,7 +1788,7 @@ function computeCidReportAnalysis(input){
   const re24 = all && all.windows.find(w=>w.hour===24);
   const out = {
     mttr:{count:mttr.count, recovered:mttr.recovered, stillBlocked:i.currentPaused!=null?i.currentPaused:mttr.stillBlocked,
-      presumedDead:mttr.presumedDead, atRiskNotDead:mttr.atRiskNotDead, p50H:mttr.p50==null?null:+(mttr.p50/60).toFixed(1),
+      presumedDead:mttr.presumedDead, atRiskNotDead:mttr.atRiskNotDead, p50H:mttr.kmMedianMin==null?null:+(mttr.kmMedianMin/60).toFixed(1),
       p90H:mttr.p90==null?null:+(mttr.p90/60).toFixed(1), recoveredAfterWarnPct:+mttr.recoveredAfterWarnPct.toFixed(1)},
     byTelco,
     pressure:{peak:pressure.peak, peakDay:pressure.peakDay, mean:+pressure.mean.toFixed(1), quietDays:pressure.quietDays,
@@ -1703,10 +1811,14 @@ function computeCidReportAnalysis(input){
   // Suy luận
   const f = [], actions = [];
   f.push(`Lịch sử khóa: ${int(mttr.count)} lượt khóa, ${int(mttr.recovered)} đã mở lại; hiện ${int(out.mttr.stillBlocked)} CID đang bị khóa, ${int(mttr.presumedDead)} lượt quá 48h chưa mở lại (coi như nhà mạng đã khóa hẳn).`);
-  if(mttr.p50!=null) f.push(`Thời gian hồi phục trung vị ${h(mttr.p50)}, P90 ${h(mttr.p90)}${mttr.p90!=null&&mttr.p50&&mttr.p90>mttr.p50*5?' — phân bố hai cực: hoặc mở lại nhanh hoặc gần như không bao giờ, nên ca đã quá 24h ít khả năng tự hồi phục':''}. ${mttr.recoveredAfterWarnPct>=5 ? `${p(mttr.recoveredAfterWarnPct)} ca đã quá 24h vẫn mở lại, vì vậy không nên chốt cứng mốc 24h.` : mttr.atRisk ? 'Hầu như không ca nào quá 24h còn mở lại — có thể coi CID khóa quá 24h là đã mất và thay ngay.' : 'Chưa có ca nào bị khóa quá 24h.'}`);
-  const worstT = byTelco.filter(b=>b.blocks>=10).sort((a,b)=>(b.mttrH||0)-(a.mttrH||0));
-  if(worstT.length>=2 && worstT[0].mttrH && worstT[worstT.length-1].mttrH && worstT[0].mttrH >= 2*worstT[worstT.length-1].mttrH){
-    f.push(`Nhà mạng ${worstT[0].telco} là điểm nghẽn: hồi phục TB ${UIFormat.dec(worstT[0].mttrH,1)} giờ, gấp ${UIFormat.dec(worstT[0].mttrH/worstT[worstT.length-1].mttrH,1)} lần ${worstT[worstT.length-1].telco}; ${int(worstT[0].presumedDead)} lượt chết.`);
+  if(mttr.p50!=null) f.push(`Thời gian hồi phục trung vị ${mttr.kmMedianMin==null?'chưa xác định (quá nửa số lượt khoá chưa mở lại)':h(mttr.kmMedianMin)}, P90 ca đã mở lại ${h(mttr.p90)}${mttr.p90!=null&&mttr.p50&&mttr.p90>mttr.p50*5?' — phân bố hai cực: hoặc mở lại nhanh hoặc gần như không bao giờ, nên ca đã quá 24h ít khả năng tự hồi phục':''}. ${mttr.recoveredAfterWarnPct>=5 ? `${p(mttr.recoveredAfterWarnPct)} ca đã quá 24h vẫn mở lại, vì vậy không nên chốt cứng mốc 24h.` : mttr.atRisk ? 'Hầu như không ca nào quá 24h còn mở lại — có thể coi CID khóa quá 24h là đã mất và thay ngay.' : 'Chưa có ca nào bị khóa quá 24h.'}`);
+  // mttrH null = quá nửa số lượt chưa mở lại: đó là nhà mạng TỆ nhất, không phải tốt nhất (không được coi như 0).
+  const slow = b=> b.mttrH==null ? Infinity : b.mttrH;
+  const worstT = byTelco.filter(b=>b.blocks>=10).sort((a,b)=>slow(b)-slow(a));
+  const bestT = worstT[worstT.length-1];
+  if(worstT.length>=2 && bestT.mttrH && slow(worstT[0]) >= 2*bestT.mttrH){
+    const worstText = worstT[0].mttrH==null ? 'quá nửa số lượt khoá chưa mở lại' : `hồi phục trung vị ${UIFormat.dec(worstT[0].mttrH,1)} giờ, gấp ${UIFormat.dec(worstT[0].mttrH/bestT.mttrH,1)} lần ${bestT.telco}`;
+    f.push(`Nhà mạng ${worstT[0].telco} là điểm nghẽn: ${worstText}; ${int(worstT[0].presumedDead)} lượt chết.`);
     actions.push({priority:0, text:`Xử lý riêng nhà mạng ${worstT[0].telco}: hồi phục chậm nhất và nhiều số chết nhất — cân nhắc giảm tải/giãn tần suất trên ${worstT[0].telco}.`});
   }
   if(out.pressure.trendFrom!=null && out.pressure.trendTo!=null && Math.abs(out.pressure.trendTo-out.pressure.trendFrom)>=Math.max(2,out.pressure.trendFrom*0.3))
@@ -1729,7 +1841,7 @@ function computeCidReportAnalysis(input){
       actions.push({priority:0, text:`Cho bộ quay số loại các CID đã khóa quá 48h: ${int(L.wastedCalls)} cuộc đang bị phí vào số chết.`});
     }else f.push('Không có cuộc gọi nào quay vào CID đã chết trong phạm vi lọc.');
     if(out.leaks && out.leaks.inClosedCalls>=30 && out.leaks.inClosedRate!=null && out.leaks.outsideRate!=null)
-      f.push(`Cuộc gọi trong khoảng bị khóa nhưng sau đó đã mở lại có tỷ lệ kết nối ${p(out.leaks.inClosedRate)} (nền ${p(out.leaks.outsideRate)}) — lượt khóa có mở lại gần như không chặn cuộc gọi, chỉ lượt khóa không mở lại mới gây mất kết nối.`);
+      f.push(`Cuộc gọi trong khoảng bị khóa nhưng sau đó đã mở lại có tỷ lệ nghe máy ${p(out.leaks.inClosedRate)} (nền ${p(out.leaks.outsideRate)}) — lượt khóa có mở lại gần như không chặn cuộc gọi, chỉ lượt khóa không mở lại mới gây mất kết nối.`);
     if(out.worstGateways.length) f.push(`Gateway có tỷ lệ khóa chưa mở lại cao nhất: ${out.worstGateways.slice(0,3).map(g=>`${g.name} (${p(g.stillBlockedPct)} của ${int(g.blocks)} lượt)`).join(', ')}.`);
     if(out.worstAccounts.length) f.push(`Tài khoản có tỷ lệ khóa chưa mở lại cao nhất: ${out.worstAccounts.slice(0,3).map(g=>`${g.name} (${p(g.stillBlockedPct)} của ${int(g.blocks)} lượt)`).join(', ')}.`);
     const urgent = out.queue.filter(x=>x.priority==='Khẩn cấp');
@@ -1749,8 +1861,9 @@ function aggByPrefix(rows){
 	rows.forEach(r=>{ 
 		const p=r.prefix||'Other'; 
 			if (p === 'Other') return; // bỏ trường hợp Other khỏi kết quả
-		out[p]=out[p]||{Fail:0,CID_Blocked:0,'Non-System Failure':0,'No Answer':0,Cancelled:0,Connected:0,total:0};
+		out[p]=out[p]||{Fail:0,CID_Blocked:0,'Non-System Failure':0,'No Answer':0,Cancelled:0,Connected:0,total:0,connectedBillsec:0};
 		out[p][r.connType]=(out[p][r.connType]||0)+1; out[p].total++;
+		if (r.connType === 'Connected') out[p].connectedBillsec += Number(r.billsec || 0);
 		}); 
 	return out; 
 	
@@ -1781,6 +1894,110 @@ function minutesPerDay(rows){
 // ---------- buildCube: dựng dữ liệu tổng hợp gọn cho dashboard ----------
 // Milestone 1c: mới phủ phần 'overview' + renderCommon. Các tab khác bổ sung sau.
 // params: {startDate,endDate,account,startTime,endTime} (account: 'all' | mảng id)
+/**
+ * Tổng hợp cho các card trước đây vẽ từ mẫu dòng ở luồng chính (tối đa MAIN_ROW_CAP dòng),
+ * nay tính trên toàn bộ dòng đã lọc trong cube (docs/jev-score-plan.md giai đoạn 5).
+ * Bản Rust: rust/analytics-proto/src/cube/dist.rs — sửa một bên phải sửa bên kia.
+ *  - direction: số cuộc theo chiều gọi (normalizeCallDirection).
+ *  - byDay [ngày, tổng, nghe máy, không nghe]; byHour ['ngày HH', …]: tỷ lệ nghe máy theo thời gian.
+ *  - billsecHist[s] = số cuộc có thời lượng tính cước s giây (1..CALL_DIST_MAX_SEC), billsecOver = phần lớn hơn.
+ *  - funnel: tổng, có tính cước (isConnectedStrict), tính cước ≥ 30 giây.
+ *  - shortCalls: cuộc nghe máy dưới từng ngưỡng, tổng và theo tài khoản [acc, nghe máy, <5, <10, <15, <20, <30].
+ *  - answerDelay: phân vị 50/90/95 của (tổng thời lượng − tính cước) theo nhà mạng, cuộc nghe máy.
+ *  - errorCombos [nguyên nhân, nhà mạng, đầu số, nhóm, số cuộc] cho nhóm Lỗi / CID bị khóa / Lỗi ngoài hệ thống.
+ *  - failCauses: mỗi nguyên nhân của nhóm Lỗi: số cuộc, có thuộc Fail_Hangup_cause, số tài khoản và số đích riêng.
+ */
+const CALL_DIST_MAX_SEC = 600;
+const CALL_DIST_SHORT = [5, 10, 15, 20, 30];
+const CALL_DIST_COMPLETED_SEC = 30;
+const CALL_DIST_ERROR_TYPES = new Set(['Fail', 'CID_Blocked', 'Non-System Failure']);
+function __pctSorted(sorted, p) {
+  if (!sorted.length) return null;
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))];
+}
+function computeCallDistributions(rows) {
+  const direction = { Inbound: 0, Outbound: 0, Unknown: 0 };
+  const byDay = new Map(), byHour = new Map();
+  const billsecHist = new Array(CALL_DIST_MAX_SEC + 1).fill(0);
+  let billsecOver = 0;
+  const funnel = { total: 0, connected: 0, completed: 0, completedSec: CALL_DIST_COMPLETED_SEC };
+  const shortAll = CALL_DIST_SHORT.map(() => 0);
+  let shortConnected = 0;
+  const shortByAcc = new Map(), delays = new Map(), combos = new Map(), fail = new Map();
+  let failTotal = 0;
+  const bump = (map, key, conn) => {
+    let v = map.get(key);
+    if (!v) map.set(key, v = [key, 0, 0, 0]);
+    v[1]++;
+    if (conn === 'Connected') v[2]++; else if (conn === 'No Answer') v[3]++;
+  };
+  for (const r of rows || []) {
+    const conn = r.connType;
+    direction[normalizeCallDirection(r)]++;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(r.date)) {
+      bump(byDay, r.date, conn);
+      const h = parseInt(r.hour, 10);
+      if (h >= 0 && h <= 23) bump(byHour, r.date + ' ' + String(h).padStart(2, '0'), conn);
+    }
+    const billsec = Number(r.billsec || 0);
+    funnel.total++;
+    if (billsec > 0) {
+      funnel.connected++;
+      if (billsec >= CALL_DIST_COMPLETED_SEC) funnel.completed++;
+      if (billsec > CALL_DIST_MAX_SEC) billsecOver++; else billsecHist[Math.ceil(billsec)]++;
+    }
+    if (conn === 'Connected') {
+      const acc = String(r.account_id || 'Unknown');
+      let a = shortByAcc.get(acc);
+      if (!a) shortByAcc.set(acc, a = [acc, 0, ...CALL_DIST_SHORT.map(() => 0)]);
+      a[1]++; shortConnected++;
+      CALL_DIST_SHORT.forEach((t, k) => { if (billsec < t) { a[k + 2]++; shortAll[k]++; } });
+      const delay = Number(r.duration || 0) - billsec;
+      if (delay >= 0) {
+        const tel = String(r.telco || 'Unknown');
+        let d = delays.get(tel);
+        if (!d) delays.set(tel, d = []);
+        d.push(delay);
+      }
+    }
+    if (CALL_DIST_ERROR_TYPES.has(conn)) {
+      const cause = String(r.hangup_cause || '').trim().toUpperCase() || 'UNKNOWN';
+      const telco = String(r.telco || 'Unknown'), prefix = String(r.prefix || 'Other');
+      const k = cause + '\u0000' + telco + '\u0000' + prefix + '\u0000' + conn;
+      let c = combos.get(k);
+      if (!c) combos.set(k, c = [cause, telco, prefix, conn, 0]);
+      c[4]++;
+    }
+    if (conn === 'Fail') {
+      failTotal++;
+      const cause = String(r.hangup_cause || '').trim().toUpperCase();
+      let f = fail.get(cause);
+      if (!f) fail.set(cause, f = { cause, network: Fail_Hangup_cause.has(cause), count: 0, accs: new Set(), dests: new Set() });
+      f.count++;
+      const acc = String(r.account_id || r.account_name || '').trim(); if (acc) f.accs.add(acc);
+      const dn = String(r.destination_number || '').trim(); if (dn) f.dests.add(dn);
+    }
+  }
+  const sortedRows = map => Array.from(map.values()).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  const answerDelay = Array.from(delays.keys()).sort().map(tel => {
+    const s = delays.get(tel).sort((a, b) => a - b);
+    return { tel, n: s.length, p50: __pctSorted(s, 0.5), p90: __pctSorted(s, 0.9), p95: __pctSorted(s, 0.95) };
+  });
+  return {
+    direction,
+    byDay: sortedRows(byDay),
+    byHour: sortedRows(byHour),
+    billsecHist, billsecOver, funnel,
+    shortCalls: { thresholds: CALL_DIST_SHORT.slice(), connected: shortConnected, all: shortAll, byAccount: Array.from(shortByAcc.values()) },
+    answerDelay,
+    errorCombos: Array.from(combos.values()),
+    failCauses: {
+      total: failTotal,
+      causes: Array.from(fail.values()).map(f => ({ cause: f.cause, network: f.network, count: f.count, accounts: f.accs.size, destinations: f.dests.size }))
+    }
+  };
+}
+
 function buildCube(enrichedRows, params, aggregates = {}) {
   params = params || {};
   // A report refresh only needs the common KPIs plus the tab the user can see.
@@ -1857,6 +2074,8 @@ function buildCube(enrichedRows, params, aggregates = {}) {
       dailyPrefixStats
     });
   }
+  // Phân bố dùng chung cho Tổng quan / Chất lượng / Vận hành (trước đây tính trên mẫu ở luồng chính).
+  if (wants('common') || wants('overview') || wants('quality') || wants('time')) result.callDist = computeCallDistributions(rows);
   // --- Chất lượng ---
   if (wants('quality')) Object.assign(result, {
     byPrefix: aggByPrefix(rows),
@@ -2352,10 +2571,8 @@ function computeAccountKPIs(rows){
   });
   const arr = Object.values(map).map(m=>{
     const asr = (m.connected + m.noans) === 0 ? 0 : (m.connected/(m.connected+m.noans)*100);
-    const nonFail = m.total - m.fail - m.cidBlocked;
-    const connectRateExcludingFail = nonFail===0 ? 0 : (m.connected/nonFail*100);
     const failPct = m.total===0 ? 0 : (m.fail/m.total*100);
-    return {...m, asr, connectRateExcludingFail:+connectRateExcludingFail.toFixed(2), failPct, minutes:+m.minutes.toFixed(2)};
+    return {...m, asr, failPct, minutes:+m.minutes.toFixed(2)};
   });
   return arr;
 }
@@ -2381,12 +2598,17 @@ function computeTopDest(rows){
   return arr;
 }
 
+// Đếm SỐ ĐÍCH riêng biệt theo nhà mạng (không phải số cuộc), bỏ số rỗng. Bản Rust: cube/basic.rs dest_telco_share.
 function aggDestTelcoShare(rows){
-  const map = {}; let total=0;
-  rows.forEach(r=>{ const tel = String(r.telco||'Unknown'); map[tel]=(map[tel]||0)+1; total++; });
-  const arr = Object.keys(map).map(t=> ({tel:t, count:map[t]}));
+  const map = {};
+  rows.forEach(r=>{
+    const dn = String(r.destination_number||'').trim(); if(!dn) return;
+    const tel = String(r.telco||'Unknown');
+    (map[tel] || (map[tel] = new Set())).add(dn);
+  });
+  const arr = Object.keys(map).map(t=> ({tel:t, count:map[t].size}));
   arr.sort((a,b)=> b.count - a.count);
-  return {data:arr, total};
+  return {data:arr, total:arr.reduce((s,x)=> s+x.count, 0)};
 }
 
 function aggTelcoConnBreakdown(rows){
@@ -2526,10 +2748,9 @@ function computeAgentPerf(rows){
   return Object.values(out).map(a=>{
     const rate = a.tot? a.con/a.tot : 0;
     const asr = (a.con+a.noans) ? a.con/(a.con+a.noans) : 0;
-    const connectExclFailRate = (a.tot-a.fail-a.cidBlocked) ? a.con/(a.tot-a.fail-a.cidBlocked) : 0;
     const avgCon = a.conCnt? a.conBillsec/a.conCnt : 0;
     const shortRate = a.conCnt ? a.shortCalls/a.conCnt : 0;
-    return {...a, rate, asr, connectExclFailRate, minutes: a.billsec/60, avgCon, shortRate};
+    return {...a, rate, asr, minutes: a.billsec/60, avgCon, shortRate};
   });
 
   });
@@ -2606,7 +2827,6 @@ function computeGatewayByAccount(rows){
       minutes: +(m.billsec/60).toFixed(2),
       connectRate: m.total ? +(m.connected/m.total*100).toFixed(2) : 0,
       asr: (m.connected+m.noans) ? +(m.connected/(m.connected+m.noans)*100).toFixed(2) : 0,
-      connectExclFailRate: (m.total-m.fail-m.cidBlocked) ? +(m.connected/(m.total-m.fail-m.cidBlocked)*100).toFixed(2) : 0,
       failPct: m.total ? +(m.fail/m.total*100).toFixed(2) : 0,
       cidBlockedPct: m.total ? +(m.cidBlocked/m.total*100).toFixed(2) : 0
     })).sort((a,b)=> String(a.account_id).localeCompare(String(b.account_id)) || (b.total - a.total));
@@ -2650,7 +2870,6 @@ function computeGatewayFail(rows){
       minutes: +(m.billsec/60).toFixed(2),
       connectRate: m.total ? +(m.connected/m.total*100).toFixed(2) : 0,
       asr: (m.connected+m.noans) ? +(m.connected/(m.connected+m.noans)*100).toFixed(2) : 0,
-      connectExclFailRate: (m.total-m.fail-m.cidBlocked) ? +(m.connected/(m.total-m.fail-m.cidBlocked)*100).toFixed(2) : 0,
       failPct: m.total ? +(m.fail/m.total*100).toFixed(2) : 0
     })).sort((a,b)=> b.failPct - a.failPct || b.total - a.total);
     return { rows: rows_, coverage: { total, matched, pct: total ? +(matched/total*100).toFixed(2) : 0 } };
@@ -2708,7 +2927,7 @@ function computeGatewayMinutes(rows){
         connected: m.connected,
         minutes: +(m.billsec/60).toFixed(2),
         minutesShare: totalBillsec ? +(m.billsec/totalBillsec*100).toFixed(2) : 0,
-        // ACD: thời lượng trung bình của cuộc đã kết nối (giây).
+        // ACD: thời lượng trung bình của cuộc đã nghe máy (giây).
         acdSec: m.connected ? +(m.billsec/m.connected).toFixed(1) : 0,
         activeDays,
         minutesPerDay: activeDays ? +(m.billsec/60/activeDays).toFixed(2) : 0,
@@ -3002,10 +3221,13 @@ function computeAttemptStats(rows) {
 
 /**
  * Phân bổ duration theo hangup_cause, chia sẵn theo gateway × đầu số CID để UI lọc
- * mà không gọi lại worker. rows: [gatewayIdx, prefixIdx, causeIdx, ...số cuộc mỗi khoảng].
+ * mà không gọi lại worker. rows: [gatewayIdx, prefixIdx, causeIdx, giây, số cuộc, giây, số cuộc, ...],
+ * giây = phần nguyên duration (âm/rỗng = 0), tăng dần, chặn ở HANGUP_DURATION_MAX_SEC (= "> 5 phút");
+ * UI tự gom theo khoảng bins (mốc HANGUP_DURATION_EDGES) hoặc theo bước 1/5 giây.
  * causes[].group = nhóm phân loại gặp nhiều nhất của mã (Fail luôn là Fail). Bản Rust: cube/duration.rs.
  */
 const HANGUP_DURATION_EDGES = [3, 6, 11, 21, 31, 46, 61, 121, 301];
+const HANGUP_DURATION_MAX_SEC = 301;
 const HANGUP_DURATION_BINS = ['0–2s', '3–5s', '6–10s', '11–20s', '21–30s', '31–45s', '46–60s', '1–2 phút', '2–5 phút', '> 5 phút'];
 function computeHangupDuration(rows) {
   const list = rows || [];
@@ -3018,12 +3240,11 @@ function computeHangupDuration(rows) {
     const g = idx(gw, String(r.gateway || ''));
     const p = idx(px, String(r.prefix || 'Other'));
     const d = Number(r.duration || 0);
-    let b = 0;
-    while (b < HANGUP_DURATION_EDGES.length && d >= HANGUP_DURATION_EDGES[b]) b++;
+    const sec = d > 0 ? Math.min(Math.floor(d), HANGUP_DURATION_MAX_SEC) : 0;
     const key = (g * 64 + p) * 4096 + c;
     let cell = cells.get(key);
-    if (!cell) cells.set(key, cell = [g, p, c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    cell[3 + b]++;
+    if (!cell) cells.set(key, cell = [g, p, c, new Map()]);
+    cell[3].set(sec, (cell[3].get(sec) || 0) + 1);
     const cc = causeConn[c] || (causeConn[c] = emptyConnCounts());
     cc[r.connType]++;
   }
@@ -3039,7 +3260,7 @@ function computeHangupDuration(rows) {
   const gNew = new Map(gNames.map((n, i) => [gw.get(n), i]));
   const pNew = new Map(pNames.map((n, i) => [px.get(n), i]));
   const cNew = new Map(causes.map((x, i) => [x.old, i]));
-  const out = [...cells.values()].map(v => [gNew.get(v[0]), pNew.get(v[1]), cNew.get(v[2]), ...v.slice(3)])
+  const out = [...cells.values()].map(v => [gNew.get(v[0]), pNew.get(v[1]), cNew.get(v[2]), ...[...v[3]].sort((a, b) => a[0] - b[0]).flat()])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   return {
     bins: HANGUP_DURATION_BINS,
@@ -3680,13 +3901,23 @@ function computeCidAvailability(timeline, opts){
 
   const seen = {};      // telco -> Set(cid) thấy trong log
   const deltas = {};    // telco -> [[ts, +1|-1]]
+  // Tử số phải cùng đơn vị mẫu số (CID riêng biệt): nhiều routing khoá cùng CID chồng giờ
+  // thì HỢP NHẤT theo CID trước, nếu không một CID bị đếm 2 lần và tỷ lệ tụt sai về 0%.
+  const spans = new Map();   // telco|cid -> [[from, to|Infinity]]
   ivs.forEach(iv=>{
     const t = iv.telco || 'Unknown';
     (seen[t] || (seen[t] = new Set())).add(iv.cid);
-    (deltas[t] || (deltas[t] = [])).push([iv.blockedFrom, 1]);
-    // Khoảng CHƯA mở lại thì không phát mốc đóng: nó vẫn đang khoá tại `end`.
-    // Đóng nó ở `end` sẽ kéo đường khả dụng vọt về 100% đúng điểm cuối — sai.
-    if(iv.blockedTo != null) deltas[t].push([iv.blockedTo, -1]);
+    const k = t + '|' + iv.cid;
+    (spans.get(k) || spans.set(k, []).get(k)).push([iv.blockedFrom, iv.blockedTo != null ? iv.blockedTo : Infinity]);
+  });
+  spans.forEach((list, k)=>{
+    const t = k.slice(0, k.indexOf('|'));
+    mergeIntervalsMs(list).forEach(([from, to])=>{
+      (deltas[t] || (deltas[t] = [])).push([from, 1]);
+      // Khoảng CHƯA mở lại thì không phát mốc đóng: nó vẫn đang khoá tại `end`.
+      // Đóng nó ở `end` sẽ kéo đường khả dụng vọt về 100% đúng điểm cuối — sai.
+      if(to !== Infinity) deltas[t].push([to, -1]);
+    });
   });
 
   const series = {};
@@ -3980,6 +4211,9 @@ function computeRoutingLeaks(timeline, cdrRows, opts){
   const ivs = (timeline && timeline.intervals) || [];
   const end = o.windowEnd != null ? o.windowEnd : (timeline && timeline.windowEnd) || Date.now();
 
+  // Lãng phí = gọi vào khoá chưa mở lại mà TẠI LÚC GỌI đã khoá quá mốc chết (48h): đúng là cuộc
+  // mà quy tắc "loại CID khoá quá 48h" đã chặn được. Gọi vào khoá còn mới -> inPending, chưa tính lãng phí.
+  const deadMs = (o.deadAfterMin != null ? o.deadAfterMin : CID_DEAD_AFTER_MIN) * 60000;
   const idx = new Map();    // cid|telcoCode -> [[from, to, routing, censored], ...]
   ivs.forEach(iv=>{
     const k = iv.cid + '|' + (iv.telco || '');
@@ -3998,6 +4232,7 @@ function computeRoutingLeaks(timeline, cdrRows, opts){
   const sample = [];
   const inClosed = { calls:0, connected:0 };
   const inCensored = { calls:0, connected:0 };
+  const inPending = { calls:0, connected:0 };
   // Nền cũng tích luỹ billsec ở đây luôn để `computeDeadNumberLoss` không phải
   // quét lại toàn bộ CDR lần nữa (đo được: quét lại tốn thêm ~1,6 giây).
   const outside = { calls:0, connected:0, billsec:0 };
@@ -4013,11 +4248,15 @@ function computeRoutingLeaks(timeline, cdrRows, opts){
     const connected = isConnectedStrict(r);
     const billsec = Number(r.billsec)||0;
     const list = idx.get(cid + '|' + code);
+    // Biết routing của cuộc gọi (qua mapping Gateway) thì chỉ khớp khoá CÙNG routing: CID bị khoá
+    // ở routing khác không chặn cuộc này. Không biết routing thì giữ cách khớp theo CID + nhà mạng.
+    const callRouting = String((r && r.routing_name) || '');
     let found = null;
     if(list){
       for(const [from, to, routing, censored] of list){
         if(ts < from) break;      // đã sắp xếp -> các khoảng sau còn muộn hơn
-        if(ts < to){ found = { from, routing, censored }; break; }
+        if(callRouting && routing && routing !== callRouting) continue;
+        if(ts < to){ found = { from, routing, censored, dead: censored && ts - from >= deadMs }; break; }
       }
     }
     if(!found){
@@ -4026,7 +4265,7 @@ function computeRoutingLeaks(timeline, cdrRows, opts){
       return;
     }
     hitCount++;
-    const bucket = found.censored ? inCensored : inClosed;
+    const bucket = found.dead ? inCensored : found.censored ? inPending : inClosed;
     bucket.calls++;
     if(connected) bucket.connected++;
     telcoTally.set(code, (telcoTally.get(code)||0) + 1);
@@ -4054,6 +4293,8 @@ function computeRoutingLeaks(timeline, cdrRows, opts){
     inClosed: group(inClosed),
     // Lãng phí: số đã chết theo quy tắc mà vẫn bị quay số.
     inCensored: group(inCensored),
+    // Đang khoá, chưa tới mốc chết: chưa kết luận được.
+    inPending: group(inPending),
     // Nền để so sánh — không có nó thì hai số trên không đọc được.
     outside: Object.assign(group(outside), {
       billsec: outside.billsec,
@@ -4193,7 +4434,7 @@ function computeBlockBursts(events, opts){
  * khoảng chưa mở lại thì cuộc gọi VẪN được bấm — chỉ là 0% kết nối. Nên thứ mất
  * đi không phải lượt gọi mà là KẾT NỐI đáng lẽ có:
  *
- *     kết nối mất = số lượt đã bấm vào số chết × tỷ lệ kết nối nền
+ *     kết nối mất = số lượt đã bấm vào số chết × tỷ lệ nghe máy nền
  *     phút mất    = kết nối mất × billsec trung bình nền
  *
  * Cả hai tham số nền đều đo từ chính tập dữ liệu đang lọc (các cuộc NGOÀI cửa
@@ -4673,6 +4914,21 @@ function computeSignalsByAccount(timeline, cdrRows, opts){
            minCases: o.minCases != null ? o.minCases : 30 };
 }
 
+/** Trung vị thời gian hồi phục theo Kaplan–Meier: tính cả ca CHƯA mở lại (kiểm duyệt phải),
+ *  nên không lạc quan như trung bình chỉ trên ca đã mở lại. null = quá nửa số ca chưa mở lại. */
+function kmMedianRecoveryMin(intervals){
+  const recs = (intervals||[]).map(iv=>({t:iv.durationMin, e:!!iv.recovered})).sort((a,b)=> a.t-b.t);
+  let atRisk = recs.length, survival = 1;
+  for(let i=0;i<recs.length;){
+    const t = recs[i].t; let ev = 0, n = 0;
+    while(i<recs.length && recs[i].t===t){ if(recs[i].e) ev++; n++; i++; }
+    if(atRisk>0 && ev) survival *= 1 - ev/atRisk;
+    atRisk -= n;
+    if(survival <= 0.5) return t;
+  }
+  return null;
+}
+
 /** Phân bố thời gian hồi phục + phần sai của quy tắc 24h. */
 function computeBlockMttr(timeline, opts){
   const o = opts || {};
@@ -4682,8 +4938,10 @@ function computeBlockMttr(timeline, opts){
   const rec = ivs.filter(iv=> iv.recovered).map(iv=> iv.durationMin).sort((a,b)=> a-b);
   const pct = p => rec.length ? rec[Math.min(rec.length-1, Math.max(0, Math.ceil(rec.length*p/100)-1))] : null;
   const byTelco = {};
+  const ivsByTelco = {};
   ivs.forEach(iv=>{
     const t = iv.telco || 'Unknown';
+    (ivsByTelco[t] || (ivsByTelco[t] = [])).push(iv);
     const b = byTelco[t] || (byTelco[t] = { telco:t, total:0, recovered:0, atRisk:0,
                                             presumedDead:0, lateRecovery:0, sumMin:0 });
     b.total += 1;
@@ -4692,7 +4950,10 @@ function computeBlockMttr(timeline, opts){
     if(iv.presumedDead) b.presumedDead += 1;
     if(iv.lateRecovery) b.lateRecovery += 1;
   });
-  Object.values(byTelco).forEach(b=>{ b.mttrMin = b.recovered ? b.sumMin/b.recovered : null; });
+  Object.values(byTelco).forEach(b=>{
+    b.mttrMin = b.recovered ? b.sumMin/b.recovered : null;   // TB chỉ trên ca đã mở lại (thiên lệch), giữ cho tương thích
+    b.kmMedianMin = kmMedianRecoveryMin(ivsByTelco[b.telco]);
+  });
   return {
     count: ivs.length,
     recovered: rec.length,
@@ -4710,6 +4971,7 @@ function computeBlockMttr(timeline, opts){
       ? 100*ivs.filter(iv=> iv.recoveredAfterWarn).length/rec.length : 0,
     deadAfterMin, warnAfterMin,
     p10: pct(10), p25: pct(25), p50: pct(50), p75: pct(75), p90: pct(90), p99: pct(99),
+    kmMedianMin: kmMedianRecoveryMin(ivs),
     maxMin: rec.length ? rec[rec.length-1] : null,
     byTelco: Object.values(byTelco).sort((a,b)=> b.total - a.total)
   };
@@ -4814,24 +5076,40 @@ function __cidMetaByNumber(rows){
 }
 
 function computeCidActionQueue(timeline, rows){
-  const ivs=(timeline&&timeline.intervals)||[], open=ivs.filter(iv=>!iv.recovered);
+  const ivs=(timeline&&timeline.intervals)||[];
+  // Một CID bị nhiều routing khoá song song là MỘT việc: gộp theo CID + nhà mạng, giữ mốc khoá sớm nhất.
+  const openByKey=new Map();
+  ivs.filter(iv=>!iv.recovered).forEach(iv=>{
+    const k=iv.cid+'|'+iv.telco, cur=openByKey.get(k);
+    if(!cur) openByKey.set(k,{iv,routings:new Set([iv.routing||''])});
+    else{ cur.routings.add(iv.routing||''); if(iv.blockedFrom<cur.iv.blockedFrom) cur.iv=iv; }
+  });
+  // Số lần tái khoá = số đợt khoá RỜI NHAU của CID + nhà mạng (các routing khoá chồng giờ là một đợt).
+  const episodes=new Map();
+  const spansByKey=new Map();
+  ivs.forEach(iv=>{ const k=iv.cid+'|'+iv.telco; (spansByKey.get(k)||spansByKey.set(k,[]).get(k)).push([iv.blockedFrom, iv.blockedTo!=null?iv.blockedTo:Infinity]); });
+  spansByKey.forEach((list,k)=>episodes.set(k,mergeIntervalsMs(list).length));
   const meta=__cidMetaByNumber(rows);
-  const callsByCid=new Map();
+  // Cuộc gọi sau khoá chỉ tính trên CÙNG nhà mạng (khoá Viettel không chặn cuộc gọi MobiFone),
+  // và cùng routing khi biết routing của cuộc gọi — như computeRoutingLeaks.
+  const callsByKey=new Map();
   (rows||[]).forEach(r=>{
-    const cid=normalizeCidNational(r&&r.caller_id_number), ts=__cidCallTs(r);
-    if(!cid||ts==null) return;
-    if(!callsByCid.has(cid)) callsByCid.set(cid,[]);
-    callsByCid.get(cid).push({ts,connected:(r.connType||classifyCall(r))==='Connected'});
+    const cid=normalizeCidNational(r&&r.caller_id_number), ts=__cidCallTs(r), code=telcoBlockCode(getTelco(r));
+    if(!cid||ts==null||!code) return;
+    const k=cid+'|'+code;
+    if(!callsByKey.has(k)) callsByKey.set(k,[]);
+    callsByKey.get(k).push({ts,routing:String(r.routing_name||''),connected:(r.connType||classifyCall(r))==='Connected'});
   });
   const baseline=(rows||[]).length?(rows||[]).filter(r=>(r.connType||classifyCall(r))==='Connected').length/(rows||[]).length:0;
-  return open.map(iv=>{
+  return Array.from(openByKey.entries()).map(([k,{iv,routings}])=>{
     const m=meta.get(normalizeCidNational(iv.cid))||{account:'Unknown',gateway:'(chưa map)'};
-    const calls=(callsByCid.get(normalizeCidNational(iv.cid))||[]).filter(x=>x.ts>=iv.blockedFrom);
-    const repeats=ivs.filter(x=>x.cid===iv.cid&&x.telco===iv.telco).length;
+    const calls=(callsByKey.get(normalizeCidNational(iv.cid)+'|'+iv.telco)||[])
+      .filter(x=>x.ts>=iv.blockedFrom&&(!x.routing||routings.has(x.routing)));
+    const repeats=episodes.get(k)||1;
     const ageHours=iv.durationMin/60;
     const expectedLost=Math.round(calls.length*baseline);
     const score=(iv.presumedDead?100:iv.atRisk?60:20)+Math.min(40,calls.length)+Math.min(20,(repeats-1)*5);
-    return {cid:iv.cid,telco:iv.telco||'Unknown',routing:iv.routing||'',account:m.account,gateway:m.gateway,
+    return {cid:iv.cid,telco:iv.telco||'Unknown',routing:Array.from(routings).filter(Boolean).sort().join(', '),account:m.account,gateway:m.gateway,
       blockedFrom:iv.blockedFrom,blockedFromISO:localISODateTime(iv.blockedFrom),ageHours,
       callsSinceBlock:calls.length,expectedLost,reblockCount:Math.max(0,repeats-1),
       priority:iv.presumedDead||score>=120?'Khẩn cấp':score>=70?'Theo dõi':'Thấp',score};
@@ -5070,7 +5348,7 @@ const __exports = {
   retryTimestamp, retryDelayBucket,
   mapPrefix,
   Fail_Hangup_cause, NonSystemFailure_Hangup_cause, NoAnswer_Hangup_cause, Cancelled_Hangup_cause,
-  HANGUP_CAUSE_INFO, hangupCauseInfo,
+  HANGUP_CAUSE_INFO, hangupCauseInfo, PREFIX_LABELS, prefixLabel, hangupLabel,
   isConnectedStrict, CONN_TYPES, emptyConnCounts,
   classifyCall, dateKey, normalizeCallDirection,
   normalizeTelcoName, getTelco, isLikelyPhoneNumber,
@@ -5079,11 +5357,12 @@ const __exports = {
   createNormalizeContext, normalizeCallRecord, normalizeCallRecords,
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
-  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeConnectRateExcludingFail, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
-  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
+  METRIC_GLOSSARY, glossaryForTitle,
+  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
+  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, computeCallDistributions, CALL_DIST_MAX_SEC, CALL_DIST_SHORT, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, HANGUP_DURATION_MAX_SEC, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
-  computeCidDutyCycle, computeCidAvailability, computeBlockMttr,
+  computeCidDutyCycle, computeCidAvailability, computeBlockMttr, kmMedianRecoveryMin,
   computeCidRecoverySurvival, computeCidReblockStats, computeCidInventoryTrend,
   computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, computeCidCallingAdvice, cidRiskRecommendation,
   normalizeCidNational, deriveRoutingAccountMap, telcoBlockCode, filterCidScope,

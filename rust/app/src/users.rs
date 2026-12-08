@@ -380,14 +380,12 @@ pub fn limited(req_user: Option<&User>) -> Option<&User> {
 }
 
 /// Route chỉ admin được gọi ở chế độ máy chủ. Cấu hình AI thì ai cũng sửa được, nhưng người dùng
-/// thường chỉ sửa file riêng của mình (ai_api::own_llm).
-fn admin_only(path: &str) -> bool {
+/// thường chỉ sửa file riêng của mình (ai_api::own_llm). Tên tài khoản: ai cũng đọc được, chỉ admin ghi.
+fn admin_only(path: &str, write: bool) -> bool {
     path == "/admin"
         || path.starts_with("/api/admin/")
-        || matches!(
-            path,
-            "/api/db-compact" | "/api/update-check" | "/api/update-apply" | "/api/account-names"
-        )
+        || matches!(path, "/api/db-compact" | "/api/update-check" | "/api/update-apply")
+        || (write && path == "/api/account-names")
 }
 
 /// Mọi `profile_id` (và `id` của /api/profiles) mà yêu cầu nhắc tới, ở query và thân JSON.
@@ -444,7 +442,8 @@ pub async fn gate(State(s): State<Arc<AppState>>, mut req: Request, next: Next) 
         };
     };
     if !user.admin {
-        if admin_only(&path) {
+        let write = !matches!(*req.method(), axum::http::Method::GET | axum::http::Method::HEAD);
+        if admin_only(&path, write) {
             return error_response("Chỉ admin được dùng chức năng này.", StatusCode::FORBIDDEN);
         }
         let mut body = None;
@@ -784,5 +783,14 @@ mod tests {
             ["z", "a", "c", "b"]
         );
         assert!(mentioned_profiles("/api/report-bundle", Some("profile_id="), None).is_empty());
+    }
+
+    #[test]
+    fn account_names_readable_by_everyone_writable_by_admin() {
+        assert!(!admin_only("/api/account-names", false));
+        assert!(admin_only("/api/account-names", true));
+        assert!(admin_only("/api/db-compact", false));
+        assert!(admin_only("/api/admin/users", false));
+        assert!(!admin_only("/api/profiles", true));
     }
 }

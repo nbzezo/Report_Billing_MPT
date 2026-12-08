@@ -13,7 +13,7 @@ function loadPlaywright() {
   return createRequire(path.join(base, 'entry.js'))('playwright');
 }
 const { chromium } = loadPlaywright();
-const tabs = ['overview', 'quality', 'time', 'advanced', 'billing', 'cid', 'settings'];
+const tabs = ['overview', 'quality', 'time', 'advanced', 'diag', 'billing', 'cid', 'settings'];
 const auditOnly = process.argv.includes('--audit-only');
 const themeArg = process.argv.find(value => value.startsWith('--theme='));
 const themes = themeArg ? [themeArg.split('=')[1]] : ['light'];
@@ -79,12 +79,15 @@ try {
     if (!overviewReportState.directionVisible || !overviewReportState.directionNoteHidden) throw new Error(`Biểu đồ hai chiều chưa hiện đúng: ${JSON.stringify(overviewReportState)}`);
     if (!overviewReportState.title?.endsWith('?') || !/8[.]?000 cuộc gọi/.test(overviewReportState.scope || '')) throw new Error(`Tiêu đề/phạm vi báo cáo chưa đủ: ${JSON.stringify(overviewReportState)}`);
     const oneDirectionState = await page.evaluate(() => {
+      // Dòng giả lập một chiều: tắt cube (tính trên toàn bộ dữ liệu thật) để hàm vẽ tính từ dòng truyền vào.
+      const savedCube = dashState.cube; dashState.cube = null;
       plotDirectionSplit(lastFiltered.map(row => ({...row, direction:'Outbound'})), getSeriesColors());
       const state = {
         hidden: resolveReportCard('chart_direction_split').hidden,
         note: document.getElementById('kpiDirectionNote').textContent,
         noteHidden: document.getElementById('kpiDirectionNote').hidden,
       };
+      dashState.cube = savedCube;
       plotDirectionSplit(lastFiltered, getSeriesColors());
       return state;
     });
@@ -224,7 +227,7 @@ try {
         const visibleChildren = await page.locator('#reportGrid > .card[data-tab="cid"]:not(#cidGroupEmpty)').evaluateAll(elements => elements.filter(element => !element.hidden && getComputedStyle(element).display !== 'none').map(element => element.id));
         if (visibleChildren.length) throw new Error(`CID còn hiện card con khi chưa tải lịch sử: ${visibleChildren.join(', ')}`);
       }
-      if (tab === 'advanced') {
+      if (tab === 'diag') {
         if (!(await page.locator('#gatewayGroupEmpty').isVisible())) throw new Error('Gateway chưa có trạng thái rỗng cấp nhóm.');
         const visibleGateway = await page.evaluate(() => GATEWAY_REPORT_IDS.filter(id => { const card = resolveReportCard(id); return card && !card.hidden && getComputedStyle(card).display !== 'none'; }));
         if (visibleGateway.length) throw new Error(`Gateway còn hiện báo cáo phụ thuộc mapping: ${visibleGateway.join(', ')}`);

@@ -18,11 +18,25 @@ try {
   const state = await page.evaluate(() => ({
     beforeCharts: Boolean(document.getElementById('overviewHighlights').compareDocumentPosition(document.getElementById('chart_conn_donut')) & Node.DOCUMENT_POSITION_FOLLOWING),
     cid: document.getElementById('overviewCid').textContent.trim(),
-    charts: ['chart_conn_donut','chart_answer_gauge','chart_direction_split','chart_minutes_day','chart_minutes_account'].every(id=>document.getElementById(id).style.display!=='none'),
+    // Ngay lúc tải (chưa bấm tab nào): xu hướng hiện, card trùng KPI/kiểm tra dữ liệu nằm sau "Hiển thị thêm".
+    charts: ['chart_minutes_day','chart_minutes_account'].every(id=>resolveReportCard(id).style.display!=='none')
+      && ['chart_conn_donut','chart_answer_gauge','chart_direction_split'].every(id=>resolveReportCard(id).style.display==='none')
+      && !document.getElementById('reportMore_overview').hidden,
+    trends: KPI_TRENDS.every(([id])=>document.querySelector(`#${id} .kpi-spark polyline`)),
+    hotspotTable: document.querySelectorAll('#overviewHotspots tbody tr[data-acc]').length===3,
+    // Mức đổi: tỷ lệ giảm là xấu (đỏ), tổng cuộc trung tính (không tô màu).
+    deltas: (() => {
+      const ov = dashState.cube.overview;
+      setKpiDeltas(ov, {...ov, connectRate: ov.connectRate + 1, totalCalls: ov.totalCalls / 2});
+      const read = id => { const el = document.querySelector(`#${id} .kpi-delta`); return `${el.textContent}|${el.className}`; };
+      const out = read('kpi_connect_rate') === '▼ 1,0 điểm|kpi-delta tone-bad' && read('kpi_total') === '▲ 100,0%|kpi-delta';
+      setKpiDeltas(null, null);
+      return out;
+    })(),
     previous: overviewPreviousPeriod({startDate:'2026-11-04',endDate:'2026-11-10'}),
     gapRejected: !overviewHasEveryDay({meta:{dateMin:'2026-11-04',dateMax:'2026-11-06'},minutesPerDay:{dates:['2026-11-04','2026-11-06']}},'2026-11-04','2026-11-06')
   }));
-  if (!state.beforeCharts || !state.charts || !state.gapRejected || !/Chưa tải lịch sử CID/.test(state.cid) || state.previous.startDate!=='2026-10-28' || state.previous.endDate!=='2026-11-03') throw new Error(JSON.stringify(state));
+  if (!state.beforeCharts || !state.charts || !state.trends || !state.hotspotTable || !state.deltas || !state.gapRejected || !/Chưa tải lịch sử CID/.test(state.cid) || state.previous.startDate!=='2026-10-28' || state.previous.endDate!=='2026-11-03') throw new Error(JSON.stringify(state));
   const cidSample = await page.evaluate(() => {
     cidState.loaded=true; cidState.profileId=mptActiveProfileId;
     cidState.events=[]; cidState.routings=[]; cidState.timeline=buildCidTimeline([]);

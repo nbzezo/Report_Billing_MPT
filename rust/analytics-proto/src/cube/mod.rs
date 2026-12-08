@@ -4,6 +4,7 @@ pub mod alerts;
 pub mod attempt;
 pub mod basic;
 pub mod ccu;
+pub mod dist;
 pub mod duration;
 pub mod gateway;
 pub mod report;
@@ -399,6 +400,13 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
         minutes = Some(m);
         out.insert("dailyPrefixStats".into(), dps.clone());
         daily_prefix = Some(dps);
+    }
+    // = callDist: phân bố dùng chung cho Tổng quan / Chất lượng / Vận hành (computeCallDistributions).
+    if wants("common") || wants("overview") || wants("quality") || wants("time") {
+        out.insert(
+            "callDist".into(),
+            timed("callDist", || dist::call_distributions(t, &rows)),
+        );
     }
     if wants("quality") {
         out.insert(

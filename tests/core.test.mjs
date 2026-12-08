@@ -71,7 +71,9 @@ test('classifyCall theo thứ tự ưu tiên nghiệp vụ', () => {
   assert.equal(core.classifyCall({ hangup_cause: 'UNALLOCATED_NUMBER', billsec: 0 }), 'Non-System Failure');
   assert.equal(core.classifyCall({ hangup_cause: 'INVALID_NUMBER_FORMAT', billsec: 0 }), 'Non-System Failure');
   assert.equal(core.classifyCall({ hangup_cause: 'CALL_REJECTED', billsec: 0 }), 'CID_Blocked');
-  assert.equal(core.classifyCall({ hangup_cause: 'NO_ROUTE_DESTINATION', billsec: 5 }), 'Fail'); // Fail cause đè cả billsec
+  assert.equal(core.classifyCall({ hangup_cause: 'NO_ROUTE_DESTINATION', billsec: 5 }), 'Connected'); // có billsec là nghe máy, xét trước mã lỗi
+  assert.equal(core.classifyCall({ hangup_cause: 'CALL_REJECTED', billsec: 5 }), 'Connected');
+  assert.equal(core.classifyCall({ hangup_cause: 'NO_ROUTE_DESTINATION', billsec: 0 }), 'Fail');
   assert.equal(core.classifyCall({ hangup_cause: 'NORMAL_CLEARING', billsec: 30 }), 'Connected');
   assert.equal(core.classifyCall({ hangup_cause: 'ORIGINATOR_CANCEL', billsec: 0, duration: 0 }), 'Cancelled');
   assert.equal(core.classifyCall({ hangup_cause: 'USER_BUSY', billsec: 0, duration: 0 }), 'No Answer');
@@ -94,7 +96,6 @@ test('Non-System Failure và CID_Blocked tách khỏi Fail nhưng vẫn nằm tr
   assert.equal(overview.pct.NonSystemFailure, 40);
   assert.equal(overview.pct.CIDBlocked, 20);
   assert.equal(overview.pct.Fail, 20);
-  assert.equal(overview.connectRateExcludingFail, 33.33);
 });
 
 test('chuỗi ASR theo Account giữ ID ổn định khi gán màu biểu đồ', () => {
@@ -215,7 +216,6 @@ test('buildCube — overview trên dữ liệu mẫu 2 định dạng', () => {
   assert.deepEqual(cube.overview.counts,
     { Fail: 0, CID_Blocked: 0, 'Non-System Failure': 0, 'No Answer': 1, Cancelled: 0, Connected: 2, Unknown: 0 });
   assert.equal(cube.overview.answerRate, +(2 / 3 * 100).toFixed(2)); // ASR = Connected/(Connected+NoAnswer)
-  assert.equal(cube.overview.connectRateExcludingFail, +(2 / 3 * 100).toFixed(2));
   assert.equal(cube.overview.billsecMetrics.totalBillsec, 120);      // 90 + 0 + 30
   assert.equal(cube.minutesPerDay.dates[0], '2026-09-03');
   assert.equal(cube.minutesPerDay.minutes[0], +(120 / 60).toFixed(2));
@@ -243,10 +243,10 @@ test('cảnh báo Fail, thời lượng và từng hangup_cause so với các ng
   addDay('2026-09-04',200,70,180);
   const alerts=core.computeOperationalAlerts(rows).items;
   assert.ok(alerts.some(item=>item.title==='Tỷ lệ Fail tăng bất thường'));
-  assert.ok(alerts.some(item=>item.title==='Thời lượng cuộc kết nối tăng bất thường'));
+  assert.ok(alerts.some(item=>item.title==='Thời lượng cuộc nghe máy tăng bất thường'));
   assert.ok(alerts.some(item=>item.title==='Hangup cause NO_ROUTE_DESTINATION tăng bất thường'));
   assert.ok(alerts.some(item=>item.title==='Hangup cause NORMAL_CLEARING giảm bất thường'));
-  assert.equal(core.computeOperationalAlerts(rows.slice(0,620)).items.some(item=>/^(Tỷ lệ Fail|Thời lượng cuộc kết nối|Hangup cause)/.test(item.title)),false);
+  assert.equal(core.computeOperationalAlerts(rows.slice(0,620)).items.some(item=>/^(Tỷ lệ Fail|Thời lượng cuộc nghe máy|Hangup cause)/.test(item.title)),false);
   const stale=rows.map(row=>row.date==='2026-09-04'?row:{...row,date:row.date.replace('2026-09','2026-08')});
   assert.equal(core.computeOperationalAlerts(stale).items.some(item=>/bất thường$/.test(item.title)),false);
 });
@@ -285,10 +285,9 @@ test('cảnh báo biến động lưu lượng toàn hệ thống, account, Gate
   assert.ok(!lowTitles.includes('Cuộc kết nối dưới 10 giây tăng bất thường'));
 });
 
-test('ASR hợp lệ và Kết nối loại Fail/CID_Blocked dùng hai mẫu số khác nhau', () => {
+test('Tỷ lệ nghe máy và tỷ lệ nghe máy khi đổ chuông dùng hai mẫu số khác nhau', () => {
   const counts={Fail:2,CID_Blocked:2,'No Answer':3,Cancelled:4,Connected:5,Unknown:1};
   assert.equal(core.computeASRExcludingFail(counts), 62.5);          // 5/(5+3)
-  assert.equal(core.computeConnectRateExcludingFail(counts), 38.46); // 5/(17-2-2)
   assert.equal(core.computeConnectRate(counts), 29.41);             // 5/17
 });
 
@@ -343,6 +342,12 @@ test('buildCube — phủ đủ các nhóm biểu đồ 5 tab', () => {
   assert.equal(cube.billing.totals.billedSec, 430); // 150 + 280
   assert.equal(cube.agentPerf.length, 2);
   assert.equal(cube.accountKPIs.length, 2);
+  // 3 cuộc nhưng chỉ 2 số đích; tỷ trọng đếm số đích riêng theo nhà mạng.
+  assert.equal(cube.destTelcoShare.total, 3); // VIETTEL{0900000001} MOBI{0900000001} VINA{0900000002}
+  assert.deepEqual(core.aggDestTelcoShare([
+    { telco: 'VIETTEL', destination_number: '0901' }, { telco: 'VIETTEL', destination_number: '0901' },
+    { telco: 'VIETTEL', destination_number: '0902' }, { telco: 'MOBI', destination_number: ' ' },
+  ]), { data: [{ tel: 'VIETTEL', count: 2 }], total: 2 });
 });
 
 test('buildCube — không có billing config -> billing null', () => {
@@ -582,6 +587,32 @@ test('computeCidAvailability — mau so mac dinh la can duoi va phai tu khai bao
   assert.equal(b.VT.availablePct[0], 90);
 });
 
+test('kmMedianRecoveryMin — tinh ca ca chua mo lai, khong thien lech nguoi song sot', () => {
+  const iv = (durationMin, recovered) => ({ durationMin, recovered });
+  // dung nua so ca mo lai trong 60' -> trung vi 60'; chi 1/3 mo lai -> trung vi chua toi (null),
+  // trong khi TB chi tren ca da mo lai van bao 60' (lac quan sai)
+  assert.equal(core.kmMedianRecoveryMin([iv(60, true), iv(60, true), iv(600, false), iv(600, false)]), 60);
+  assert.equal(core.kmMedianRecoveryMin([iv(60, true), iv(600, false), iv(600, false)]), null);
+  assert.equal(core.kmMedianRecoveryMin([iv(30, true), iv(90, true), iv(120, true)]), 90);
+  const tl = { intervals: [{ telco: 'VT', durationMin: 60, recovered: true }, { telco: 'VT', durationMin: 600, recovered: false, censored: true }] };
+  const m = core.computeBlockMttr(tl);
+  assert.equal(m.byTelco[0].kmMedianMin, 60);
+  assert.equal(m.kmMedianMin, m.byTelco[0].kmMedianMin);   // hang Tong cung cong thuc voi hang
+});
+
+test('computeCidAvailability — 2 routing khoa cung CID chong gio chi tinh 1 CID', () => {
+  const end = Date.parse('2026-09-01T10:00:00');
+  const tl = core.buildCidTimeline([
+    E('0901', 'VT', '2026-09-01 00:00:00', 'block', 'R1'),
+    E('0901', 'VT', '2026-09-01 02:00:00', 'reactive', 'R1'),
+    E('0901', 'VT', '2026-09-01 01:00:00', 'block', 'R2'),
+    E('0901', 'VT', '2026-09-01 03:00:00', 'reactive', 'R2'),
+  ], { windowEnd: end });
+  const a = core.computeCidAvailability(tl, { windowEnd: end, universeByTelco: { VT: 2 } });
+  assert.equal(a.VT.peakBlocked, 1);                       // truoc day = 2 (dem theo CID x routing)
+  assert.deepEqual(a.VT.availablePct, [50, 100]);          // khoa 00:00-03:00, khong tut ve 0%
+});
+
 test('computeCidAvailability — khoang chua mo lai KHONG duoc dong o cuoi cua so', () => {
   // regression: dong censored interval tai `end` lam duong kha dung vot ve 100%
   // dung diem cuoi, mau thuan voi "dang bi khoa".
@@ -747,8 +778,35 @@ test('buildCidCoverage — routing co su kien nhung khong co trong dropdown thi 
   assert.deepEqual(cov.stats.eventRoutingsNotListed, ['R_LA']);
 });
 
+test('computeRoutingLeaks — khoa chua mo lai nhung chua qua 48h la "dang cho", chua tinh lang phi', () => {
+  const end = Date.parse('2026-09-01T12:00:00');
+  const tl = core.buildCidTimeline([E('0902', 'VT', '2026-09-01 10:00:00', 'block')], { windowEnd: end });
+  const rows = core.enrichData(core.normalizeCallRecords([
+    { caller_id_number: '0902', telco: 'Viettel', start_stamp: '2026-09-01 11:00:00', billsec: 0, hangup_cause: 'NO_USER_RESPONSE' },
+  ]), {});
+  const res = core.computeRoutingLeaks(tl, rows, { windowEnd: end });
+  assert.equal(res.inPending.calls, 1);
+  assert.equal(res.wastedCalls, 0);
+  // Khoa nay ve sau qua 48h, nhung luc goi moi khoa 1h: quy tac 48h chua chan duoc -> van la "dang cho".
+  const later = core.buildCidTimeline([E('0902', 'VT', '2026-09-01 10:00:00', 'block')], { windowEnd: Date.parse('2026-09-04T00:00:00') });
+  const res2 = core.computeRoutingLeaks(later, rows, { windowEnd: Date.parse('2026-09-04T00:00:00') });
+  assert.equal(res2.inPending.calls, 1);
+  assert.equal(res2.wastedCalls, 0);
+});
+
+test('computeRoutingLeaks — biet routing cua cuoc goi thi chi khop khoa cung routing', () => {
+  const end = Date.parse('2026-09-04T00:00:00');
+  const tl = core.buildCidTimeline([E('0901', 'VT', '2026-09-01 10:00:00', 'block', 'R1')], { windowEnd: end });
+  const call = routing_name => ({ caller_id_number: '0901', telco: 'Viettel', start_stamp: '2026-09-03 12:00:00',
+    billsec: 0, hangup_cause: 'NO_USER_RESPONSE', routing_name });
+  const rows = core.normalizeCallRecords([call('R2'), call('R1'), call('')]).map(r => ({ ...core.enrichData([r], {})[0], routing_name: r.routing_name }));
+  const res = core.computeRoutingLeaks(tl, rows, { windowEnd: end });
+  assert.equal(res.outside.calls, 1);      // R2: CID chi bi khoa o R1
+  assert.equal(res.wastedCalls, 2);        // R1 va cuoc khong ro routing
+});
+
 test('computeRoutingLeaks — tach khoang da mo lai (vo hai) khoi chua mo lai (lang phi)', () => {
-  const end = Date.parse('2026-09-03T00:00:00');
+  const end = Date.parse('2026-09-04T00:00:00');   // 0902 khoa 62h chua mo lai -> qua moc chet 48h
   const tl = core.buildCidTimeline([
     // 0901: block roi mo lai -> khoang DA DONG
     E('0901', 'VT', '2026-09-01 10:00:00', 'block'),
@@ -763,8 +821,8 @@ test('computeRoutingLeaks — tach khoang da mo lai (vo hai) khoi chua mo lai (l
   });
   const rows = core.enrichData(core.normalizeCallRecords([
     call('0901', '2026-09-01 11:00:00', 20),   // trong khoang da dong, ket noi
-    call('0902', '2026-09-01 11:00:00', 0),    // trong khoang censored, khong ket noi
-    call('0902', '2026-09-01 13:00:00', 0),    // van trong censored
+    call('0902', '2026-09-03 11:00:00', 0),    // censored, da khoa 49h luc goi -> lang phi
+    call('0902', '2026-09-03 13:00:00', 0),    // van trong censored
     call('0901', '2026-09-01 20:00:00', 30),   // ngoai khoang (da mo lai luc 12h)
   ]), {});
 
@@ -959,7 +1017,7 @@ test('computeBlockBursts — noi ro nguong den tu san tuyet doi khi MAD=0', () =
 });
 
 test('computeDeadNumberLoss — ton that la KET NOI mat, suy tu nen quan sat duoc', () => {
-  const end = Date.parse('2026-09-03T00:00:00');
+  const end = Date.parse('2026-09-04T00:00:00');   // khoa 62h > moc chet 48h
   const tl = core.buildCidTimeline([
     E('0902', 'VT', '2026-09-01 10:00:00', 'block'),   // khong bao gio mo lai
   ], { windowEnd: end });
@@ -972,7 +1030,7 @@ test('computeDeadNumberLoss — ton that la KET NOI mat, suy tu nen quan sat duo
   // nen: 10 cuoc ngoai khoang khoa, 5 ket noi, moi cuoc 60s -> 50% & 60s
   for (let i = 0; i < 10; i++) rows.push(call('0901', '2026-09-01 08:0' + i + ':00', i < 5 ? 60 : 0));
   // 4 cuoc bam vao so da chet, khong cuoc nao ket noi
-  for (let i = 0; i < 4; i++) rows.push(call('0902', '2026-09-01 11:0' + i + ':00', 0));
+  for (let i = 0; i < 4; i++) rows.push(call('0902', '2026-09-03 11:0' + i + ':00', 0));
 
   const loss = core.computeDeadNumberLoss(tl, core.enrichData(core.normalizeCallRecords(rows), {}),
                                           { minBaseCalls: 5 });
@@ -986,10 +1044,10 @@ test('computeDeadNumberLoss — ton that la KET NOI mat, suy tu nen quan sat duo
 });
 
 test('computeDeadNumberLoss — thieu mau nen thi phai bao khong dang tin', () => {
-  const end = Date.parse('2026-09-03T00:00:00');
+  const end = Date.parse('2026-09-04T00:00:00');   // khoa 62h > moc chet 48h
   const tl = core.buildCidTimeline([E('0902', 'VT', '2026-09-01 10:00:00', 'block')], { windowEnd: end });
   const rows = core.enrichData(core.normalizeCallRecords([
-    { caller_id_number: '0902', telco: 'Viettel', start_stamp: '2026-09-01 11:00:00',
+    { caller_id_number: '0902', telco: 'Viettel', start_stamp: '2026-09-03 11:00:00',
       billsec: 0, hangup_cause: 'NO_USER_RESPONSE' },
   ]), {});
   const loss = core.computeDeadNumberLoss(tl, rows);
@@ -1218,7 +1276,7 @@ test('computeRoutingLeaks — khong dung mang `hits` nua, chi giu so lieu', () =
 });
 
 test('computeDeadNumberLoss — dung lai nen tu leaks, khong quet lai CDR', () => {
-  const end = Date.parse('2026-09-03T00:00:00');
+  const end = Date.parse('2026-09-04T00:00:00');   // khoa 62h > moc chet 48h
   const tl = core.buildCidTimeline([
     E('0902', 'VT', '2026-09-01 10:00:00', 'block'),
   ], { windowEnd: end });
@@ -1228,7 +1286,7 @@ test('computeDeadNumberLoss — dung lai nen tu leaks, khong quet lai CDR', () =
   });
   const rows = [];
   for(let i = 0; i < 10; i++) rows.push(call('0901', '2026-09-01 08:0' + i + ':00', i < 5 ? 60 : 0));
-  for(let i = 0; i < 4; i++)  rows.push(call('0902', '2026-09-01 11:0' + i + ':00', 0));
+  for(let i = 0; i < 4; i++)  rows.push(call('0902', '2026-09-03 11:0' + i + ':00', 0));
   const enriched = core.enrichData(core.normalizeCallRecords(rows), {});
 
   const auto = core.computeDeadNumberLoss(tl, enriched, { windowEnd: end, minBaseCalls: 5 });
@@ -1404,6 +1462,23 @@ test('CID lifecycle nâng cao — hàng đợi hành động và so sánh dimens
   assert.equal(gateways.find(x=>x.name==='GW1').stillBlockedPct,100);
 });
 
+test('computeCidActionQueue — routing khoa song song la 1 viec, chi dem cuoc cung nha mang', () => {
+  const end = Date.parse('2026-09-10T00:00:00');
+  const tl = core.buildCidTimeline([
+    E('0901','VT','2026-09-01 00:00:00','block','R1'),
+    E('0901','VT','2026-09-01 01:00:00','block','R2'),   // song song voi R1, khong phai tai khoa
+  ], {windowEnd:end});
+  const call = (telco, stamp) => ({caller_id_number:'0901', telco, start_stamp:stamp, billsec:0, hangup_cause:'NO_USER_RESPONSE'});
+  const rows = core.enrichData(core.normalizeCallRecords([
+    call('Viettel','2026-09-02 00:00:00'), call('Viettel','2026-09-03 00:00:00'), call('Mobi','2026-09-03 00:00:00'),
+  ]), {});
+  const queue = core.computeCidActionQueue(tl, rows);
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].routing, 'R1, R2');
+  assert.equal(queue[0].reblockCount, 0);
+  assert.equal(queue[0].callsSinceBlock, 2);   // cuoc Mobi khong bi khoa Viettel chan
+});
+
 test('computeGatewayMinutes — phút gọi theo gateway, ACD, tỷ trọng và chuỗi theo ngày', () => {
   const rows = [
     { account_id: '1', gateway: 'GW1', date: '2026-10-01', connType: 'Connected', billsec: 120 },
@@ -1423,7 +1498,7 @@ test('computeGatewayMinutes — phút gọi theo gateway, ACD, tỷ trọng và 
   assert.equal(gw1.gateway, 'GW1');
   assert.equal(gw1.minutes, 3);                // 180 giây
   assert.equal(gw1.calls, 3);                  // kể cả cuộc Fail
-  assert.equal(gw1.connected, 2);              // phút chỉ tính cuộc đã kết nối
+  assert.equal(gw1.connected, 2);              // phút chỉ tính cuộc đã nghe máy
   assert.equal(gw1.accountCount, 2);
   assert.equal(gw1.acdSec, 90);
   assert.equal(gw1.activeDays, 2);
@@ -1499,7 +1574,6 @@ test('computeGatewayByAccount — gộp account×gateway + độ phủ', () => {
   assert.equal(gip.fail, 1);
   assert.equal(gip.failPct, 50);
   assert.equal(gip.connectRate, 50);
-  assert.equal(gip.connectExclFailRate, 100);
   const unmapped = res.rows.find(r => r.gateway === '(chưa map)');
   assert.equal(unmapped.total, 1);
   assert.equal(unmapped.mapped, false);
@@ -1532,9 +1606,7 @@ test('computeGatewayFail — gộp toàn bộ account theo gateway, xếp Fail% 
   assert.equal(gip.fail, 3);
   assert.equal(gip.failPct, 75);
   assert.equal(gip.connectRate, 25);
-  assert.equal(gip.connectExclFailRate, 100);
   assert.equal(res.rows[1].failPct, 0);
-  assert.equal(res.rows[1].connectExclFailRate, 50);
   assert.equal(res.rows[1].accountCount, 1);
 });
 
@@ -2083,7 +2155,7 @@ test('báo cáo vận hành gom đúng theo ngày/giờ/tài khoản/nguyên nh�
   assert.equal(sale.label, 'Sale');
   assert.equal(sale.cidBlocked, 1);
   assert.equal(sale.cidBlockedRate, 50);
-  assert.equal(sale.shortRate, 100, 'cuộc kết nối 5 giây là dưới 10 giây');
+  assert.equal(sale.shortRate, 100, 'cuộc nghe máy 5 giây là dưới 10 giây');
   const acc2 = rep.byAccount.find(r => r.key === '2');
   assert.equal(acc2.asr, 50);
   assert.equal(acc2.acd, 120);
@@ -2238,12 +2310,117 @@ test('computeHangupDuration — cùng kết quả với cube/duration.rs', () =>
     { cause: 'UNKNOWN', group: 'Unknown', total: 1 },
   ]);
   assert.deepEqual(v.rows, [
-    [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
-    [0, 1, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
-    [0, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    // [gw, đầu số, mã, giây, số cuộc, ...]: 2.9s→2, 3s→3, 400s chặn ở 301, âm→0
+    [0, 0, 1, 2, 1, 3, 1],
+    [0, 1, 0, 0, 1, 61, 1, 301, 1],
+    [0, 1, 2, 45, 1],
+    [0, 1, 3, 0, 1],
   ]);
   const params = { startDate: '2026-12-01', endDate: '2026-12-01', account: 'all', startTime: '00:00', endTime: '23:59' };
   assert.ok('hangupDuration' in core.buildCube(rows, { ...params, sections: ['time'] }));
   assert.ok(!('hangupDuration' in core.buildCube(rows, { ...params, sections: ['advanced'] })));
+});
+
+test('cùng một chỉ số khớp giữa mọi card (sample.csv + cuộc mã lỗi có billsec)', () => {
+  const lines = require('node:fs').readFileSync(path.join(ROOT, 'tests/ui/fixtures/sample.csv'), 'utf8').trim().split(/\r?\n/);
+  const head = lines[0].split(',');
+  const raw = lines.slice(1).map(l => Object.fromEntries(l.split(',').map((v, i) => [head[i], v])));
+  // Ca biên: mã lỗi nhưng có billsec -> vẫn là nghe máy, phút và cước cộng đúng một lần.
+  const edge = (uuid, hangup_cause, billsec, duration) => ({ uuid, account_id: '101', caller_id_number: '0900000000',
+    destination_number: '0919999999', start_stamp: '2026-10-05 09:00:00', end_stamp: '2026-10-05 09:01:00',
+    duration, billsec, hangup_cause, telco: 'Viettel' });
+  raw.push(edge('e1', 'NO_ROUTE_DESTINATION', 12, 20), edge('e2', 'CALL_REJECTED', 5, 9), edge('e3', 'UNALLOCATED_NUMBER', 7, 7));
+  const rows = core.enrichData(core.normalizeCallRecords(raw), {});
+  const cube = core.buildCube(rows, {});
+  const ov = cube.overview, sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  const answered = rows.filter(core.isConnectedStrict).length;
+  const total = rows.length;
+
+  // Tử số "nghe máy" và mẫu số "tổng cuộc" ở mọi nơi.
+  const connected = {
+    overview: ov.counts.Connected,
+    goldenHours: sum(cube.goldenHours.cells.flat(), c => c.con),
+    lineHealth: sum(cube.dailyPrefixStats, r => r.con),
+    accountPerf: sum(cube.agentPerf, a => a.con),
+    accountKpi: sum(cube.accountKPIs, a => a.connected),
+    telco: sum(cube.telcoConnBreakdown, t => t.con),
+    prefix: sum(Object.values(cube.byPrefix), p => p.Connected),
+    attempt: sum(cube.attemptStats.byAttempt, a => a.connected),
+  };
+  for (const [card, n] of Object.entries(connected)) assert.equal(n, answered, `nghe máy ở ${card}`);
+  for (const [card, n] of Object.entries({
+    goldenHours: sum(cube.goldenHours.cells.flat(), c => c.tot), lineHealth: sum(cube.dailyPrefixStats, r => r.tot),
+    accountPerf: sum(cube.agentPerf, a => a.tot), telco: sum(cube.telcoConnBreakdown, t => t.total),
+  })) assert.equal(n, total, `tổng cuộc ở ${card}`);
+  assert.equal(ov.connectRate, +(answered / total * 100).toFixed(2));
+  assert.equal(ov.answerRate, core.computeASRExcludingFail(rows));
+  const ins = core.computeOperationalInsights(core.buildCube(rows, { sections: ['common', 'report'] }), {});
+  assert.equal(ins.funnel[2].count, answered, 'phễu');
+
+  // Phút: tổng billsec / 60 của mọi cuộc, giống cước trước khi làm tròn block.
+  const billsec = sum(rows, r => Number(r.billsec) || 0);
+  const billing = core.computeBilling(rows, { firstBlock: 1, nextBlock: 1, rate: 0, onlyConnected: true, groupBy: 'day' });
+  for (const [card, m] of Object.entries({
+    overview: ov.totalMinutes, perDay: sum(cube.minutesPerDay.minutes, m => m),
+    accountPerf: sum(cube.agentPerf, a => a.minutes), accountKpi: sum(cube.accountKPIs, a => a.minutes),
+    billingRaw: billing.totals.rawSec / 60,
+  })) assert.ok(Math.abs(m - billsec / 60) < 0.05, `phút ở ${card}: ${m} vs ${billsec / 60}`);
+});
+
+test('chú giải: mỗi chỉ số có công thức, mẫu số, ví dụ; tiêu đề card dẫn đúng mục', () => {
+  for (const e of core.METRIC_GLOSSARY) for (const k of ['name', 'formula', 'denominator', 'example']) assert.ok(e[k], `${e.id}.${k}`);
+  assert.deepEqual(new Set(core.METRIC_GLOSSARY.map(e => e.id)).size, core.METRIC_GLOSSARY.length);
+  assert.ok(core.glossaryForTitle('Nhà mạng nào có tỷ lệ nghe máy cao nhất?').includes('connectRate'));
+  assert.ok(!core.glossaryForTitle('Tỷ lệ nghe máy khi đổ chuông đạt bao nhiêu?').includes('connectRate'));
+  assert.ok(core.glossaryForTitle('Tỷ lệ nghe máy khi đổ chuông đạt bao nhiêu?').includes('answerRate'));
+  assert.ok(core.glossaryForTitle('Chi phí biến động theo kỳ thế nào?').includes('billedMinutes'));
+});
+
+test('computeCallDistributions: biên thời lượng, phễu, cuộc ngắn, phân vị đổ chuông, nguyên nhân lỗi', () => {
+  const row = (o) => ({ date: '2026-12-01', hour: '09', account_id: 'A', telco: 'VIETTEL', prefix: 'vbn_vt', duration: 0, billsec: 0, ...o });
+  const rows = [
+    row({ connType: 'Connected', billsec: 0.4, duration: 10 }),          // 0,4 giây -> cột 1 (làm tròn lên), ngắn < 5
+    row({ connType: 'Connected', billsec: 30, duration: 40 }),           // đúng ngưỡng hoàn tất
+    row({ connType: 'Connected', billsec: 600, duration: 605 }),         // cột cuối
+    row({ connType: 'Connected', billsec: 601, duration: 601, hour: '10' }), // quá 600 -> billsecOver
+    row({ connType: 'No Answer' }),
+    row({ connType: 'Fail', hangup_cause: ' normal_temporary_failure ', destination_number: '0901', account_id: 'B' }),
+    row({ connType: 'Fail', hangup_cause: '', destination_number: '0901', account_id: 'B' }),
+    row({ connType: 'CID_Blocked', hangup_cause: 'CALL_REJECTED', telco: '' }),
+    row({ connType: 'Connected', billsec: 5, duration: 3, date: 'Unknown' }), // delay âm -> bỏ; ngày lỗi -> không vào byDay
+  ];
+  const d = core.computeCallDistributions(rows);
+  assert.deepEqual(d.funnel, { total: 9, connected: 5, completed: 3, completedSec: 30 });
+  assert.equal(d.billsecHist.length, core.CALL_DIST_MAX_SEC + 1);
+  assert.equal(d.billsecHist[1], 1); assert.equal(d.billsecHist[30], 1); assert.equal(d.billsecHist[600], 1); assert.equal(d.billsecHist[5], 1);
+  assert.equal(d.billsecOver, 1);
+  assert.deepEqual(d.byDay, [['2026-12-01', 8, 4, 1]]);
+  assert.deepEqual(d.byHour, [['2026-12-01 09', 7, 3, 1], ['2026-12-01 10', 1, 1, 0]]);
+  assert.equal(Object.values(d.direction).reduce((a, b) => a + b, 0), 9);
+  assert.deepEqual(d.shortCalls.thresholds, [5, 10, 15, 20, 30]);
+  assert.equal(d.shortCalls.connected, 5);
+  assert.deepEqual(d.shortCalls.all, [1, 2, 2, 2, 2]);              // 0,4 và 5 giây (5 không < 5)
+  assert.deepEqual(d.shortCalls.byAccount, [['A', 5, 1, 2, 2, 2, 2]]);
+  assert.deepEqual(d.answerDelay, [{ tel: 'VIETTEL', n: 4, p50: 5, p90: 10, p95: 10 }]); // delay 9,6 / 10 / 5 / 0
+  assert.deepEqual(d.errorCombos.map(c => c.join('|')).sort(), [
+    'CALL_REJECTED|Unknown|vbn_vt|CID_Blocked|1', 'NORMAL_TEMPORARY_FAILURE|VIETTEL|vbn_vt|Fail|1', 'UNKNOWN|VIETTEL|vbn_vt|Fail|1']);
+  assert.equal(d.failCauses.total, 2);
+  const byCause = Object.fromEntries(d.failCauses.causes.map(c => [c.cause, c]));
+  assert.equal(byCause.NORMAL_TEMPORARY_FAILURE.network, true);
+  assert.equal(byCause[''].network, false);
+  assert.deepEqual([byCause[''].accounts, byCause[''].destinations], [1, 1]);
+});
+
+test('buildCube.callDist tính trên toàn bộ dòng đã lọc (không lấy mẫu)', () => {
+  const raw = Array.from({ length: 1200 }, (_, i) => ({
+    uuid: 'u' + i, start_stamp: `2026-12-0${1 + (i % 3)} 0${i % 10}:00:00`, caller_id_number: '0981234567',
+    destination_number: '090' + String(i).padStart(7, '0'), account_id: 'A' + (i % 4),
+    duration: 20 + (i % 7), billsec: i % 5 ? (i % 700) : 0, hangup_cause: i % 5 ? 'NORMAL_CLEARING' : 'NO_ANSWER',
+  }));
+  const rows = core.enrichData(core.normalizeCallRecords(raw), {});
+  const cube = core.buildCube(rows, { sections: ['common'] });
+  assert.equal(cube.callDist.funnel.total, rows.length);
+  assert.deepEqual(cube.callDist, core.computeCallDistributions(rows));
+  assert.equal(cube.callDist.billsecHist.reduce((a, b) => a + b, 0) + cube.callDist.billsecOver, rows.filter(r => Number(r.billsec) > 0).length);
+  assert.ok(!core.buildCube(rows, { sections: ['billing'] }).callDist, 'tab không cần thì không tính');
 });

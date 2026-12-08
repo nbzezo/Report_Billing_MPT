@@ -55,7 +55,6 @@ pub fn overview(t: &Table, rows: &[u32]) -> Value {
         "counts": counts.json(), "pct": pct, "totalMinutes": total_minutes, "totalCalls": total,
         "answerRate": share(con, con + c(Conn::NoAnswer) as f64),
         "connectRate": share(con, total as f64),
-        "connectRateExcludingFail": share(con, (total - c(Conn::Fail) - c(Conn::CidBlocked)) as f64),
         "billsecMetrics": {
             "totalBillsec": total_billsec, "totalMinutes": total_minutes,
             "avgBillsecConnected": if connected > 0 { fixed2(connected_billsec / connected as f64) } else { 0.0 },
@@ -221,10 +220,8 @@ pub fn account_kpis(t: &Table, rows: &[u32]) -> Value {
     }
     Value::Array(object_values(t, &map).map(|(acc, m)| {
         let asr = if m.connected + m.noans == 0 { 0.0 } else { m.connected as f64 / (m.connected + m.noans) as f64 * 100.0 };
-        let non_fail = m.total - m.fail - m.cid_blocked;
         json!({ "acc": t.str(acc), "label": m.label, "total": m.total, "connected": m.connected, "noans": m.noans, "fail": m.fail,
             "cidBlocked": m.cid_blocked, "minutes": fixed2(m.minutes), "asr": asr,
-            "connectRateExcludingFail": if non_fail == 0 { 0.0 } else { fixed2(m.connected as f64 / non_fail as f64 * 100.0) },
             "failPct": if m.total == 0 { 0.0 } else { m.fail as f64 / m.total as f64 * 100.0 } })
     }).collect())
 }
@@ -354,17 +351,21 @@ pub fn daily_prefix_stats(t: &Table, rows: &[u32]) -> Value {
 
 /// = aggByPrefix(rows)
 pub fn by_prefix(t: &Table, rows: &[u32]) -> Value {
-    let mut map: FxIndexMap<u8, Counts> = FxIndexMap::default();
+    let mut map: FxIndexMap<u8, (Counts, f64)> = FxIndexMap::default();
     for &r in rows {
         let i = r as usize;
         if t.prefix[i] == rules::PREFIX_OTHER {
             continue;
         }
-        map.entry(t.prefix[i]).or_default().add(t.conn[i]);
+        let e = map.entry(t.prefix[i]).or_default();
+        e.0.add(t.conn[i]);
+        if t.conn[i] == Conn::Connected {
+            e.1 += t.billsec(i);
+        }
     }
     Value::Object(
         map.iter()
-            .map(|(&p, c)| {
+            .map(|(&p, (c, sec))| {
                 let mut o = Map::new();
                 for k in [
                     Conn::Fail,
@@ -380,21 +381,30 @@ pub fn by_prefix(t: &Table, rows: &[u32]) -> Value {
                     o.insert("Unknown".into(), json!(c.get(Conn::Unknown)));
                 }
                 o.insert("total".into(), json!(c.total()));
+                o.insert("connectedBillsec".into(), json!(sec));
                 (rules::PREFIXES[p as usize].to_string(), Value::Object(o))
             })
             .collect(),
     )
 }
 
-/// = aggDestTelcoShare(rows)
+/// = aggDestTelcoShare(rows): số đích riêng biệt theo nhà mạng, bỏ số rỗng.
 pub fn dest_telco_share(t: &Table, rows: &[u32]) -> Value {
-    let mut map: FxIndexMap<u32, u64> = FxIndexMap::default();
+    let mut map: FxIndexMap<u32, rustc_hash::FxHashSet<u32>> = FxIndexMap::default();
     for &r in rows {
-        *map.entry(t.telco(r as usize)).or_insert(0) += 1;
+        let i = r as usize;
+        let dn = t.trim(t.text[table::DEST][i]);
+        if dn == NONE {
+            continue;
+        }
+        map.entry(t.telco(i)).or_default().insert(dn);
     }
-    let mut arr: Vec<(u32, u64)> = object_values(t, &map).map(|(k, v)| (k, *v)).collect();
+    let mut arr: Vec<(u32, u64)> = object_values(t, &map)
+        .map(|(k, v)| (k, v.len() as u64))
+        .collect();
     arr.sort_by_key(|x| std::cmp::Reverse(x.1));
-    json!({ "data": arr.iter().map(|(k, c)| json!({ "tel": t.str(*k), "count": c })).collect::<Vec<_>>(), "total": rows.len() })
+    let total: u64 = arr.iter().map(|x| x.1).sum();
+    json!({ "data": arr.iter().map(|(k, c)| json!({ "tel": t.str(*k), "count": c })).collect::<Vec<_>>(), "total": total })
 }
 
 /// = aggTelcoConnBreakdown(rows)
@@ -584,11 +594,10 @@ pub fn agent_perf(t: &Table, rows: &[u32]) -> Value {
     }
     let div = |a: f64, b: f64| if b != 0.0 { a / b } else { 0.0 };
     Value::Array(object_values(t, &map).map(|(id, a)| {
-        let excl = (a.tot - a.fail - a.cid) as f64;
         json!({ "id": super::key_str(t, id), "tot": a.tot, "con": a.con, "noans": a.noans, "canc": a.canc, "fail": a.fail,
             "cidBlocked": a.cid, "nonSystemFailure": a.nsf, "unknown": a.unknown, "billsec": a.billsec, "conBillsec": a.con_billsec,
             "conCnt": a.con_cnt, "shortCalls": a.short, "rate": div(a.con as f64, a.tot as f64),
-            "asr": div(a.con as f64, (a.con + a.noans) as f64), "connectExclFailRate": div(a.con as f64, excl),
+            "asr": div(a.con as f64, (a.con + a.noans) as f64),
             "minutes": a.billsec / 60.0, "avgCon": div(a.con_billsec, a.con_cnt as f64), "shortRate": div(a.short as f64, a.con_cnt as f64) })
     }).collect())
 }

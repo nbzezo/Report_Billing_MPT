@@ -45,20 +45,15 @@ impl Tally {
     }
     fn rates(&self, o: &mut serde_json::Map<String, Value>) {
         let c = &self.counts;
-        let (total, con, no, fail, cid) = (
+        let (total, con, no, fail) = (
             c.total() as f64,
             c.get(Conn::Connected) as f64,
             c.get(Conn::NoAnswer) as f64,
             c.get(Conn::Fail) as f64,
-            c.get(Conn::CidBlocked) as f64,
         );
         o.insert("minutes".into(), json!(fixed2(self.billsec / 60.0)));
         o.insert("connectRate".into(), json!(share(con, total)));
         o.insert("asr".into(), json!(share(con, con + no)));
-        o.insert(
-            "connectExclFailRate".into(),
-            json!(share(con, total - fail - cid)),
-        );
         o.insert("failPct".into(), json!(share(fail, total)));
     }
 }

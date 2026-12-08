@@ -142,7 +142,6 @@ class CubeRenderPipelineTests(unittest.TestCase):
             "cubeVal('columnHealth',",
             "cubeVal('timeAnomaly',",
             "cubeVal('overview.destinationQuality',",
-            "cubeVal('accountKPIs',",
             "cubeVal('topDest',",
         ):
             self.assertIn(token, self.HTML, f"thiếu {token}")
@@ -293,7 +292,6 @@ class FrontendRegressionTests(unittest.TestCase):
             'class="kpi-secondary-grid"',
             'id="kpi_minutes"',
             'Trung vị số ngẫu nhiên (RN)',
-            'Tỷ lệ kết nối (trừ cuộc lỗi)',
             'const KPI_THRESHOLDS=Object.freeze',
             'data-severity="warn"',
         ):
@@ -338,7 +336,7 @@ class FrontendRegressionTests(unittest.TestCase):
             "Bảng điều khiển cuộc gọi MPT",
             "Tỷ lệ cuộc gọi ngắn",
             "Lượt gọi lại",
-            "Số cuộc gọi và tỷ lệ fail theo Gateway",
+            "Cuộc gọi, phút và tỷ lệ fail theo Gateway",
             "Nguyên nhân kết thúc",
             "Không thể xuất CSV vì chưa có dữ liệu gọi lại",
         ):
@@ -622,6 +620,11 @@ class FrontendRegressionTests(unittest.TestCase):
     def test_duplicate_connection_is_confirmed_before_saving(self):
         self.assertIn("function mptFindDuplicateProfile", self.dashboard_html)
 
+    def test_changed_username_saves_new_connection_instead_of_overwriting(self):
+        # Doi ten dang nhap cua ket noi dang chon -> hoi, va luu thanh ket noi moi (id rong)
+        self.assertIn("Tên đăng nhập khác với kết nối", self.dashboard_html)
+        self.assertIn("payload.id=undefined;", self.dashboard_html)
+
     def test_html_mapping_export_is_gone(self):
         for token in ("saveMapIntoHtml", "exportHTMLWithMapping", "dashboard_with_mapping.html"):
             self.assertNotIn(token, self.dashboard_html)
@@ -836,7 +839,7 @@ class OverviewMinutesByDirectionTests(unittest.TestCase):
 
     def test_bieu_do_phut_theo_cum_nam_o_tab_tong_quan(self):
         self.assertIn('id="chart_minutes_day" class="card small" data-tab="overview"', self.HTML)
-        self.assertIn("'chart_direction_split','chart_minutes_day','chart_minutes_account'", self.HTML)
+        self.assertIn("'overviewHighlights','chart_minutes_day','chart_minutes_account'", self.HTML)
         self.assertIn("barmode:'stack'", self.HTML)
         self.assertIn("textposition:'inside'", self.HTML)
         self.assertIn("Chiều gọi:", self.HTML)
@@ -851,13 +854,17 @@ class GatewayHangupCauseChartTests(unittest.TestCase):
     def test_bieu_do_phan_bo_so_cuoc_goi_theo_gateway(self):
         self.assertIn('id="chart_gateway_call_distribution"', self.HTML)
         self.assertIn("function plotGatewayCallDistribution(rows, colors)", self.HTML)
-        self.assertIn("title:{text:'Số cuộc gọi và tỷ lệ fail theo Gateway'", self.HTML)
+        self.assertIn("title:{text:'Cuộc gọi, phút và tỷ lệ fail theo Gateway'", self.HTML)
         self.assertIn("cubeVal('gatewayFail'", self.HTML)
         self.assertIn("safePlot('chart_gateway_call_distribution'", self.HTML)
         self.assertIn("Tỷ trọng: %{customdata[0]:.2f}%", self.HTML)
-        self.assertIn("type:'scatter', mode:'markers+text', name:'Tỷ lệ fail', xaxis:'x2'", self.HTML)
-        self.assertIn("x:data.map(item=>item.failPct || 0)", self.HTML)
-        self.assertIn("xaxis2:{title:'Tỷ lệ fail'", self.HTML)
+        # gộp biểu đồ phút vào: ba cột thang riêng, không trục kép
+        self.assertIn("name:'Tổng phút', xaxis:'x2'", self.HTML)
+        self.assertIn("name:'Tỷ lệ fail', xaxis:'x3'", self.HTML)
+        self.assertNotIn("overlaying:'x'", self.HTML.split("function plotGatewayCallDistribution", 1)[1].split("function renderGatewayMinutesTable", 1)[0])
+        self.assertIn("'yaxis.categoryarray':orderBy('minutes')", self.HTML)
+        self.assertNotIn('id="chart_gateway_minutes"', self.HTML)
+        self.assertNotIn("function plotGatewayMinutes", self.HTML)
         self.assertIn("Tỷ lệ fail: %{x:.2f}%", self.HTML)
 
     def test_bieu_do_phan_bo_phan_tram_theo_gateway(self):
@@ -878,7 +885,7 @@ class GatewayHangupCauseChartTests(unittest.TestCase):
     def test_bieu_do_dung_chung_cube_va_render_trong_tab_advanced(self):
         self.assertIn("cubeVal('gatewayHangupCause'", self.HTML)
         self.assertIn("safePlot('chart_gateway_hangup_cause_pie'", self.HTML)
-        self.assertIn("'table_gateway_fail','chart_gateway_call_distribution','chart_gateway_minutes','table_gateway_minutes','chart_gateway_hangup_cause_pie'", self.HTML)
+        self.assertIn("'table_gateway_fail','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie'", self.HTML)
 
     def test_bang_hangup_cause_thu_gon_theo_tung_gateway(self):
         self.assertIn('id="gatewayHangupCauseGroups"', self.HTML)
@@ -893,29 +900,31 @@ class AdvancedReportLayoutTests(unittest.TestCase):
     HTML = (ROOT / "V2_0_Call_Dashboard_MPT.html").read_text(encoding="utf-8")
 
     def test_nam_nhom_bao_cao_duoc_tao_va_dinh_vi_dong(self):
-        for label in ("Tổng quan vận hành", "Sức khỏe Gateway", "Hiệu suất Account",
-                      "Chẩn đoán chuyên sâu", "Dữ liệu chi tiết"):
+        for label in ("Cần xử lý", "Hiệu suất tài khoản", "Tra cứu cuộc gọi",
+                      "Gateway & tuyến", "Số ngẫu nhiên (RN)", "Chất lượng dữ liệu"):
             self.assertIn(f"label:'{label}'", self.HTML)
         self.assertIn("function positionAdvancedGroupHeaders()", self.HTML)
         self.assertIn("updateAdvancedGroupHeaders(tabName);", self.HTML)
 
     def test_bon_bao_cao_xem_nhanh_duoc_chon_xuyen_nhom(self):
-        expected = "primaryIds:['panel_alerts','chart_agent_perf','table_agent_perf','table_gateway_fail']"
+        expected = "primaryIds:['table_gateway_fail','chart_gateway_call_distribution','chart_rn_histogram','table_data_quality']"
         self.assertIn(expected, self.HTML)
         self.assertIn("v.primaryIds || v.order.slice(0, v.primary)", self.HTML)
 
     def test_thu_tu_theo_luong_chan_doan(self):
-        advanced = self.HTML.split("advanced:{ primary:4,", 1)[1].split("cid:{ primary:", 1)[0]
-        advanced = advanced.split("order:[", 1)[1]
-        ordered = ["panel_alerts", "table_data_quality", "table_gateway_fail",
-                   "chart_gateway_call_distribution", "chart_gateway_hangup_cause_pie", "chart_gateway_fail_timeline",
-                   "chart_agent_perf", "table_gateway_block_reconcile", "table_card"]
-        positions = [advanced.index(token) for token in ordered]
+        # Đợt C: Tài khoản giữ việc cần xử lý → hiệu suất → tra cứu; Gateway/RN/dữ liệu sang tab Chẩn đoán kỹ thuật.
+        self.assertIn("advanced:{ primary:4, order:['panel_alerts','chart_agent_perf','table_agent_perf','table_card'] }", self.HTML)
+        diag = self.HTML.split("diag:{ primary:4,", 1)[1].split("cid:{ primary:", 1)[0]
+        diag = diag.split("order:[", 1)[1]
+        ordered = ["table_gateway_fail", "chart_gateway_call_distribution", "chart_gateway_hangup_cause_pie",
+                   "chart_gateway_fail_timeline", "table_gateway_block_reconcile", "chart_rn_histogram",
+                   "report_rn_detail", "table_data_quality"]
+        positions = [diag.index(token) for token in ordered]
         self.assertEqual(positions, sorted(positions))
 
     def test_bao_cao_rn_chi_tiet_tham_gia_layout_va_nhom_chan_doan(self):
-        advanced = self.HTML.split("advanced:{ primary:4,", 1)[1].split("cid:{ primary:", 1)[0]
-        self.assertIn("'report_rn_cf_by_account','report_rn_detail'", advanced)
+        diag = self.HTML.split("diag:{ primary:4,", 1)[1].split("cid:{ primary:", 1)[0]
+        self.assertIn("'report_rn_cf_by_account','report_rn_detail'", diag)
         diagnostics = self.HTML.split("id:'advancedGroupDiagnostics'", 1)[1].split("},", 1)[0]
         self.assertIn("'report_rn_detail'", diagnostics)
         self.assertIn("'report_rn_detail','table_card'", self.HTML)
@@ -1000,7 +1009,7 @@ class CuratedReportDefaultsTests(unittest.TestCase):
     HTML = (ROOT / "V2_0_Call_Dashboard_MPT.html").read_text(encoding="utf-8")
 
     def test_default_report_sets_stay_within_six_cards(self):
-        for token in ("quality:{ primary:4", "time:{ primary:4", "advanced:{ primary:4",
+        for token in ("quality:{ primary:4", "time:{ primary:4", "advanced:{ primary:4", "diag:{ primary:4",
                       "cid:{ primary:6", "billing:{ primary:4"):
             self.assertIn(token, self.HTML)
         self.assertIn("Hiển thị thêm ${secondary} báo cáo", self.HTML)
@@ -1013,6 +1022,46 @@ class CuratedReportDefaultsTests(unittest.TestCase):
         # Card vẽ từ dòng ở luồng chính phải ghi rõ khi chỉ tính trên mẫu.
         self.assertIn("const SAMPLE_BASED_REPORTS=new Set([", self.HTML)
         self.assertIn("tính trên mẫu ${UIFormat.int(shown)} / ${UIFormat.int(total)} cuộc gọi", self.HTML)
+
+    def _object_block(self, name):
+        start = self.HTML.index(f"const {name}={{")
+        return self.HTML[start:self.HTML.index("\n};", start)]
+
+    def test_card_titles_use_customer_wording(self):
+        # Giai đoạn 3: tiêu đề câu hỏi không chứa mã kết thúc, mã đầu số hay thuật ngữ tiếng Anh nội bộ.
+        titles = re.findall(r"^\s*(\w+):'([^'\n]*)'", self._object_block("REPORT_CARD_TITLES"), re.M)
+        self.assertGreater(len(titles), 80)
+        banned = re.compile(r"\b(Telco|Account|account_id|Heatmap|CCU|billsec|hangup_cause|Peak|ASR|Erlang|MTTR|RN|CF|"
+                            r"Reactive|Block|vbn_\w+|_0\d\d|NORMAL_\w+|USER_BUSY|NO_ANSWER|CALL_REJECTED|UNALLOCATED_NUMBER)\b")
+        self.assertEqual([t for t in titles if banned.search(t[1])], [])
+
+    def test_every_titled_card_has_how_to_read_line(self):
+        titles = set(re.findall(r"^\s*(\w+):'", self._object_block("REPORT_CARD_TITLES"), re.M))
+        howto = set(re.findall(r"^\s*(\w+):'", self._object_block("REPORT_HOW_TO_READ"), re.M))
+        self.assertEqual(sorted(titles - howto), [])
+        self.assertIn("line.className='report-howto';", self.HTML)
+        self.assertIn("function reportCardCsv(card)", self.HTML)
+        self.assertIn("function reportScopeFilters()", self.HTML)
+        # Nhãn hiển thị là bảng tra lúc vẽ, không thay chữ trên dữ liệu gốc.
+        core = (ROOT / "dashboard-core.js").read_text(encoding="utf-8")
+        for token in ("const PREFIX_LABELS = Object.freeze({", "function prefixLabel(key)", "function hangupLabel(cause)"):
+            self.assertIn(token, core)
+
+    def test_customer_view_hides_internal_and_duplicate_cards(self):
+        # Giai đoạn 4: người dùng không phải quản trị luôn ở chế độ khách hàng; quản trị/bản desktop bật tắt trong menu.
+        start = self.HTML.index("const INTERNAL_REPORTS=new Set([")
+        internal = set(re.findall(r"'(\w+)'", self.HTML[start:self.HTML.index("]);", start)]))
+        layout = self.HTML[self.HTML.index("const REPORT_LAYOUT={"):self.HTML.index("const REPORT_FINDER_GROUPS=")]
+        listed = set(re.findall(r"'((?:chart|table|panel|report)_\w+|gatewayGroupEmpty)'", layout)) - internal
+        self.assertGreaterEqual(len(internal), 50)
+        self.assertLessEqual(len(listed), 36)
+        for card in ("table_gateway_fail", "report_rn_detail", "table_data_quality", "panel_cid_risk_engine",
+                     "chart_conn_donut", "chart_ccu_by_telco"):
+            self.assertIn(card, internal)
+        self.assertIn("window.mptLimitedUser=!!(m.server && !m.admin);", self.HTML)
+        self.assertNotIn("customerViewLocked", self.HTML)  # người dùng thường không bị khoá ở chế độ khách hàng
+        self.assertIn("const hiddenByAudience=customerView && isInternalReportCard(card);", self.HTML)
+        self.assertIn('data-menu="customer-view"', self.HTML)
 
     def test_direction_chart_only_renders_with_two_known_directions(self):
         self.assertIn("if(knownDirections.length<2)", self.HTML)
