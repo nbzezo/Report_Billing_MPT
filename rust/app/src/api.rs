@@ -109,8 +109,8 @@ impl AppState {
             }
             worker.analytics.blocking_lock().handle(&message)
         })
-            .await
-            .map_err(|e| e.to_string())?
+        .await
+        .map_err(|e| e.to_string())?
     }
 }
 
@@ -429,7 +429,8 @@ pub async fn calldata_csv(State(s): State<Arc<AppState>>, req: Request) -> Respo
             .await
             .map(|item| (item.map_err(std::io::Error::other), rx))
     });
-    let body = futures_util::stream::once(async move { Ok::<_, std::io::Error>(first) }).chain(rest);
+    let body =
+        futures_util::stream::once(async move { Ok::<_, std::io::Error>(first) }).chain(rest);
     let text = |k: &str| summary[k].as_str().unwrap_or("").to_string();
     let missing = summary["missingDays"]
         .as_array()

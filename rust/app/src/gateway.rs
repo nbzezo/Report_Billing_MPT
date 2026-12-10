@@ -525,7 +525,10 @@ pub struct GatewayStore<'a> {
 }
 
 /// Chỉ mục CID của profile như đã lưu trong DB, kèm built_at (dòng cuối).
-fn db_index(db: &rusqlite::Connection, profile: &str) -> Result<(Map<String, Value>, Option<String>), String> {
+fn db_index(
+    db: &rusqlite::Connection,
+    profile: &str,
+) -> Result<(Map<String, Value>, Option<String>), String> {
     let mut stmt = db
         .prepare("SELECT cid, account_id, routing_id, routing_name, gateway, telco_status_json, built_at FROM gateway_cids WHERE profile_id=?")
         .map_err(db_err)?;
@@ -990,8 +993,11 @@ mod tests {
         ).unwrap();
         let gw = GatewayStore::new(&root, "p", &store);
         let mut index = Map::new();
-        index.insert("0281".into(), json!({ "account_id": "514", "routing_id": "7", "routing_name": "R7",
-            "gateway": "GW1", "telco_status": { "VT": "ok" } }));
+        index.insert(
+            "0281".into(),
+            json!({ "account_id": "514", "routing_id": "7", "routing_name": "R7",
+            "gateway": "GW1", "telco_status": { "VT": "ok" } }),
+        );
         assert_eq!(gw.save_cids(&index).unwrap(), "2026-01-01 00:00:00");
         index["0281"]["gateway"] = json!("GW2");
         let built = gw.save_cids(&index).unwrap();

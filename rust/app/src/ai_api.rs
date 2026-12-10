@@ -4,8 +4,8 @@ use crate::AppState;
 use crate::api::{error_response, json_body, json_response};
 use crate::gateway::py_dumps;
 use crate::llm::{LlmConfig, LlmError, PROVIDER_KEYS, Resolved};
-use crate::users::{User, limited};
 use crate::profiles::{py_str, str_field, truthy};
+use crate::users::{User, limited};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -37,7 +37,11 @@ fn own_llm(s: &AppState, user: Option<&User>) -> Option<LlmConfig> {
 
 /// Cấu hình AI để gọi model. Người dùng thường: khóa của chính họ; chưa nhập khóa nào mà admin
 /// chia sẻ AI thì dùng nguyên cấu hình của admin (khóa không bao giờ trả về trình duyệt).
-fn resolve_for(s: &AppState, user: Option<&User>, feature: &str) -> Result<Option<Resolved>, String> {
+fn resolve_for(
+    s: &AppState,
+    user: Option<&User>,
+    feature: &str,
+) -> Result<Option<Resolved>, String> {
     let Some(u) = limited(user) else {
         return s.llm.resolve(feature);
     };
@@ -137,7 +141,11 @@ pub async fn llm_config_test(State(s): State<Arc<AppState>>, req: Request) -> Re
 type Ask = (Resolved, String, Vec<(String, String)>);
 
 /// Kiểm tra + dựng tin nhắn của /api/llm-ask (mọi lỗi ở đây trả 400).
-fn ask_messages(s: &AppState, user: Option<&User>, payload: &Map<String, Value>) -> Result<Ask, String> {
+fn ask_messages(
+    s: &AppState,
+    user: Option<&User>,
+    payload: &Map<String, Value>,
+) -> Result<Ask, String> {
     let mode = match payload.get("mode") {
         Some(Value::String(m))
             if matches!(m.as_str(), "summary" | "explain" | "chat" | "report") =>

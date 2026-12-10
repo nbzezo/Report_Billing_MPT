@@ -5,8 +5,8 @@ use crate::AppState;
 use crate::api::{error_response, get, json_body, json_response, parse_qs};
 use crate::gateway::{GatewayStore, index_summary};
 use crate::mpt::MptClient;
-use crate::users::{User, limited};
 use crate::profiles::{DEFAULT_DOMAINS, normalize_domain, py_str, str_field, truthy};
+use crate::users::{User, limited};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -34,7 +34,11 @@ pub async fn profiles_get(State(s): State<Arc<AppState>>, req: Request) -> Respo
     reply(
         s.profiles.public_profiles().map(|mut p| {
             if let Some(allowed) = &allowed {
-                p.retain(|x| x.get("id").and_then(Value::as_str).is_some_and(|id| allowed.iter().any(|a| a == id)));
+                p.retain(|x| {
+                    x.get("id")
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| allowed.iter().any(|a| a == id))
+                });
             }
             json!({ "profiles": p, "defaultDomains": DEFAULT_DOMAINS,
                 "storagePath": "Mật khẩu được mã hóa cục bộ bằng AES-256-GCM" })
@@ -62,7 +66,10 @@ pub async fn profiles_post(State(s): State<Arc<AppState>>, req: Request) -> Resp
                     return Err("Kết nối này đã có. Nhập mật khẩu MPT để dùng chung.".to_string());
                 }
                 payload.insert("id".into(), found.get("id").cloned().unwrap_or(Value::Null));
-                payload.insert("name".into(), found.get("name").cloned().unwrap_or(Value::Null));
+                payload.insert(
+                    "name".into(),
+                    found.get("name").cloned().unwrap_or(Value::Null),
+                );
             }
         }
         let id = payload.get("id").and_then(Value::as_str).unwrap_or("");

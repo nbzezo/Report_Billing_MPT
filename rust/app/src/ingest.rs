@@ -719,7 +719,8 @@ impl Store {
             .map_err(e)?
             .is_none();
         let mut stats_ready = new_profile || Self::daily_stats_ready(&tx, profile).map_err(e)?;
-        let (delete, insert, changed) = diff_by_second(&tx, profile, &rows, scopes, from, to).map_err(e)?;
+        let (delete, insert, changed) =
+            diff_by_second(&tx, profile, &rows, scopes, from, to).map_err(e)?;
         {
             let mut stmt = tx
                 .prepare("DELETE FROM call_records WHERE rowid=?")
@@ -864,7 +865,10 @@ mod tests {
         a.ensure_schema().unwrap();
         b.ensure_schema().unwrap();
         let csv = |lines: &[&str]| {
-            format!("uuid,account_id,start_stamp,caller_id_number,destination_number,duration\n{}\n", lines.join("\n"))
+            format!(
+                "uuid,account_id,start_stamp,caller_id_number,destination_number,duration\n{}\n",
+                lines.join("\n")
+            )
         };
         let v1 = csv(&[
             "u1,a1,2026-12-01 10:00:00,1,9,5",
@@ -884,8 +888,15 @@ mod tests {
         let all = ["*".to_string()];
         let names = HashMap::new();
         let ingest = |s: &Store, data: &str, scopes: &[String]| {
-            s.ingest_csv("p", data.as_bytes(), &names, scopes, "2026-12-01", "2026-12-02")
-                .unwrap()
+            s.ingest_csv(
+                "p",
+                data.as_bytes(),
+                &names,
+                scopes,
+                "2026-12-01",
+                "2026-12-02",
+            )
+            .unwrap()
         };
         let read = |s: &Store| -> Vec<(i64, String, String)> {
             let db = s.connect().unwrap();
@@ -902,20 +913,35 @@ mod tests {
         ingest(&a, &v2, &all);
         ingest(&b, &v2, &all);
         let (after, fresh) = (read(&a), read(&b));
-        let strip = |v: &[(i64, String, String)]| v.iter().map(|x| (x.1.clone(), x.2.clone())).collect::<Vec<_>>();
+        let strip = |v: &[(i64, String, String)]| {
+            v.iter()
+                .map(|x| (x.1.clone(), x.2.clone()))
+                .collect::<Vec<_>>()
+        };
         assert_eq!(strip(&after), strip(&fresh), "giống hệt nạp mới từ đầu");
         let stats = |s: &Store| -> Vec<String> {
             let db = s.connect().unwrap();
             let mut st = db
                 .prepare("SELECT day||account_id||telco||direction||row_count||total_billsec||min_stamp||max_stamp FROM call_daily_stats ORDER BY 1")
                 .unwrap();
-            st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+            st.query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
         };
         assert_eq!(stats(&a), stats(&b), "thống kê ngày giống nạp mới");
         assert_eq!(stats(&a).len(), 3);
         let rowid = |v: &[(i64, String, String)], k: &str| v.iter().find(|x| x.1 == k).unwrap().0;
-        assert_eq!(rowid(&after, "u3"), rowid(&before, "u3"), "giây không đổi giữ nguyên dòng");
-        assert_ne!(rowid(&after, "u4"), rowid(&before, "u4"), "giây có dòng mới được ghi lại cả giây");
+        assert_eq!(
+            rowid(&after, "u3"),
+            rowid(&before, "u3"),
+            "giây không đổi giữ nguyên dòng"
+        );
+        assert_ne!(
+            rowid(&after, "u4"),
+            rowid(&before, "u4"),
+            "giây có dòng mới được ghi lại cả giây"
+        );
 
         // Nạp riêng a1 (không đổi): giây 10:00 có a1 nằm trước a2 nên phải ghi lại để a1 xếp sau a2 như cũ.
         let a1 = csv(&[

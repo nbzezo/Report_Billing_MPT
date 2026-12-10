@@ -522,7 +522,10 @@ impl Store {
             }
             out.push(b'\n');
             if out.len() >= CHUNK
-                && !send(std::mem::replace(&mut out, Vec::with_capacity(CHUNK + 4096)))
+                && !send(std::mem::replace(
+                    &mut out,
+                    Vec::with_capacity(CHUNK + 4096),
+                ))
             {
                 return Ok(());
             }
@@ -683,7 +686,9 @@ mod tests {
         store.ensure_schema().unwrap(); // chạy lại lần sau khởi động không lỗi
         let status = store.status("p", true).unwrap();
         let db = store.connect().unwrap();
-        let auto_vacuum: i64 = db.query_row("PRAGMA auto_vacuum", [], |r| r.get(0)).unwrap();
+        let auto_vacuum: i64 = db
+            .query_row("PRAGMA auto_vacuum", [], |r| r.get(0))
+            .unwrap();
         drop(db);
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(status["rows"], serde_json::json!(0));

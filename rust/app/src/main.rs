@@ -240,7 +240,9 @@ async fn main() {
     let users = if config.serve {
         match users::Users::open(&config.root).and_then(|u| u.count().map(|n| (u, n))) {
             Ok((_, 0)) => {
-                eprintln!("Chưa có admin. Chạy trước: mpt-dashboard --add-admin <tên> (mật khẩu trong MPT_ADMIN_PASSWORD).");
+                eprintln!(
+                    "Chưa có admin. Chạy trước: mpt-dashboard --add-admin <tên> (mật khẩu trong MPT_ADMIN_PASSWORD)."
+                );
                 std::process::exit(2);
             }
             Ok((u, _)) => Some(u),
@@ -295,7 +297,14 @@ async fn main() {
         .route("/api/login", native(post(users::login)))
         .route("/api/logout", native(post(users::logout)))
         .route("/api/me", native(get(users::me)))
-        .route("/api/admin/users", native(get(users::admin_list).post(users::admin_save).delete(users::admin_delete)));
+        .route(
+            "/api/admin/users",
+            native(
+                get(users::admin_list)
+                    .post(users::admin_save)
+                    .delete(users::admin_delete),
+            ),
+        );
     for path in static_files::ALLOWED {
         rust_routes = rust_routes.route(path, native(get(static_files::serve)));
     }

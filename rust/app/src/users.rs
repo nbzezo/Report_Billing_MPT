@@ -384,7 +384,10 @@ pub fn limited(req_user: Option<&User>) -> Option<&User> {
 fn admin_only(path: &str, write: bool) -> bool {
     path == "/admin"
         || path.starts_with("/api/admin/")
-        || matches!(path, "/api/db-compact" | "/api/update-check" | "/api/update-apply")
+        || matches!(
+            path,
+            "/api/db-compact" | "/api/update-check" | "/api/update-apply"
+        )
         || (write && path == "/api/account-names")
 }
 
@@ -442,7 +445,10 @@ pub async fn gate(State(s): State<Arc<AppState>>, mut req: Request, next: Next) 
         };
     };
     if !user.admin {
-        let write = !matches!(*req.method(), axum::http::Method::GET | axum::http::Method::HEAD);
+        let write = !matches!(
+            *req.method(),
+            axum::http::Method::GET | axum::http::Method::HEAD
+        );
         if admin_only(&path, write) {
             return error_response("Chỉ admin được dùng chức năng này.", StatusCode::FORBIDDEN);
         }
