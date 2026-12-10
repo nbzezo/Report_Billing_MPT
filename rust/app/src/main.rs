@@ -42,14 +42,20 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
+/// `--serve`: số dataset phân tích giữ trong RAM (ADR-025).
+const SERVE_DATASETS: usize = 3;
+/// `--serve`: tổng số dòng tối đa của các dataset giữ trong RAM (~330 MB / 1 triệu dòng, đo 12/2026).
+const SERVE_DATASET_ROWS: usize = 6_000_000;
+
 /// Trạng thái dùng chung của cửa trước.
 pub struct AppState {
     /// Chế độ ứng dụng (exe bấm đúp): mới được tự cập nhật.
     pub packaged: bool,
     pub root: PathBuf,
     pub store: store::Store,
-    /// Phần phân tích chạy trong tiến trình (ADR-012); một yêu cầu mỗi lúc như AnalyticsWorker của Python.
-    pub analytics: tokio::sync::Mutex<analytics::Worker>,
+    /// Phần phân tích chạy trong tiến trình (ADR-012). Không có khoá chung: yêu cầu trên các
+    /// dataset khác nhau chạy song song, cùng dataset thì lần lượt (ADR-025).
+    pub analytics: analytics::Worker,
     /// Tiến độ các job do Rust xử lý (export-progress).
     pub progress: std::sync::Mutex<HashMap<String, (serde_json::Value, Instant)>>,
     pub last_cleanup: std::sync::Mutex<Instant>,
@@ -269,11 +275,28 @@ async fn main() {
         }
     };
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    // ADR-025: máy chủ nhiều người dùng giữ vài dataset (mỗi người một phạm vi xem); ứng dụng
+    // một người giữ một dataset như trước để ít RAM. Biến môi trường ghi đè cả hai chế độ.
+    let env_usize = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+    };
+    let (default_datasets, default_rows) = if config.serve {
+        (SERVE_DATASETS, SERVE_DATASET_ROWS)
+    } else {
+        (1, usize::MAX)
+    };
+    let analytics = analytics::Worker::with_limits(
+        threads,
+        env_usize("ANALYTICS_DATASETS").unwrap_or(default_datasets),
+        env_usize("ANALYTICS_DATASET_ROWS").unwrap_or(default_rows),
+    );
     let state = Arc::new(AppState {
         packaged: config.app,
         store: store::Store::new(&config.root),
         root: config.root.clone(),
-        analytics: tokio::sync::Mutex::new(analytics::Worker::new(threads)),
+        analytics,
         progress: std::sync::Mutex::new(HashMap::new()),
         last_cleanup: std::sync::Mutex::new(Instant::now()),
         maintenance: tokio::sync::RwLock::new(()),

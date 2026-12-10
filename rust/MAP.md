@@ -9,7 +9,8 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 013 dọn DB tự động · 014 nhánh feat/rust-port · 015 nền tảng kỹ thuật ·
 016 đọc xlsx bằng zip + quick-xml · 017 serde_json float_roundtrip ·
 018 rủi ro: thứ tự cố định khi trùng giây · 019 lỗi Claude/Gemini tiếng Việt ·
-020 đầu vào sai, không chuyển tiếp Python · 021 trình khởi chạy + Job Object · 022 ca cố định MPT_NOW
+020 đầu vào sai, không chuyển tiếp Python · 021 trình khởi chạy + Job Object · 022 ca cố định MPT_NOW ·
+023 bỏ Python · 024 nạp lại CSV theo giây · 025 nhiều nhân CPU, không GPU
 
 ## Các phần (trạng thái: open / claimed by <phiên> <ngày> / done)
 
@@ -53,6 +54,7 @@ Phiên mới: đọc file này, rồi `HANDOFF.md` nếu có. Quyết định: [
 
 ## Câu hỏi mở
 - Bộ ca cố định chưa chạy lại vào một ngày khác ngày ghi.
+- Bộ ca cố định (ghi 06/12) đã lệch 23/120 ca từ trước ADR-025 (các tính năng giao diện/CID sau đó): cần ghi lại khi có Python tham chiếu.
 - Thông báo sắp lại DB trên giao diện mới kiểm tra bằng mã, chưa xem trên trình duyệt.
 
 ## Ngoài phạm vi

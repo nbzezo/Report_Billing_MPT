@@ -13,7 +13,7 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get().min(8)));
-    let mut worker = analytics::Worker::new(threads);
+    let worker = analytics::Worker::new(threads);
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
     for line in stdin.lock().lines() {

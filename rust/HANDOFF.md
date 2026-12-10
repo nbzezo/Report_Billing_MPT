@@ -62,6 +62,7 @@ Bắt đầu phiên mới:
   - `MPT_AUTO_COMPACT=0`: tắt tự sắp lại DB;
   - `ANALYTICS_SNAPSHOTS=0`: tắt bản lưu sẵn;
   - `ANALYTICS_BUNDLE_CACHE=0`: tắt cache bundle;
+  - `ANALYTICS_DATASETS`, `ANALYTICS_DATASET_ROWS`: số dataset và tổng số dòng giữ trong RAM (mặc định `--serve` 3 / 6 triệu, ứng dụng 1; ADR-025);
   - `MPT_PYTHON`: đường dẫn python cho bộ so `replay.mjs`.
 
 ## Đợt 2 — kết nối MPT (xong, chờ duyệt)

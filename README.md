@@ -51,6 +51,7 @@ Trong tab **Cước phí**, nhập đơn giá rồi bấm **Tính cước** (ho�
 
 ## Hieu nang
 
+- Từ 10/12/2026 các phần của báo cáo tính song song trên nhiều nhân CPU; chế độ máy chủ giữ nhiều phạm vi dữ liệu trong RAM để nhiều người xem cùng lúc không phải chờ nhau (ADR-025). GPU không dùng cho tính toán, chỉ dùng được qua AI chạy cục bộ: [`docs/hardware-gpu-evaluation.md`](docs/hardware-gpu-evaluation.md).
 - Tối ưu khởi động/truy vấn ngày 09/11/2026: cleanup theo index, trạng thái DB nhẹ, tổng hợp theo ngày và drilldown SQL. Chi tiết số đo, benchmark DuckDB/Parquet và lệnh bảo trì DB cũ: [`docs/query-performance.md`](docs/query-performance.md).
 - Nhieu Account duoc export bang session rieng tung Account de tranh MPT tra nham filter.
 - Ket qua filter duoc cache trong RAM 10 phut (toi da 8 filter). Chay lai cung profile/filter se nhanh hon va dashboard hien `MPT cache: HIT`.
