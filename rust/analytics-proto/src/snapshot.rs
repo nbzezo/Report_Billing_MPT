@@ -110,6 +110,14 @@ fn file_for(dir: &Path, profile: &str) -> PathBuf {
     dir.join(format!("{safe}.snap"))
 }
 
+/// Đuôi file tạm riêng cho từng lần ghi ("{prefix}{pid}.{số thứ tự}.tmp"): nhiều luồng có thể
+/// cùng ghi lại một file cache (ADR-025) mà không ghi chồng lên file tạm của nhau.
+pub(crate) fn tmp_suffix(prefix: &str) -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{prefix}{}.{n}.tmp", std::process::id())
+}
+
 /// Xóa bản lưu sẵn của một profile (khi profile bị xóa, ADR-011).
 pub fn remove(dir: &Path, profile: &str) {
     let _ = std::fs::remove_file(file_for(dir, profile));
@@ -133,7 +141,7 @@ pub fn save(dir: &Path, profile: &str, revision: i64, lo: &str, hi: &str, t: &Ta
     let _ = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
         let path = file_for(dir, profile);
-        let tmp = path.with_extension(format!("snap.{}.tmp", std::process::id()));
+        let tmp = path.with_extension(tmp_suffix("snap."));
         {
             let mut w = Hashing::new(BufWriter::with_capacity(1 << 20, File::create(&tmp)?));
             w.put(MAGIC)?;

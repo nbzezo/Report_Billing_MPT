@@ -8,14 +8,33 @@ use crate::details;
 use crate::js;
 use crate::rules;
 use serde_json::{Map, Value, json};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 const CUBE_CACHE: usize = 4;
 const BILLING_CACHE: usize = 4;
 
+/// Ô chứa một dataset; khoá riêng nên hai yêu cầu cùng dataset chạy lần lượt (dùng chung
+/// cache cube/cước), còn yêu cầu trên dataset khác chạy song song (ADR-025).
+type Cell = Arc<Mutex<Option<Dataset>>>;
+
+struct Slot {
+    /// Khoá gốc (datasetBaseKey, hoặc datasetKey khi không có).
+    key: String,
+    /// Số dòng của dataset đã nạp (0 khi đang nạp), để giới hạn RAM.
+    rows: usize,
+    cell: Cell,
+}
+
 pub struct Worker {
-    /// DATASET_CACHE_LIMIT = 1: (khoá gốc, dataset).
-    dataset: Option<(String, Dataset)>,
     threads: usize,
+    max_datasets: usize,
+    max_rows: usize,
+    /// Dùng gần nhất đứng đầu. Chỉ giữ khoá này lúc tìm/thêm/bỏ ô, không giữ khi tính.
+    slots: Mutex<Vec<Slot>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn key_of(v: Option<&Value>) -> String {
@@ -23,14 +42,49 @@ fn key_of(v: Option<&Value>) -> String {
 }
 
 impl Worker {
+    /// Giữ một dataset trong RAM (DATASET_CACHE_LIMIT = 1 của analytics-worker.js).
     pub fn new(threads: usize) -> Self {
+        Self::with_limits(threads, 1, usize::MAX)
+    }
+
+    /// Giữ tối đa `max_datasets` dataset, tổng không quá `max_rows` dòng; dataset đang dùng
+    /// luôn được giữ (ADR-025).
+    pub fn with_limits(threads: usize, max_datasets: usize, max_rows: usize) -> Self {
         Worker {
-            dataset: None,
             threads,
+            max_datasets: max_datasets.max(1),
+            max_rows,
+            slots: Mutex::new(Vec::new()),
         }
     }
 
-    fn load(&mut self, message: &Map<String, Value>) -> Result<&mut Dataset, String> {
+    /// Bỏ các ô dùng lâu nhất vượt giới hạn số dataset hoặc tổng số dòng; `current` luôn giữ.
+    /// Ô bị bỏ mà còn yêu cầu đang dùng thì dataset được giải phóng khi yêu cầu đó xong.
+    fn evict(slots: &mut Vec<Slot>, current: &Cell, max_datasets: usize, max_rows: usize) {
+        let mut count = 1;
+        let mut rows = slots
+            .iter()
+            .find(|s| Arc::ptr_eq(&s.cell, current))
+            .map_or(0, |s| s.rows);
+        slots.retain(|s| {
+            if Arc::ptr_eq(&s.cell, current) {
+                return true;
+            }
+            let keep = count < max_datasets && rows.saturating_add(s.rows) <= max_rows;
+            if keep {
+                count += 1;
+                rows += s.rows;
+            }
+            keep
+        });
+    }
+
+    /// Chạy `f` trên dataset của `message` (nạp mới, hoặc vá dataset cùng khoá gốc khi revision đổi).
+    fn with_dataset<R>(
+        &self,
+        message: &Map<String, Value>,
+        f: impl FnOnce(&mut Dataset) -> R,
+    ) -> Result<R, String> {
         let revision_key = dataset::param(message, "datasetKey");
         let base = dataset::param(message, "datasetBaseKey");
         let key = if base.is_empty() {
@@ -38,22 +92,51 @@ impl Worker {
         } else {
             base
         };
-        let hit =
-            matches!(&self.dataset, Some((k, d)) if *k == key && d.revision_key == revision_key);
-        if !hit {
-            // Dataset khác khoá thì bỏ trước khi nạp (JS giữ cả hai đến khi nạp xong).
-            let previous = match self.dataset.take() {
-                Some((k, d)) if k == key => Some(d),
-                _ => None,
+        let cell = {
+            let mut slots = lock(&self.slots);
+            let slot = match slots.iter().position(|s| s.key == key) {
+                Some(pos) => slots.remove(pos),
+                None => Slot {
+                    key,
+                    rows: 0,
+                    cell: Arc::new(Mutex::new(None)),
+                },
             };
+            let cell = slot.cell.clone();
+            slots.insert(0, slot);
+            // Dataset khác khoá vượt giới hạn thì bỏ trước khi nạp (JS giữ cả hai đến khi nạp xong).
+            Self::evict(&mut slots, &cell, self.max_datasets, self.max_rows);
+            cell
+        };
+        let mut guard = match cell.lock() {
+            Ok(guard) => guard,
+            // Lần tính trước bị panic: dataset có thể dở dang, bỏ đi để nạp lại.
+            Err(poisoned) => {
+                let mut guard = poisoned.into_inner();
+                *guard = None;
+                cell.clear_poison();
+                guard
+            }
+        };
+        if !guard
+            .as_ref()
+            .is_some_and(|d| d.revision_key == revision_key)
+        {
+            let previous = guard.take();
             let loaded =
                 dataset::load(message, previous, self.threads).map_err(|e| e.to_string())?;
-            self.dataset = Some((key, loaded));
+            let rows = loaded.table.len();
+            *guard = Some(loaded);
+            let mut slots = lock(&self.slots);
+            if let Some(slot) = slots.iter_mut().find(|s| Arc::ptr_eq(&s.cell, &cell)) {
+                slot.rows = rows;
+            }
+            Self::evict(&mut slots, &cell, self.max_datasets, self.max_rows);
         }
-        self.dataset
+        let d = guard
             .as_mut()
-            .map(|(_, d)| d)
-            .ok_or_else(|| "dataset chưa nạp".to_string())
+            .ok_or_else(|| "dataset chưa nạp".to_string())?;
+        Ok(f(d))
     }
 
     fn cube_of(d: &mut Dataset, params: Option<&Value>) -> Value {
@@ -102,13 +185,13 @@ impl Worker {
         d.billing.len() - 1
     }
 
-    pub fn handle(&mut self, message: &Map<String, Value>) -> Result<Value, String> {
+    pub fn handle(&self, message: &Map<String, Value>) -> Result<Value, String> {
         let op = message
             .get("op")
             .and_then(Value::as_str)
             .unwrap_or_default();
         if op == "invalidate" {
-            self.dataset = None;
+            lock(&self.slots).clear();
             return Ok(json!({ "ok": true }));
         }
         if op == "detail"
@@ -128,9 +211,10 @@ impl Worker {
             if let Some(hit) = cache.as_deref().and_then(read_bundle_cache) {
                 return Ok(hit);
             }
-            let d = self.load(message)?;
-            let cube = Self::cube_of(d, message.get("cubeParams"));
-            let result = json!({ "cube": cube, "rows": dataset::preview_rows(&d.table, cap), "meta": d.meta });
+            let result = self.with_dataset(message, |d| {
+                let cube = Self::cube_of(d, message.get("cubeParams"));
+                json!({ "cube": cube, "rows": dataset::preview_rows(&d.table, cap), "meta": d.meta })
+            })?;
             if let Some(path) = &cache {
                 write_bundle_cache(path, &result);
             }
@@ -138,11 +222,10 @@ impl Worker {
         }
         if !matches!(op, "cube" | "detail" | "billing" | "billingDetail") {
             // JS nạp dataset trước rồi mới báo lệnh lạ.
-            self.load(message)?;
+            self.with_dataset(message, |_| ())?;
             return Err(format!("Error: Unknown analytics operation: {op}"));
         }
-        let d = self.load(message)?;
-        match op {
+        self.with_dataset(message, |d| match op {
             "cube" => {
                 let cube = Self::cube_of(d, message.get("cubeParams"));
                 Ok(json!({ "cube": cube, "meta": d.meta }))
@@ -197,7 +280,7 @@ impl Worker {
                     json!({ "rows": rows, "total": value.detail.len(), "offset": offset, "limit": limit }),
                 )
             }
-        }
+        })?
     }
 }
 
@@ -264,7 +347,7 @@ fn write_bundle_cache(path: &std::path::Path, value: &Value) {
     let _ = (|| -> std::io::Result<()> {
         let dir = path.parent().ok_or(std::io::ErrorKind::NotFound)?;
         std::fs::create_dir_all(dir)?;
-        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        let tmp = path.with_extension(crate::snapshot::tmp_suffix(""));
         std::fs::write(&tmp, value.to_string())?;
         std::fs::rename(&tmp, path)?;
         let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(dir)?
@@ -278,4 +361,61 @@ fn write_bundle_cache(path: &std::path::Path, value: &Value) {
         }
         Ok(())
     })();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slot(key: &str, rows: usize) -> Slot {
+        Slot {
+            key: key.into(),
+            rows,
+            cell: Arc::new(Mutex::new(None)),
+        }
+    }
+    fn keys(slots: &[Slot]) -> Vec<&str> {
+        slots.iter().map(|s| s.key.as_str()).collect()
+    }
+
+    #[test]
+    fn evict_keeps_most_recent_within_count() {
+        let mut slots = vec![slot("a", 10), slot("b", 10), slot("c", 10), slot("d", 10)];
+        let current = slots[0].cell.clone();
+        Worker::evict(&mut slots, &current, 3, usize::MAX);
+        assert_eq!(keys(&slots), ["a", "b", "c"]);
+        // Một dataset (ứng dụng một người): chỉ còn dataset đang dùng.
+        Worker::evict(&mut slots, &current, 1, usize::MAX);
+        assert_eq!(keys(&slots), ["a"]);
+    }
+
+    #[test]
+    fn evict_respects_row_budget_and_never_drops_current() {
+        let mut slots = vec![slot("new", 0), slot("b", 40), slot("c", 50), slot("d", 5)];
+        let current = slots[0].cell.clone();
+        // Bỏ c (40 + 50 > 60) nhưng vẫn giữ d (40 + 5 <= 60), theo thứ tự dùng gần nhất.
+        Worker::evict(&mut slots, &current, 10, 60);
+        assert_eq!(keys(&slots), ["new", "b", "d"]);
+        // Dataset đang dùng lớn hơn cả ngân sách: vẫn giữ, bỏ các dataset khác.
+        let current = slots[2].cell.clone();
+        slots[2].rows = 100;
+        Worker::evict(&mut slots, &current, 10, 60);
+        assert_eq!(keys(&slots), ["d"]);
+    }
+
+    #[test]
+    fn invalidate_clears_cache() {
+        let worker = Worker::with_limits(1, 3, usize::MAX);
+        lock(&worker.slots).push(slot("a", 1));
+        let mut message = Map::new();
+        message.insert("op".into(), json!("invalidate"));
+        assert_eq!(worker.handle(&message), Ok(json!({ "ok": true })));
+        assert!(lock(&worker.slots).is_empty());
+    }
+
+    #[test]
+    fn worker_is_shared_between_threads() {
+        fn assert_sync<T: Send + Sync>() {}
+        assert_sync::<Worker>();
+    }
 }

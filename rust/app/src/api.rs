@@ -107,7 +107,7 @@ impl AppState {
             {
                 return result.map_err(|e| e.to_string());
             }
-            worker.analytics.blocking_lock().handle(&message)
+            worker.analytics.handle(&message)
         })
         .await
         .map_err(|e| e.to_string())?
