@@ -345,178 +345,204 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
     let mut out = Map::new();
     out.insert("meta".into(), json!({ "rows": rows.len(), "accounts": accounts.len, "dateMin": date_min, "dateMax": date_max,
         "ccuScope": ccu_scope, "filterSpanSec": span }));
-    let overview = timed("overview", || basic::overview(t, &rows));
-    out.insert("overview".into(), overview.clone());
-    out.insert("billing".into(), Value::Null);
-
-    let (mut callbacks, mut retry_pattern) = (None, None);
-    if wants("time") || wants("advanced") {
-        callbacks = Some(timed("callbackStats", || callback_stats(t, &rows)));
-        let window = if js::truthy(retry.get("windowMinutes")) {
-            js::to_number(retry.get("windowMinutes"))
-        } else {
-            5.0
-        };
-        let scope = if js::truthy(retry.get("scope")) {
-            js::to_js_string(retry.get("scope"))
-        } else {
-            "account".into()
-        };
-        retry_pattern = Some(timed("retryPattern", || {
-            retry::pattern(t, &rows, window, scope == "account")
-        }));
-    }
-    let mut minutes = None;
-    let mut daily_prefix = None;
-    if wants("common") || wants("overview") {
-        let health = timed("columnHealth", || basic::column_health(t, &rows));
-        let dps = timed("dailyPrefixStats", || basic::daily_prefix_stats(t, &rows));
-        out.insert(
-            "timeAnomaly".into(),
-            timed("timeAnomaly", || basic::time_anomaly(t, &rows)),
-        );
-        out.insert(
-            "operationalAlerts".into(),
-            timed("operationalAlerts", || {
-                alerts::compute(t, &rows, &overview, &health, &dps)
-            }),
-        );
-        out.insert("columnHealth".into(), health);
-        out.insert(
-            "accountKPIs".into(),
-            timed("accountKPIs", || basic::account_kpis(t, &rows)),
-        );
-        out.insert(
-            "topDest".into(),
-            timed("topDest", || {
-                basic::slim_top_dest(t, basic::top_dest(t, &rows))
-            }),
-        );
-        let m = minutes_override
-            .clone()
-            .unwrap_or_else(|| basic::minutes_per_day_rows(t, &rows));
-        out.insert("minutesPerDay".into(), m.clone());
-        minutes = Some(m);
-        out.insert("dailyPrefixStats".into(), dps.clone());
-        daily_prefix = Some(dps);
-    }
-    if wants("quality") {
-        out.insert(
-            "byPrefix".into(),
-            timed("byPrefix", || basic::by_prefix(t, &rows)),
-        );
-        out.insert(
-            "destTelcoShare".into(),
-            timed("destTelcoShare", || basic::dest_telco_share(t, &rows)),
-        );
-        out.insert(
-            "telcoConnBreakdown".into(),
-            timed("telcoConnBreakdown", || {
-                basic::telco_conn_breakdown(t, &rows)
-            }),
-        );
-        out.insert(
-            "dailyPrefixStats".into(),
-            daily_prefix.unwrap_or_else(|| basic::daily_prefix_stats(t, &rows)),
-        );
-    }
-    if wants("time") {
-        let m = minutes
-            .or(minutes_override)
-            .unwrap_or_else(|| basic::minutes_per_day_rows(t, &rows));
-        out.insert("minutesPerDay".into(), m);
-        out.insert(
-            "timeHeatmap".into(),
-            timed("timeHeatmap", || basic::time_heatmap(t, &rows)),
-        );
-        out.insert(
-            "goldenHours".into(),
-            timed("goldenHours", || basic::golden_hours(t, &rows)),
-        );
-        out.insert(
-            "answerRateByAccountPerDay".into(),
-            timed("answerRateByAccountPerDay", || {
-                basic::answer_rate_by_account_per_day(t, &rows)
-            }),
-        );
-        out.insert(
-            "attemptStats".into(),
-            timed("attemptStats", || attempt::attempt_stats(t, &rows)),
-        );
-        out.insert(
-            "hangupDuration".into(),
-            timed("hangupDuration", || duration::hangup_duration(t, &rows)),
-        );
-        out.insert(
-            "concurrency".into(),
-            timed("concurrency", || {
-                ccu::concurrency(t, &rows, ccu_scope, span)
-            }),
-        );
-    }
-    if wants("advanced") {
-        out.insert(
-            "agentPerf".into(),
-            timed("agentPerf", || basic::agent_perf(t, &rows)),
-        );
-        out.insert(
-            "gatewayByAccount".into(),
-            timed("gatewayByAccount", || gateway::by_account(t, &rows)),
-        );
-        out.insert(
-            "gatewayFail".into(),
-            timed("gatewayFail", || gateway::fail(t, &rows)),
-        );
-        out.insert(
-            "gatewayMinutes".into(),
-            timed("gatewayMinutes", || gateway::minutes(t, &rows)),
-        );
-        out.insert(
-            "gatewayHangupCause".into(),
-            timed("gatewayHangupCause", || gateway::hangup_cause(t, &rows)),
-        );
-        out.insert(
-            "gatewayFailTimeline".into(),
-            timed("gatewayFailTimeline", || {
-                gateway::fail_timeline(t, &rows, 15.0)
-            }),
-        );
-        out.insert(
-            "gatewayBlockReconcile".into(),
-            timed("gatewayBlockReconcile", || {
-                gateway::block_reconcile(t, &rows)
-            }),
-        );
-    }
-    if (wants("time") || wants("advanced"))
-        && let Some(rp) = retry_pattern
-    {
-        out.insert("retryPattern".into(), rp);
-    }
-    if sections
+    // Các phần chỉ đọc chung `t` và `rows`, độc lập với nhau (trừ operationalAlerts cần
+    // overview/columnHealth/dailyPrefixStats): mỗi phần một luồng, thuật toán bên trong giữ
+    // nguyên tuần tự nên kết quả giống hệt bản chạy lần lượt (ADR-004, ADR-025). Kết quả
+    // chèn vào `out` đúng thứ tự cũ để thứ tự khoá JSON (và cache bundle) không đổi.
+    let rows: &[u32] = &rows;
+    let want_callbacks = wants("time") || wants("advanced");
+    let want_common = wants("common") || wants("overview");
+    let (want_quality, want_time, want_advanced) =
+        (wants("quality"), wants("time"), wants("advanced"));
+    let want_report = sections
         .as_ref()
-        .is_some_and(|list| list.iter().any(|x| x == "report"))
-    {
-        out.insert(
-            "report".into(),
-            timed("report", || report::compute(t, &rows)),
-        );
-    }
-    if let Some(cfg) = p
+        .is_some_and(|list| list.iter().any(|x| x == "report"));
+    let billing_cfg = p
         .get("billing")
         .filter(|v| js::truthy(Some(v)))
         .and_then(Value::as_object)
-        && wants("billing")
-    {
+        .filter(|_| wants("billing"));
+    let window = if js::truthy(retry.get("windowMinutes")) {
+        js::to_number(retry.get("windowMinutes"))
+    } else {
+        5.0
+    };
+    let retry_by_account =
+        !js::truthy(retry.get("scope")) || js::to_js_string(retry.get("scope")) == "account";
+    let need_minutes = (want_common || want_time) && minutes_override.is_none();
+    std::thread::scope(|s| {
+        // Chạy `f` trên một luồng riêng nếu `on`; join(h) lấy kết quả (None nếu không chạy).
+        macro_rules! spawn_if {
+            ($on:expr, $name:expr, $f:expr) => {
+                if $on {
+                    Some(s.spawn(move || timed($name, $f)))
+                } else {
+                    None
+                }
+            };
+        }
+        fn join<T>(h: Option<std::thread::ScopedJoinHandle<'_, T>>) -> Option<T> {
+            h.map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+        }
+        let h_overview = spawn_if!(true, "overview", || basic::overview(t, rows));
+        let h_callbacks = spawn_if!(want_callbacks, "callbackStats", || callback_stats(t, rows));
+        let h_retry = spawn_if!(want_callbacks, "retryPattern", || {
+            retry::pattern(t, rows, window, retry_by_account)
+        });
+        let h_health = spawn_if!(want_common, "columnHealth", || basic::column_health(
+            t, rows
+        ));
+        let h_dps = spawn_if!(want_common || want_quality, "dailyPrefixStats", || {
+            basic::daily_prefix_stats(t, rows)
+        });
+        let h_anomaly = spawn_if!(want_common, "timeAnomaly", || basic::time_anomaly(t, rows));
+        let h_kpis = spawn_if!(want_common, "accountKPIs", || basic::account_kpis(t, rows));
+        let h_top = spawn_if!(want_common, "topDest", || {
+            basic::slim_top_dest(t, basic::top_dest(t, rows))
+        });
+        let h_minutes = spawn_if!(need_minutes, "minutesPerDay", || {
+            basic::minutes_per_day_rows(t, rows)
+        });
+        let h_prefix = spawn_if!(want_quality, "byPrefix", || basic::by_prefix(t, rows));
+        let h_share = spawn_if!(want_quality, "destTelcoShare", || {
+            basic::dest_telco_share(t, rows)
+        });
+        let h_telco = spawn_if!(want_quality, "telcoConnBreakdown", || {
+            basic::telco_conn_breakdown(t, rows)
+        });
+        let h_heat = spawn_if!(want_time, "timeHeatmap", || basic::time_heatmap(t, rows));
+        let h_golden = spawn_if!(want_time, "goldenHours", || basic::golden_hours(t, rows));
+        let h_answer = spawn_if!(want_time, "answerRateByAccountPerDay", || {
+            basic::answer_rate_by_account_per_day(t, rows)
+        });
+        let h_attempt = spawn_if!(want_time, "attemptStats", || attempt::attempt_stats(
+            t, rows
+        ));
+        let h_hangup = spawn_if!(want_time, "hangupDuration", || {
+            duration::hangup_duration(t, rows)
+        });
+        let h_ccu = spawn_if!(want_time, "concurrency", || {
+            ccu::concurrency(t, rows, ccu_scope, span)
+        });
+        let h_agent = spawn_if!(want_advanced, "agentPerf", || basic::agent_perf(t, rows));
+        let h_gw_account = spawn_if!(want_advanced, "gatewayByAccount", || {
+            gateway::by_account(t, rows)
+        });
+        let h_gw_fail = spawn_if!(want_advanced, "gatewayFail", || gateway::fail(t, rows));
+        let h_gw_minutes = spawn_if!(want_advanced, "gatewayMinutes", || gateway::minutes(
+            t, rows
+        ));
+        let h_gw_cause = spawn_if!(want_advanced, "gatewayHangupCause", || {
+            gateway::hangup_cause(t, rows)
+        });
+        let h_gw_timeline = spawn_if!(want_advanced, "gatewayFailTimeline", || {
+            gateway::fail_timeline(t, rows, 15.0)
+        });
+        let h_gw_block = spawn_if!(want_advanced, "gatewayBlockReconcile", || {
+            gateway::block_reconcile(t, rows)
+        });
+        let h_report = spawn_if!(want_report, "report", || report::compute(t, rows));
+        let h_billing = spawn_if!(billing_cfg.is_some(), "billing", || {
+            billing_cfg.map(|cfg| crate::billing::compute(t, rows, cfg).to_json(t, true))
+        });
+
+        let overview = join(h_overview).unwrap_or(Value::Null);
+        out.insert("overview".into(), overview.clone());
+        out.insert("billing".into(), Value::Null);
+        let callbacks = join(h_callbacks);
+        let retry_pattern = join(h_retry);
+        let minutes = minutes_override.or(join(h_minutes));
+        let daily_prefix = join(h_dps);
+        if want_common {
+            let health = join(h_health).unwrap_or(Value::Null);
+            let dps = daily_prefix.clone().unwrap_or(Value::Null);
+            out.insert("timeAnomaly".into(), join(h_anomaly).unwrap_or(Value::Null));
+            out.insert(
+                "operationalAlerts".into(),
+                timed("operationalAlerts", || {
+                    alerts::compute(t, rows, &overview, &health, &dps)
+                }),
+            );
+            out.insert("columnHealth".into(), health);
+            out.insert("accountKPIs".into(), join(h_kpis).unwrap_or(Value::Null));
+            out.insert("topDest".into(), join(h_top).unwrap_or(Value::Null));
+            out.insert(
+                "minutesPerDay".into(),
+                minutes.clone().unwrap_or(Value::Null),
+            );
+            out.insert("dailyPrefixStats".into(), dps);
+        }
+        if want_quality {
+            out.insert("byPrefix".into(), join(h_prefix).unwrap_or(Value::Null));
+            out.insert(
+                "destTelcoShare".into(),
+                join(h_share).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "telcoConnBreakdown".into(),
+                join(h_telco).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "dailyPrefixStats".into(),
+                daily_prefix.unwrap_or(Value::Null),
+            );
+        }
+        if want_time {
+            out.insert("minutesPerDay".into(), minutes.unwrap_or(Value::Null));
+            out.insert("timeHeatmap".into(), join(h_heat).unwrap_or(Value::Null));
+            out.insert("goldenHours".into(), join(h_golden).unwrap_or(Value::Null));
+            out.insert(
+                "answerRateByAccountPerDay".into(),
+                join(h_answer).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "attemptStats".into(),
+                join(h_attempt).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "hangupDuration".into(),
+                join(h_hangup).unwrap_or(Value::Null),
+            );
+            out.insert("concurrency".into(), join(h_ccu).unwrap_or(Value::Null));
+        }
+        if want_advanced {
+            out.insert("agentPerf".into(), join(h_agent).unwrap_or(Value::Null));
+            out.insert(
+                "gatewayByAccount".into(),
+                join(h_gw_account).unwrap_or(Value::Null),
+            );
+            out.insert("gatewayFail".into(), join(h_gw_fail).unwrap_or(Value::Null));
+            out.insert(
+                "gatewayMinutes".into(),
+                join(h_gw_minutes).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "gatewayHangupCause".into(),
+                join(h_gw_cause).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "gatewayFailTimeline".into(),
+                join(h_gw_timeline).unwrap_or(Value::Null),
+            );
+            out.insert(
+                "gatewayBlockReconcile".into(),
+                join(h_gw_block).unwrap_or(Value::Null),
+            );
+        }
+        if let Some(rp) = retry_pattern {
+            out.insert("retryPattern".into(), rp);
+        }
+        if let Some(report) = join(h_report) {
+            out.insert("report".into(), report);
+        }
+        if let Some(Some(billing)) = join(h_billing) {
+            out.insert("billing".into(), billing);
+        }
+        // slimCubeForTransfer luôn gán callbackStats (rỗng khi không tính).
         out.insert(
-            "billing".into(),
-            crate::billing::compute(t, &rows, cfg).to_json(t, true),
+            "callbackStats".into(),
+            slim_callback_stats(t, callbacks.as_deref()),
         );
-    }
-    // slimCubeForTransfer luôn gán callbackStats (rỗng khi không tính).
-    out.insert(
-        "callbackStats".into(),
-        slim_callback_stats(t, callbacks.as_deref()),
-    );
+    });
     Value::Object(out)
 }
