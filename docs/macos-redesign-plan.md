@@ -2,7 +2,7 @@
 
 Ngày 04/12/2026. Nguồn: chạy `tests/ui/snap.mjs` (8.000 cuộc gọi giả lập, 7 tab, 1440/1024/600 px, sáng + "tối"), axe WCAG 2.1 AA, đọc `dashboard.css` + `V2_0_Call_Dashboard_MPT.html`, đối chiếu bộ quy tắc ui-ux-pro-max (style *Apple Native Experience*, *Data-Dense Dashboard*) và Apple Human Interface Guidelines (macOS).
 
-Mockup hướng thiết kế: [`docs/macos-mockup.html`](macos-mockup.html) (mở trực tiếp bằng trình duyệt, có nút đổi sáng/tối). Ảnh: [sáng](macos-mockup-light.png), [tối](macos-mockup-dark.png).
+Mockup hướng thiết kế (`docs/macos-mockup.html` và ảnh sáng/tối) đã bỏ sau khi làm xong MAC-01..06 (10/12/2026); xem lại trong lịch sử git.
 
 ---
 

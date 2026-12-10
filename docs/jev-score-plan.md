@@ -111,7 +111,7 @@ trên tiêu đề, trục, chú thích, cột bảng và ghi chú; 87/87 card c�
 Chú giải trên mọi card; dòng phạm vi ghi giờ trong ngày, tài khoản và mọi bộ lọc đang áp dụng; nút "Tải CSV" trong Bảng số liệu
 (xuất đủ mọi dòng, không cắt 250) và trên mọi card bảng. Test: `test_frontend.py` thêm 2 test, `tests/ui/report-logic.mjs` kiểm
 trên trang thật mọi card có Cách đọc, Chú giải, Tải CSV và tiêu đề/trục/chú thích không còn thuật ngữ. Jev chấm: `ux_terminology`
-8,2, `ux_standalone` 9,1 (kết quả cũ lưu ở `docs/jev/jev_result_before_phase3.json`).
+8,2, `ux_standalone` 9,1.
 
 ### Giai đoạn 4: gọn bộ báo cáo (`ux_focus`)
 
@@ -128,7 +128,7 @@ Kỳ vọng `ux_focus` khoảng 7–8.
 card gộp mới. Người dùng không phải quản trị ở chế độ máy chủ luôn ở chế độ khách hàng (đọc `/api/me`); quản trị và bản desktop bật
 tắt bằng mục menu "Xem như khách hàng". Card ẩn cũng không hiện trong ô tìm báo cáo và không tính vào "Hiển thị thêm". Test:
 `test_frontend.py` thêm 1 test, `tests/ui/report-logic.mjs` kiểm số card, không lộ card nội bộ, tìm báo cáo, bật/tắt và khoá người dùng
-thường. Jev chấm: `ux_focus` 9,5 (kết quả cũ ở `docs/jev/jev_result_before_phase4.json`).
+thường. Jev chấm: `ux_focus` 9,5.
 
 Đổi sau (07/12, theo yêu cầu): admin và người dùng thường đều xem đủ báo cáo; "Xem như khách hàng" thành công tắc ai cũng tự bật/tắt,
 không còn khoá theo quyền. Người dùng thường đọc được tên tài khoản (`GET /api/account-names`), chỉ admin lưu; nút "Thu gọn DB"
@@ -154,7 +154,7 @@ ghi lại: chạy bản Rust song song với máy chủ Python cũ trên 20.000 
 lệch lúc đầu là prompt nhận xét báo cáo: bản Python trong `legacy/scripts/llm_client.py` còn chữ "kết nối", đã đổi thành "nghe máy" như
 bản Rust. `REPLAY_GOLDEN` với bộ mới: 120/120.
 Jev chấm: `data_completeness` 7,3 (chưa tới 8 vì còn 8 card tính trên mẫu), `logic_verification` 8,9.
-Kết quả cũ ở `docs/jev/jev_result_before_phase5.json`.
+Kết quả chấm trước từng giai đoạn (`docs/jev/jev_result_before_phase*.json`) đã bỏ ngày 10/12/2026, xem lại trong lịch sử git.
 
 ## Ước lượng điểm sau từng giai đoạn
 
