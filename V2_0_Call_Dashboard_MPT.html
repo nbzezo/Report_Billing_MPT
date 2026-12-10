@@ -819,7 +819,8 @@ function updateRN_CF_KPIs(rows){
         <tbody></tbody>
       </table>
     </div>
-    <div id="chart_dest_telco_share" class="card small" data-tab="quality" draggable="true"></div>
+    <div id="chart_dest_telco_share" class="card medium" data-tab="quality" draggable="true"></div>
+    <div id="chart_dest_telco_daily" class="card medium" data-tab="quality" draggable="true"></div>
     <div id="chart_duration_hist" class="card small" data-tab="time" draggable="true"></div>
     <div id="chart_answer_delay_telco" class="card large" data-tab="time" draggable="true"></div>
     <div id="table_hangup_duration" class="card full" data-tab="time" draggable="true">
@@ -4146,15 +4147,66 @@ function plotDestTelcoShare(rows, colors){
   const agg = cubeVal('destTelcoShare', ()=>aggDestTelcoShare(rows));
   const elId = 'chart_dest_telco_share';
   if(!agg.data.length) return showNoData(elId, 'Không có dữ liệu');
-  const data=[{
-    labels: agg.data.map(x=>x.tel),
-    values: agg.data.map(x=>x.count),
-    type:'pie',
-    marker:{colors:agg.data.map(x=>categoryColor(x.tel,colors&&colors.Palette))},
-    textinfo:'label+percent',
-    hoverinfo:'label+value+percent'
-  }];
-  const layout={ title:`Tỷ lệ số đích được gọi theo nhà mạng — Tổng số đích: ${UIFormat.int(agg.total)}`, height:420 };
+  // Số cuộc theo nhà mạng từ cùng cube; thanh số cuộc dài hơn thanh số đích = số của nhà mạng đó bị gọi lại nhiều.
+  const callsOf = Object.fromEntries((cubeVal('telcoConnBreakdown', ()=>aggTelcoConnBreakdown(rows)) || []).map(d=> [d.tel, d.total||0]));
+  const items = agg.data.map(x=> ({tel:x.tel, dests:x.count, calls:callsOf[x.tel]||0}));
+  const totalCalls = items.reduce((s,x)=> s+x.calls, 0);
+  const pct = (v,t)=> t>0 ? +(v/t*100).toFixed(1) : 0;
+  const labels = items.map(x=> `${x.tel} · ${UIFormat.dec(x.dests ? x.calls/x.dests : 0, 1)} lần/số`);
+  const bar = (name, key, total, unit, color)=> ({
+    type:'bar', orientation:'h', name, y:labels, x:items.map(x=> pct(x[key], total)),
+    text:items.map(x=> `${UIFormat.dec(pct(x[key], total),1)}%`), textposition:'outside', cliponaxis:false,
+    customdata:items.map(x=> [x[key], total]),
+    hovertemplate:`%{y}<br>${name}: %{customdata[0]} / %{customdata[1]} ${unit} (%{x:.1f}%)<extra></extra>`,
+    marker:{color}
+  });
+  const c = colors || getSeriesColors();
+  const data = [
+    bar('Số đích', 'dests', agg.total, 'số', c.MinutesBar),
+    bar('Số cuộc', 'calls', totalCalls, 'cuộc', c.MinutesLine)
+  ];
+  const el = document.getElementById(elId);
+  const layout = {
+    title:`Tỷ trọng số đích và số cuộc theo nhà mạng — ${UIFormat.int(agg.total)} số đích, ${UIFormat.int(totalCalls)} cuộc`,
+    barmode:'group',
+    height: stackBarHeight(el, Math.ceil(items.length*1.5)),
+    xaxis:{range:[0,Math.min(115, Math.max(...data.flatMap(t=> t.x))*1.2+5)], ticksuffix:'%'},
+    yaxis:{type:'category', autorange:'reversed', automargin:true},
+    legend:{orientation:'h', x:0, y:1.02, yanchor:'bottom'}
+  };
+  Plotly.react(elId, data, layout, {responsive:true});
+}
+
+// Tỷ trọng số đích theo nhà mạng từng ngày: cơ cấu danh sách gọi có đổi theo thời gian không.
+function plotDestTelcoDaily(rows, colors){
+  const elId = 'chart_dest_telco_daily';
+  const list = cubeVal('destTelcoDaily', ()=>aggDestTelcoDaily(rows)) || [];
+  const dates = [...new Set(list.map(x=> x.date))].sort();
+  if(dates.length < 2) return showNoData(elId, list.length ? 'Chọn khoảng từ 2 ngày trở lên để xem tỷ trọng theo ngày' : 'Không có dữ liệu');
+  const byTel = {}, dayTotal = {};
+  list.forEach(x=>{
+    (byTel[x.tel] || (byTel[x.tel] = {}))[x.date] = x.dests;
+    dayTotal[x.date] = (dayTotal[x.date]||0) + x.dests;
+  });
+  const sumOf = t=> Object.values(byTel[t]).reduce((s,v)=> s+v, 0);
+  const tels = Object.keys(byTel).sort((a,b)=> sumOf(b)-sumOf(a));
+  const data = tels.map(t=>{
+    const color = categoryColor(t, colors && colors.Palette);
+    return {
+      type:'scatter', mode:'lines', stackgroup:'one', name:t, x:dates.map(d=> `${d.slice(8,10)}/${d.slice(5,7)}`),
+      y:dates.map(d=> dayTotal[d] ? +((byTel[t][d]||0)/dayTotal[d]*100).toFixed(2) : 0),
+      customdata:dates.map(d=> [byTel[t][d]||0, dayTotal[d]||0]),
+      hovertemplate:`${t}: %{y:.1f}% (%{customdata[0]} / %{customdata[1]} số)<extra></extra>`,
+      line:{color, width:0.5}, fillcolor:color
+    };
+  });
+  const layout = {
+    title:'Tỷ trọng số đích theo nhà mạng mỗi ngày (%)',
+    height:380, hovermode:'x unified',
+    xaxis:{type:'category'},
+    yaxis:{range:[0,100], ticksuffix:'%'},
+    legend:{orientation:'h', x:0, y:1.02, yanchor:'bottom', traceorder:'normal'}
+  };
   Plotly.react(elId, data, layout, {responsive:true});
 }
 
@@ -4301,7 +4353,10 @@ function plotTelcoConnStacked(rows, colors){
 
   const rate = d=> d.total>0 ? (d.counts.Connected||0)/d.total : 0;
   const sorted = dataArr.slice().sort((a,b)=> rate(b)-rate(a));
-  const tel = sorted.map(d=> d.tel);
+  // Số đích riêng biệt ghép vào nhãn (thay card tròn "Số đích thuộc nhà mạng nào?").
+  const share = cubeVal('destTelcoShare', ()=>aggDestTelcoShare(rows||[])) || {data:[], total:0};
+  const destOf = Object.fromEntries(share.data.map(x=> [x.tel, x.count]));
+  const tel = sorted.map(d=> destOf[d.tel] ? `${d.tel} · ${UIFormat.int(destOf[d.tel])} số` : d.tel);
   // Màu theo bảng màu trạng thái đang chọn; thứ tự đoạn thanh = thứ tự chú giải (Nghe máy trước).
   const shown = STACK_STATUS_ORDER.filter(ct=> sorted.some(d=> (d.counts[ct]||0) > 0));
   const traces = shown.map(ct=>({
@@ -4313,15 +4368,29 @@ function plotTelcoConnStacked(rows, colors){
     customdata: sorted.map(d=> [d.counts[ct]||0, d.total]),
     marker:{ color: connTypeColor(ct, colors) }
   }));
+  // Cột nhỏ bên phải: tỷ trọng số đích theo nhà mạng, lớn nhất ở đáy; phần nhỏ chỉ hiện khi rê chuột.
+  const destTraces = share.total ? share.data.map(x=>{
+    const pct = +(x.count/share.total*100).toFixed(1);
+    return {
+      x:['Số đích'], y:[pct], xaxis:'x2', yaxis:'y2', type:'bar', name:x.tel, showlegend:false,
+      text:[pct>=8 ? `${x.tel}<br>${UIFormat.dec(pct,1)}%` : ''], textposition:'inside', insidetextanchor:'middle',
+      customdata:[[x.count, share.total]],
+      hovertemplate:`${x.tel}: %{customdata[0]} / %{customdata[1]} số đích (%{y:.1f}%)<extra></extra>`,
+      marker:{ color: categoryColor(x.tel, colors && colors.Palette) }
+    };
+  }) : [];
 
   const layout = {
     title:'Trạng thái cuộc gọi theo nhà mạng (%)',
     barmode:'stack',
     height: stackBarHeight(document.getElementById(elId), tel.length),
-    xaxis:{range:[0,100], ticksuffix:'%'},
+    xaxis:{range:[0,100], ticksuffix:'%', domain: destTraces.length ? [0,0.8] : [0,1]},
     yaxis:{type:'category', autorange:'reversed', automargin:true},
+    xaxis2:{domain:[0.86,1], anchor:'y2', type:'category', fixedrange:true},
+    yaxis2:{anchor:'x2', range:[0,100], showticklabels:false, showgrid:false, zeroline:false, fixedrange:true},
     legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom',traceorder:'normal'}
   };
+  traces.push(...destTraces);
 
   Plotly.react(elId, traces, layout, {responsive:true});
 }
@@ -5069,7 +5138,7 @@ async function refreshCubeForConfig(){
 }
 const tablePagingState ={ dataTable: { page:0, pageSize:20, rows:[] } };
 
-const REPORT_ORDER_VERSION='2026-12-08-diag-fail-origin-v1';
+const REPORT_ORDER_VERSION='2026-12-08-dest-telco-v1';
 const REPORT_ORDER_VERSION_KEY='grid-layout-version';
 
 const REPORT_CARD_TITLES={
@@ -5107,7 +5176,8 @@ const REPORT_CARD_TITLES={
   chart_fail_streak_dist:'Cuộc lỗi liên tiếp thường kéo dài bao nhiêu cuộc?',
   chart_fail_streak_timeline:'Chuỗi cuộc lỗi xuất hiện lúc nào?',
   table_top_dest:'Số đích nào bị gọi quá nhiều hoặc lỗi nhiều?',
-  chart_dest_telco_share:'Số đích thuộc nhà mạng nào?',
+  chart_dest_telco_share:'Số của nhà mạng nào bị gọi lặp nhiều?',
+  chart_dest_telco_daily:'Cơ cấu nhà mạng của số đích có đổi theo ngày không?',
   chart_avgdur_prefix:'Đầu số nào có cuộc nghe máy dài nhất?',
   chart_dur_share_prefix:'Phút gọi đến từ đầu số nào?',
   chart_avgdur_vs_rate:'Đầu số nghe máy nhiều có nói chuyện lâu hơn không?',
@@ -5173,14 +5243,15 @@ const REPORT_HOW_TO_READ={
   chart_minutes_day:'Mỗi cột là tổng phút gọi của một ngày, chia theo chiều gọi; ngày tụt hẳn so với các ngày bên cạnh cần kiểm tra.',
   chart_minutes_account:'Thanh càng dài, tài khoản dùng càng nhiều phút; tài khoản nhiều nhất ở trên cùng.',
   chart_stack_prefix_pct:'Mỗi cột là một đầu số chia theo nhóm trạng thái (%); số trên đỉnh cột là tổng cuộc.',
-  chart_telco_conn_stacked:'Mỗi thanh là một nhà mạng chia theo nhóm trạng thái (%), sắp từ nghe máy cao xuống thấp; phần "Nghe máy" đứng đầu thanh.',
+  chart_telco_conn_stacked:'Mỗi thanh là một nhà mạng chia theo nhóm trạng thái (%), sắp từ nghe máy cao xuống thấp; phần "Nghe máy" đứng đầu thanh. Nhãn kèm số đích riêng biệt; cột nhỏ bên phải là tỷ trọng số đích theo nhà mạng.',
   chart_hangup_heatmap:'Hàng là nguyên nhân lỗi, cột là nhà mạng; số trong ô là % số cuộc lỗi của nhà mạng đó, ô càng đậm thì nguyên nhân càng chiếm nhiều.',
   table_fail_reason:'Mỗi dòng là một nguyên nhân lỗi kỹ thuật kèm số cuộc; cột "Nhánh phân loại" cho biết vì sao cuộc bị tính là Lỗi.',
   table_hangup_breakdown:'Mỗi dòng là một tổ hợp nguyên nhân, nhà mạng và đầu số kèm số cuộc; đọc từ dòng nhiều cuộc nhất.',
   chart_fail_streak_dist:'Trục ngang là độ dài chuỗi lỗi liên tiếp, cột là số chuỗi; chuỗi dài cho thấy số gọi ra bị chặn hoặc tuyến lỗi kéo dài.',
   chart_fail_streak_timeline:'Mỗi điểm là một chuỗi cuộc lỗi liên tiếp theo thời gian; nhiều điểm dồn vào một lúc là dấu hiệu sự cố tuyến.',
   table_top_dest:'Hai danh sách: số đích bị gọi nhiều nhất và số đích có tỷ lệ lỗi cao nhất (đủ số cuộc tối thiểu).',
-  chart_dest_telco_share:'Mỗi phần là tỷ lệ số đích riêng biệt thuộc một nhà mạng, không phải số cuộc.',
+  chart_dest_telco_share:'Mỗi nhà mạng hai thanh: tỷ trọng số đích riêng biệt và tỷ trọng số cuộc. Thanh số cuộc dài hơn thanh số đích nghĩa là số của nhà mạng đó bị gọi lại nhiều lần; nhãn ghi số lần gọi trung bình mỗi số.',
+  chart_dest_telco_daily:'Mỗi ngày cộng đủ 100%: phần màu là tỷ trọng số đích riêng biệt của một nhà mạng trong ngày đó. Phần màu đổi độ dày là danh sách gọi đổi cơ cấu.',
   chart_avgdur_prefix:'Thanh là thời lượng tính cước trung bình của cuộc nghe máy theo đầu số; n là số cuộc nghe máy.',
   chart_dur_share_prefix:'Thanh là tổng phút của từng đầu số, kèm tỷ trọng trên tổng phút.',
   chart_avgdur_vs_rate:'Mỗi điểm là một đầu số: càng sang phải tỷ lệ nghe máy càng cao, càng lên cao thời lượng trung bình càng dài; góc trên bên phải là tốt nhất.',
@@ -5308,7 +5379,7 @@ applyReportHowTo();
 const REPORT_FINDER_TITLES={
   table_hangup_breakdown:'Nguyên nhân lỗi (Fail) theo nhà mạng và đầu số',chart_fail_streak_dist:'Phân bố chuỗi cuộc gọi lỗi',
   chart_fail_streak_timeline:'Chuỗi cuộc gọi lỗi theo thời gian',table_top_dest:'Số đích gọi nhiều nhất',
-  chart_dest_telco_share:'Tỷ trọng số đích theo nhà mạng',chart_avgdur_prefix:'Thời lượng trung bình theo đầu số',
+  chart_dest_telco_share:'Số đích và số cuộc theo nhà mạng',chart_dest_telco_daily:'Tỷ trọng số đích theo ngày',chart_avgdur_prefix:'Thời lượng trung bình theo đầu số',
   chart_dur_share_prefix:'Tỷ trọng thời lượng theo đầu số',chart_avgdur_vs_rate:'Thời lượng và tỷ lệ nghe máy',
   chart_call_funnel:'Phễu cuộc gọi',
   chart_line_health_trend:'Sức khỏe đầu số theo thời gian',chart_top_time_slots:'Khung giờ có nhiều cuộc gọi',
@@ -5359,7 +5430,7 @@ const REPORT_LAYOUT={
     // chẩn đoán fail
     'table_hangup_breakdown','chart_fail_streak_dist','chart_fail_streak_timeline',
     // nhắm số đích
-    'table_top_dest','chart_dest_telco_share',
+    'table_top_dest','chart_dest_telco_share','chart_dest_telco_daily',
     // kinh tế thời lượng gọi
     'chart_avgdur_prefix','chart_dur_share_prefix','chart_avgdur_vs_rate'
   ]},
@@ -5417,7 +5488,7 @@ const INTERNAL_REPORTS=new Set([
   // trùng KPI / nội bộ ở Tổng quan
   'chart_conn_donut','chart_answer_gauge','chart_direction_split',
   // Chất lượng: giữ 1 bảng lỗi, 1 card thời lượng theo đầu số; chuỗi lỗi là chẩn đoán nội bộ
-  'table_hangup_breakdown','chart_fail_streak_dist','chart_fail_streak_timeline','chart_dest_telco_share',
+  'table_hangup_breakdown','chart_fail_streak_dist','chart_fail_streak_timeline','chart_dest_telco_share','chart_dest_telco_daily',
   'chart_avgdur_prefix','chart_dur_share_prefix',
   // Vận hành: giữ 1 card đồng thời, khung giờ vàng, 1 định nghĩa gọi lại, 1 phân bố thời lượng
   'chart_line_health_trend','chart_top_time_slots','chart_time_heatmap',
@@ -6535,6 +6606,7 @@ function renderQualityTab(filtered, colors){
     ()=> renderHangupBreakdownTable(filtered, 30),
     ()=> renderFailReasonTable(filtered, 40),
     ()=> safePlot('chart_dest_telco_share', ()=> plotDestTelcoShare(filtered, colors)),
+    ()=> safePlot('chart_dest_telco_daily', ()=> plotDestTelcoDaily(filtered, colors)),
     ()=> safePlot('chart_telco_conn_stacked', ()=> plotTelcoConnStacked(filtered, colors)),
     ()=> safePlot('chart_avgdur_prefix', ()=> plotAvgDurationByPrefix(filtered, colors)),
     ()=> safePlot('chart_dur_share_prefix', ()=> plotDurationShareByPrefix(filtered, colors)),

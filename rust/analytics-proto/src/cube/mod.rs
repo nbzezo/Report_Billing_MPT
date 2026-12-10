@@ -418,6 +418,10 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
             timed("destTelcoShare", || basic::dest_telco_share(t, &rows)),
         );
         out.insert(
+            "destTelcoDaily".into(),
+            timed("destTelcoDaily", || basic::dest_telco_daily(t, &rows)),
+        );
+        out.insert(
             "telcoConnBreakdown".into(),
             timed("telcoConnBreakdown", || {
                 basic::telco_conn_breakdown(t, &rows)

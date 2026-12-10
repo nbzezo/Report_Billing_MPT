@@ -321,7 +321,7 @@ test('buildCube — phủ đủ các nhóm biểu đồ 5 tab', () => {
   });
 
   for (const k of ['overview', 'byPrefix', 'minutesPerDay', 'accountKPIs', 'topDest',
-    'destTelcoShare', 'telcoConnBreakdown', 'dailyPrefixStats', 'timeHeatmap', 'goldenHours',
+    'destTelcoShare', 'destTelcoDaily', 'telcoConnBreakdown', 'dailyPrefixStats', 'timeHeatmap', 'goldenHours',
     'answerRateByAccountPerDay', 'agentPerf', 'gatewayByAccount', 'gatewayHangupCause', 'gatewayFailTimeline', 'operationalAlerts',
     'gatewayBlockReconcile', 'gatewayMinutes', 'callbackStats', 'attemptStats', 'retryPattern', 'concurrency', 'billing']) {
     assert.ok(k in cube, `thiếu cube.${k}`);
@@ -348,6 +348,19 @@ test('buildCube — phủ đủ các nhóm biểu đồ 5 tab', () => {
     { telco: 'VIETTEL', destination_number: '0901' }, { telco: 'VIETTEL', destination_number: '0901' },
     { telco: 'VIETTEL', destination_number: '0902' }, { telco: 'MOBI', destination_number: ' ' },
   ]), { data: [{ tel: 'VIETTEL', count: 2 }], total: 2 });
+  // Theo ngày: số đích riêng trong từng ngày × nhà mạng; số rỗng và ngày rỗng bị bỏ.
+  assert.deepEqual(core.aggDestTelcoDaily([
+    { date: '2026-12-01', telco: 'VIETTEL', destination_number: '0901' },
+    { date: '2026-12-01', telco: 'VIETTEL', destination_number: '0901' },
+    { date: '2026-12-01', telco: 'MOBI', destination_number: '0911' },
+    { date: '2026-12-02', telco: 'VIETTEL', destination_number: '0901' },
+    { date: '2026-12-02', telco: 'VIETTEL', destination_number: ' ' },
+    { date: '', telco: 'VIETTEL', destination_number: '0902' },
+  ]), [
+    { date: '2026-12-01', tel: 'VIETTEL', dests: 1 },
+    { date: '2026-12-01', tel: 'MOBI', dests: 1 },
+    { date: '2026-12-02', tel: 'VIETTEL', dests: 1 },
+  ]);
 });
 
 test('buildCube — không có billing config -> billing null', () => {

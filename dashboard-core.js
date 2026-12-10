@@ -2110,6 +2110,7 @@ function buildCube(enrichedRows, params, aggregates = {}) {
   if (wants('quality')) Object.assign(result, {
     byPrefix: aggByPrefix(rows),
     destTelcoShare: aggDestTelcoShare(rows),
+    destTelcoDaily: aggDestTelcoDaily(rows),
     telcoConnBreakdown: aggTelcoConnBreakdown(rows),
     dailyPrefixStats: result.dailyPrefixStats || computeDailyPrefixStats(rows)
   });
@@ -2639,6 +2640,19 @@ function aggDestTelcoShare(rows){
   const arr = Object.keys(map).map(t=> ({tel:t, count:map[t].size}));
   arr.sort((a,b)=> b.count - a.count);
   return {data:arr, total:arr.reduce((s,x)=> s+x.count, 0)};
+}
+
+// Số đích riêng biệt theo ngày × nhà mạng (tỷ trọng theo ngày), bỏ số rỗng. Bản Rust: cube/basic.rs dest_telco_daily.
+function aggDestTelcoDaily(rows){
+  const map = {};
+  (rows||[]).forEach(r=>{
+    const d = r.date; if(!d) return;
+    const dn = String(r.destination_number||'').trim(); if(!dn) return;
+    const tel = String(r.telco||'Unknown');
+    const k = d+'|'+tel;
+    (map[k] || (map[k] = {date:d, tel, set:new Set()})).set.add(dn);
+  });
+  return Object.values(map).map(x=> ({date:x.date, tel:x.tel, dests:x.set.size}));
 }
 
 function aggTelcoConnBreakdown(rows){
@@ -5484,7 +5498,7 @@ const __exports = {
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
   METRIC_GLOSSARY, glossaryForTitle,
   computeCallCounts, computeASRExcludingFail, computeConnectRate, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
-  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, computeCallDistributions, CALL_DIST_MAX_SEC, CALL_DIST_SHORT, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, HANGUP_DURATION_MAX_SEC, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
+  computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggDestTelcoDaily, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, computeCallDistributions, CALL_DIST_MAX_SEC, CALL_DIST_SHORT, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, HANGUP_DURATION_MAX_SEC, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr, kmMedianRecoveryMin,

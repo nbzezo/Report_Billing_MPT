@@ -407,6 +407,24 @@ pub fn dest_telco_share(t: &Table, rows: &[u32]) -> Value {
     json!({ "data": arr.iter().map(|(k, c)| json!({ "tel": t.str(*k), "count": c })).collect::<Vec<_>>(), "total": total })
 }
 
+/// = aggDestTelcoDaily(rows): số đích riêng biệt theo ngày × nhà mạng, bỏ số rỗng và ngày rỗng.
+pub fn dest_telco_daily(t: &Table, rows: &[u32]) -> Value {
+    let mut map: FxIndexMap<(u16, u32), rustc_hash::FxHashSet<u32>> = FxIndexMap::default();
+    for &r in rows {
+        let i = r as usize;
+        let dn = t.trim(t.text[table::DEST][i]);
+        if dn == NONE || t.days[t.day[i] as usize].is_empty() {
+            continue;
+        }
+        map.entry((t.day[i], t.telco(i))).or_default().insert(dn);
+    }
+    Value::Array(
+        map.iter()
+            .map(|(&(d, tel), set)| json!({ "date": t.days[d as usize], "tel": t.str(tel), "dests": set.len() }))
+            .collect(),
+    )
+}
+
 /// = aggTelcoConnBreakdown(rows)
 pub fn telco_conn_breakdown(t: &Table, rows: &[u32]) -> Value {
     let mut map: FxIndexMap<u32, Counts> = FxIndexMap::default();
