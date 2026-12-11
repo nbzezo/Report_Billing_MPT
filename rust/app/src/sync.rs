@@ -175,6 +175,50 @@ pub struct Synced {
     pub refresh_to: String,
 }
 
+/// Một lần tải từ MPT: một khoảng ngày liền nhau cho một nhóm phạm vi (tài khoản, hoặc "*").
+#[derive(Debug, PartialEq)]
+struct Segment {
+    from: String,
+    to: String,
+    scopes: Vec<String>,
+}
+
+/// Chia các ngày cần tải của từng phạm vi thành các khoảng liền nhau, rồi gộp những phạm vi có cùng
+/// khoảng vào một lần tải. Ngày đã đủ nằm giữa hai khoảng thiếu không bị tải lại.
+fn plan_segments(stale: &[(String, Vec<String>)]) -> Vec<Segment> {
+    let mut runs: Vec<Segment> = Vec::new();
+    for (scope, days) in stale {
+        let mut dates: Vec<chrono::NaiveDate> = days
+            .iter()
+            .filter_map(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+            .collect();
+        dates.sort_unstable();
+        dates.dedup();
+        let mut i = 0;
+        while i < dates.len() {
+            let mut j = i;
+            while j + 1 < dates.len() && dates[j].succ_opt() == Some(dates[j + 1]) {
+                j += 1;
+            }
+            let (from, to) = (
+                dates[i].format("%Y-%m-%d").to_string(),
+                dates[j].format("%Y-%m-%d").to_string(),
+            );
+            match runs.iter_mut().find(|r| r.from == from && r.to == to) {
+                Some(r) => r.scopes.push(scope.clone()),
+                None => runs.push(Segment {
+                    from,
+                    to,
+                    scopes: vec![scope.clone()],
+                }),
+            }
+            i = j + 1;
+        }
+    }
+    runs.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    runs
+}
+
 /// = _sync_calldata(params, job_id, sync_mode)
 pub async fn sync_calldata(
     s: &Arc<AppState>,
@@ -244,11 +288,14 @@ pub async fn sync_calldata(
             .and_then(|m| m.get(&sync_key).copied());
         // Gộp các yêu cầu force/update trùng đã chờ trong lúc một lần đồng bộ y hệt vừa xong.
         let coalesced = explicit && completed.is_some_and(|t| t >= request_started);
-        let (mut sync_from, mut sync_to) = (from.clone(), to.clone());
-        let should_sync = if coalesced {
-            false
+        let segments: Vec<Segment> = if coalesced {
+            Vec::new()
         } else if force {
-            true
+            vec![Segment {
+                from: from.clone(),
+                to: to.clone(),
+                scopes: scopes.clone(),
+            }]
         } else {
             let max_age = if explicit {
                 0
@@ -262,61 +309,68 @@ pub async fn sync_calldata(
                 from.clone(),
                 to.clone(),
             );
-            let stale =
-                tokio::task::spawn_blocking(move || st.store.stale_days(&p, &sc, &f, &t, max_age))
-                    .await
-                    .map_err(|e| e.to_string())??;
-            if let (Some(first), Some(last)) = (stale.first(), stale.last()) {
-                sync_from = first.clone();
-                sync_to = last.clone();
-            }
-            !stale.is_empty()
+            let stale = tokio::task::spawn_blocking(move || {
+                st.store.stale_by_scope(&p, &sc, &f, &t, max_age)
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            plan_segments(&stale)
         };
-        if should_sync {
-            out.refresh_from = sync_from.clone();
-            out.refresh_to = sync_to.clone();
-            let total = if account_ids.is_empty() {
-                all_ids.len()
-            } else {
-                account_ids.len()
-            };
-            s.progress(job, 0, total.max(1), "", Some("sync"), Some(8));
-            blocking(s, {
+        if !segments.is_empty() {
+            // Dataset phân tích vá lại cả khoảng bao các đoạn vừa tải (đọc từ DB, không gọi MPT).
+            out.refresh_from = segments
+                .iter()
+                .map(|g| g.from.clone())
+                .min()
+                .unwrap_or_default();
+            out.refresh_to = segments
+                .iter()
+                .map(|g| g.to.clone())
+                .max()
+                .unwrap_or_default();
+            let total = segments
+                .iter()
+                .map(|g| g.scopes.len())
+                .sum::<usize>()
+                .max(1);
+            s.progress(job, 0, total, "", Some("sync"), Some(8));
+            let mut done = 0;
+            for seg in &segments {
                 let (p, sc, f, t) = (
                     profile.clone(),
-                    scopes.clone(),
-                    sync_from.clone(),
-                    sync_to.clone(),
+                    seg.scopes.clone(),
+                    seg.from.clone(),
+                    seg.to.clone(),
                 );
-                move |st| st.store.mark_sync_started(&p, &sc, &f, &t)
-            })
-            .await?;
-            let result = download_and_ingest(
-                s,
-                params,
-                &profile,
-                &account_ids,
-                &names,
-                &scopes,
-                &sync_from,
-                &sync_to,
-                job,
-            )
-            .await;
-            if let Err(e) = result {
-                let (p, sc, f, t, msg) = (
-                    profile.clone(),
-                    scopes.clone(),
-                    sync_from.clone(),
-                    sync_to.clone(),
-                    e.clone(),
-                );
-                let _ = blocking(s, move |st| {
-                    st.store.mark_sync_failed(&p, &sc, &f, &t, &msg)
-                })
-                .await;
-                return Err(e);
+                blocking(s, move |st| st.store.mark_sync_started(&p, &sc, &f, &t)).await?;
+                let tick = Tick {
+                    job,
+                    done,
+                    total,
+                    range: if segments.len() > 1 {
+                        format!(" ({} → {})", seg.from, seg.to)
+                    } else {
+                        String::new()
+                    },
+                };
+                let result = download_and_ingest(s, params, &profile, &names, seg, &tick).await;
+                if let Err(e) = result {
+                    let (p, sc, f, t, msg) = (
+                        profile.clone(),
+                        seg.scopes.clone(),
+                        seg.from.clone(),
+                        seg.to.clone(),
+                        e.clone(),
+                    );
+                    let _ = blocking(s, move |st| {
+                        st.store.mark_sync_failed(&p, &sc, &f, &t, &msg)
+                    })
+                    .await;
+                    return Err(e);
+                }
+                done += seg.scopes.len();
             }
+            s.progress(job, total, total, "", Some("sync"), Some(53));
             if let Ok(mut m) = s.mpt.completed.lock() {
                 m.insert(sync_key, Instant::now());
             }
@@ -347,21 +401,54 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "giữ đúng các tham số của bản Python"
-)]
+/// Tiến độ của một đoạn trong cả lần đồng bộ: đã xong `done`/`total` lượt tải tài khoản.
+struct Tick<'a> {
+    job: &'a str,
+    done: usize,
+    total: usize,
+    /// " (từ → đến)" khi lần đồng bộ có nhiều đoạn, để người dùng biết đang tải khoảng nào.
+    range: String,
+}
+
+impl Tick<'_> {
+    fn report(&self, s: &AppState, step: usize, current: &str) {
+        let done = self.done + step;
+        let percent = 8 + (45 * done / self.total.max(1)) as i64;
+        let label = if current.is_empty() {
+            String::new()
+        } else {
+            format!("{current}{}", self.range)
+        };
+        s.progress(
+            self.job,
+            done,
+            self.total,
+            &label,
+            Some("sync"),
+            Some(percent),
+        );
+    }
+}
+
+fn account_label(names: &[(String, String)], account: &str) -> String {
+    match names.iter().find(|(k, _)| k == account) {
+        Some((_, name)) if !name.is_empty() => name.clone(),
+        _ => format!("Account {account}"),
+    }
+}
+
+/// Tải một đoạn (khoảng ngày × nhóm tài khoản) từ MPT rồi ghi vào SQLite.
 async fn download_and_ingest(
     s: &Arc<AppState>,
     params: &Map<String, Value>,
     profile: &str,
-    account_ids: &[String],
     names: &[(String, String)],
-    scopes: &[String],
-    from: &str,
-    to: &str,
-    job: &str,
+    seg: &Segment,
+    tick: &Tick<'_>,
 ) -> Result<(), String> {
+    let (scopes, from, to) = (&seg.scopes, seg.from.as_str(), seg.to.as_str());
+    // "*" = kết nối chưa khai báo tài khoản: tải theo bộ lọc tài khoản người dùng đã gửi.
+    let account_ids: Vec<String> = scopes.iter().filter(|x| *x != "*").cloned().collect();
     let mut client = s.export_client(profile)?;
     // Tải lát rộng tài khoản/ngày một lần; mọi bộ lọc khác chạy trong SQLite.
     let mut source = params.clone();
@@ -377,15 +464,17 @@ async fn download_and_ingest(
     }
     source.insert("from_day".into(), json!(from));
     source.insert("to_day".into(), json!(to));
-    let export_ids: Vec<String> = if account_ids.is_empty() {
-        names.iter().map(|(k, _)| k.clone()).collect()
-    } else {
-        account_ids.to_vec()
-    };
-    let data = if account_ids.len() == 1 || export_ids.is_empty() {
-        export_direction_aware(s, profile, &mut client, &source).await?
-    } else {
-        merge_account_exports(s, profile, &client, &source, &export_ids, names, job).await?
+    let data = match account_ids.as_slice() {
+        [] => {
+            tick.report(s, 0, "");
+            export_direction_aware(s, profile, &mut client, &source).await?
+        }
+        [one] => {
+            tick.report(s, 0, &account_label(names, one));
+            source.insert("account_id".into(), json!(one));
+            export_direction_aware(s, profile, &mut client, &source).await?
+        }
+        many => merge_account_exports(s, profile, &client, &source, many, names, tick).await?,
     };
     let names_map: HashMap<String, String> = names.iter().cloned().collect();
     let (p, sc, f, t) = (
@@ -557,28 +646,11 @@ async fn merge_account_exports(
     params: &Map<String, Value>,
     account_ids: &[String],
     names: &[(String, String)],
-    job: &str,
+    tick: &Tick<'_>,
 ) -> Result<Vec<u8>, String> {
-    let n = account_ids.len();
-    let report = |done: usize, current: &str| {
-        let percent = 8 + (45 * done / n.max(1)) as i64;
-        s.progress(job, done, n, current, Some("sync"), Some(percent));
-    };
     let mut merged = Merger::default();
     for (index, account) in account_ids.iter().enumerate() {
-        let name = names
-            .iter()
-            .find(|(k, _)| k == account)
-            .map(|(_, v)| v.clone())
-            .unwrap_or_default();
-        report(
-            index,
-            &if name.is_empty() {
-                format!("Account {account}")
-            } else {
-                name
-            },
-        );
+        tick.report(s, index, &account_label(names, account));
         let mut one = params.clone();
         one.insert("account_id".into(), json!(account));
         let mut account_client =
@@ -586,13 +658,47 @@ async fn merge_account_exports(
         let data = export_direction_aware(s, profile, &mut account_client, &one).await?;
         merged.add(&data, "Các CSV MPT không có cùng cấu trúc cột.")?;
     }
-    report(n, "");
     Ok(merged.finish())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn stale(scope: &str, days: &[&str]) -> (String, Vec<String>) {
+        (scope.into(), days.iter().map(|d| d.to_string()).collect())
+    }
+    fn seg(from: &str, to: &str, scopes: &[&str]) -> Segment {
+        Segment {
+            from: from.into(),
+            to: to.into(),
+            scopes: scopes.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn segments_skip_complete_days_and_accounts() {
+        // 514 thiếu 03 và 08 (04–07 đã đủ); 565 thiếu 03; 566 thiếu 08–10; 567 đủ (không có mặt).
+        let plan = plan_segments(&[
+            stale("514", &["2026-12-08", "2026-12-03"]),
+            stale("565", &["2026-12-03"]),
+            stale("566", &["2026-12-08", "2026-12-09", "2026-12-10"]),
+        ]);
+        assert_eq!(
+            plan,
+            vec![
+                seg("2026-12-03", "2026-12-03", &["514", "565"]),
+                seg("2026-12-08", "2026-12-08", &["514"]),
+                seg("2026-12-08", "2026-12-10", &["566"]),
+            ]
+        );
+        // Ngày liền nhau gộp thành một lượt, kể cả qua ranh giới tháng; trùng ngày không tải hai lần.
+        assert_eq!(
+            plan_segments(&[stale("*", &["2026-11-30", "2026-12-01", "2026-12-01"])]),
+            vec![seg("2026-11-30", "2026-12-01", &["*"])]
+        );
+        assert!(plan_segments(&[]).is_empty());
+    }
 
     #[test]
     fn tag_and_merge_like_python() {

@@ -568,20 +568,22 @@ impl Store {
         db.commit().map_err(|e| e.to_string())
     }
 
-    /// = sync_plan(...)["staleDays"]: các ngày phải tải lại từ MPT.
-    pub fn stale_days(
+    /// Các ngày phải tải lại từ MPT, tách theo từng phạm vi (tài khoản): [(scope, [ngày])] theo thứ
+    /// tự `scopes`, chỉ gồm phạm vi có ngày cần tải. Tiêu chí của mỗi ô giống sync_plan["staleDays"].
+    pub fn stale_by_scope(
         &self,
         profile: &str,
         scopes: &[String],
         from: &str,
         to: &str,
         max_age: i64,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<(String, Vec<String>)>, String> {
         let db = self.connect().map_err(|e| e.to_string())?;
         let coverage =
             Self::sync_times(&db, profile, scopes, from, to).map_err(|e| e.to_string())?;
         let now = analytics::clock::now();
-        let mut stale = Vec::new();
+        let mut stale: Vec<(String, Vec<String>)> =
+            scopes.iter().map(|s| (s.clone(), Vec::new())).collect();
         for (day, times) in coverage {
             let next = NaiveDate::parse_from_str(&day, "%Y-%m-%d")
                 .map_err(|e| e.to_string())?
@@ -593,24 +595,20 @@ impl Store {
                 .ok_or("giờ địa phương không tồn tại")?
                 .timestamp()
                 + DAY_SETTLE_SECONDS;
-            let mut day_stale = false;
-            for synced in times {
-                match synced.and_then(crate::store::When::timestamp) {
-                    None => day_stale = true,
+            for (slot, synced) in stale.iter_mut().zip(times) {
+                let day_stale = match synced.and_then(crate::store::When::timestamp) {
+                    None => true,
+                    // Python so cả phần micro giây của "bây giờ": tính theo mili giây.
                     Some(at) => {
-                        // Python so cả phần micro giây của "bây giờ": tính theo mili giây.
-                        if at < complete_after
-                            && now.timestamp_millis() - at * 1000 > max_age * 1000
-                        {
-                            day_stale = true;
-                        }
+                        at < complete_after && now.timestamp_millis() - at * 1000 > max_age * 1000
                     }
+                };
+                if day_stale {
+                    slot.1.push(day.clone());
                 }
             }
-            if day_stale {
-                stale.push(day);
-            }
         }
+        stale.retain(|(_, days)| !days.is_empty());
         Ok(stale)
     }
 
@@ -855,6 +853,60 @@ mod tests {
         ] {
             assert_eq!(timestamp(Some(input)), out, "{input}");
         }
+    }
+
+    #[test]
+    fn stale_days_are_split_per_account() {
+        let root = std::env::temp_dir().join(format!("mpt-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let store = Store::new(&root);
+        store.ensure_schema().unwrap();
+        let now = Local::now();
+        let day = |n: u64| {
+            (now.date_naive() - chrono::Days::new(n))
+                .format("%Y-%m-%d")
+                .to_string()
+        };
+        let at = |t: chrono::DateTime<Local>| t.format("%Y-%m-%dT%H:%M:%S%:z").to_string();
+        let (done, hour_ago) = (at(now), at(now - chrono::Duration::hours(1)));
+        let db = store.connect().unwrap();
+        for (scope, d, status, completed) in [
+            ("514", day(3), "complete", &done),
+            ("514", day(2), "complete", &done),
+            ("514", day(0), "complete", &hour_ago),
+            ("565", day(3), "complete", &done),
+            ("565", day(2), "running", &done),
+        ] {
+            db.execute(
+                "INSERT INTO sync_partitions(profile_id,account_scope,day,status,completed_at) VALUES('p',?,?,?,?)",
+                [scope, d.as_str(), status, completed.as_str()],
+            )
+            .unwrap();
+        }
+        drop(db);
+        let scopes = ["514", "565"].map(String::from).to_vec();
+        let (from, to) = (day(3), day(0));
+        let fresh_ok = store
+            .stale_by_scope("p", &scopes, &from, &to, 2 * 60 * 60)
+            .unwrap();
+        let explicit = store.stale_by_scope("p", &scopes, &from, &to, 0).unwrap();
+        let none = store
+            .stale_by_scope("p", &scopes[..1], &day(3), &day(2), 0)
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        // 514: ngày 1 chưa tải; hôm nay vừa tải 1 giờ trước nên còn tươi với ngưỡng 2 giờ.
+        // 565: ngày 2 đang chạy dở, ngày 1 và hôm nay chưa tải.
+        assert_eq!(
+            fresh_ok,
+            vec![
+                ("514".to_string(), vec![day(1)]),
+                ("565".to_string(), vec![day(2), day(1), day(0)]),
+            ]
+        );
+        assert_eq!(explicit[0], ("514".to_string(), vec![day(1), day(0)]));
+        // Phạm vi đủ hết thì không xuất hiện.
+        assert!(none.is_empty());
     }
 
     #[test]
