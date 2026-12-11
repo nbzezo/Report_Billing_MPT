@@ -2266,10 +2266,10 @@ test('nhận xét tự động bám ngưỡng cài đặt và nêu đúng đối
   assert.match(note.sections.byCause.join(' '), /CALL_REJECTED.*CID bị chặn/);
   assert.match(note.sections.byTelco.join(' '), /CID bị khóa từ 5%.*VinaPhone/);
   assert.ok(note.actions.length > 0 && note.actions.length <= 8);
-  assert.match(note.actions[0], /CID|Fail|kết nối/);
+  assert.match(note.actions[0], /CID|lỗi|nghe máy/);
   // Ngưỡng nới rộng thì không còn cảnh báo Fail theo tài khoản.
   const relaxed = core.computeOperationalCommentary(cube, null, { failRate: { warn: 90, bad: 95 } });
-  assert.match(relaxed.sections.watch[0], /đều có Fail trong ngưỡng/);
+  assert.match(relaxed.sections.watch[0], /đều có tỷ lệ lỗi trong ngưỡng/);
 });
 
 test('phân tích vận hành: phễu, phân rã tổn thất, yếu tố tác động, nhóm đóng góp lỗi và quay số quá mức', () => {
@@ -2312,9 +2312,73 @@ test('phân tích vận hành: phễu, phân rã tổn thất, yếu tố tác �
   assert.match(ins.notes.cid.join(' '), /ngừng quay/);
   assert.ok(['bad', 'warn'].includes(ins.overall));
   assert.ok(ins.scorecard.find(s => s.area === 'Lỗi tuyến/hệ thống').grade === 'bad');
-  assert.match(ins.notes.contributions[0], /Gateway GW_B .*Fail/);
+  assert.match(ins.notes.contributions[0], /Gateway GW_B .*Lỗi tuyến/);
   assert.match(ins.notes.cid.join(' '), /Chưa tải lịch sử/);
   assert.ok(ins.actions.length > 0);
+});
+
+test('báo cáo vận hành — phần bổ sung: đầu số, số đích theo nhà mạng, lần gọi, gọi lại số không tồn tại, thời lượng, kênh, lỗi do đâu', () => {
+  const raw = [];
+  let id = 0;
+  const add = (n, row) => { for (let i = 0; i < n; i++) raw.push({ uuid: String(id++), ...row(i) }); };
+  for (const day of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04']) {
+    // GW_A + đầu số 098: nghe máy tốt; GW_B + đầu số 024: lỗi tuyến nhiều.
+    add(100, i => ({ account_id: '1', caller_id_number: '0981000' + String(i % 10).padStart(3, '0'), destination_number: '09120' + String(i).padStart(5, '0'),
+      start_stamp: `${day} 09:${String(i % 60).padStart(2, '0')}:00`, billsec: i % 4 ? 40 : 0, duration: i % 4 ? 50 : 20,
+      hangup_cause: i % 4 ? 'NORMAL_CLEARING' : 'NO_ANSWER', telco: 'viettel', gateway: 'GW_A' }));
+    add(100, i => ({ account_id: '2', caller_id_number: '0241000' + String(i % 5).padStart(3, '0'), destination_number: '0913000' + String(i % 20).padStart(3, '0'),
+      start_stamp: `${day} 15:${String(i % 60).padStart(2, '0')}:${String(i).padStart(2, '0').slice(-2)}`, billsec: i % 5 === 0 ? 30 : 0, duration: i % 5 === 0 ? 40 : 0,
+      hangup_cause: i % 5 === 0 ? 'NORMAL_CLEARING' : i % 5 === 1 ? 'UNALLOCATED_NUMBER' : 'NORMAL_TEMPORARY_FAILURE',
+      telco: 'vina', gateway: 'GW_B' }));
+  }
+  const enriched = core.enrichData(raw, {}).map(r => ({ ...r, gateway: raw[Number(r.uuid)].gateway }));
+  const params = { startDate: '2026-11-01', endDate: '2026-11-04', account: 'all', startTime: '00:00', endTime: '23:59',
+    sections: ['common', 'report', 'quality', 'time', 'advanced'] };
+  const cube = core.buildCube(enriched, params);
+  const ex = core.computeOperationalExtras(cube, {});
+
+  // Đầu số: hai đầu số, cộng đủ 800 cuộc, đầu số tuyến lỗi có tỷ lệ nghe máy thấp.
+  assert.equal(ex.prefix.reduce((s, r) => s + r.total, 0), 800);
+  const good = ex.prefix.find(r => r.connectRate === 75), bad = ex.prefix.find(r => r.connectRate === 20);
+  assert.ok(good && bad, JSON.stringify(ex.prefix.map(r => [r.key, r.connectRate])));
+  assert.match(ex.notes.byPrefix.join(' '), new RegExp(`thấp hơn trung bình.*${bad.key}`));
+  // Số đích theo nhà mạng: Vina 20 số bị gọi 400 lần = 20 cuộc/số.
+  const vina = ex.destTelco.rows.find(r => r.calls === 400 && r.destinations === 20);
+  assert.ok(vina, JSON.stringify(ex.destTelco.rows));
+  assert.match(ex.notes.destTelco.join(' '), /bị gọi lặp nhiều/);
+  // Lần gọi trong ngày: tổng cuộc theo lần gọi = tổng cuộc có số đích.
+  assert.equal(ex.attempts.totalCalls, 800);
+  assert.equal(ex.attempts.rows[0].attempt, 1);
+  // Gọi lại số đã báo UNALLOCATED trong ngày: mỗi số đích Vina bị báo không tồn tại rồi vẫn được gọi lại.
+  assert.ok(ex.wasted.calls > 0 && ex.wasted.destinations > 0);
+  assert.match(ex.notes.wasted[0], /không tồn tại/);
+  // Thời lượng theo nguyên nhân: đủ mã, trung vị NORMAL_CLEARING nằm trong 40–50 giây.
+  const nc = ex.hangupDuration.rows.find(r => r.cause === 'NORMAL_CLEARING');
+  assert.ok(nc.p50 >= 40 && nc.p50 <= 50, String(nc.p50));
+  // Kênh đồng thời: có số liệu theo nhà mạng.
+  assert.ok(ex.ccu.rows.length >= 1 && ex.ccu.systemPeak >= 1);
+  // Lỗi do đâu: dòng đầu là tất cả Gateway; GW_B lỗi tuyến cao hơn mức chung -> hành động kiểm tra tuyến.
+  assert.equal(ex.gatewayOrigin.rows[0].all, true);
+  const gwB = ex.gatewayOrigin.rows.find(r => r.gateway === 'GW_B');
+  assert.ok(gwB.shares.route > ex.gatewayOrigin.rows[0].shares.route);
+  assert.ok(ex.actionItems.some(a => /Gateway GW_B/.test(a.text)));
+
+  // Bản khách hàng: không có phần Gateway ở phần bổ sung, phân tích và nhận xét.
+  const exC = core.computeOperationalExtras(cube, { audience: 'customer' });
+  assert.equal(exC.gatewayOrigin, null);
+  assert.ok(!exC.actionItems.some(a => /Gateway/.test(a.text)));
+  const insC = core.computeOperationalInsights(cube, { audience: 'customer' });
+  assert.ok(!insC.drivers.some(d => d.dim === 'byGateway'));
+  assert.ok(!insC.contributions.some(x => x.dim === 'byGateway'));
+  const noteC = core.computeOperationalCommentary(cube, null, null, { audience: 'customer' });
+  assert.equal(noteC.sections.byGateway, undefined);
+  assert.ok(![...noteC.actions, ...insC.actions].some(t => /Gateway/.test(t)), [...noteC.actions, ...insC.actions].join(' | '));
+  // Bản đầy đủ vẫn có.
+  assert.ok(core.computeOperationalInsights(cube, {}).contributions.some(x => x.dim === 'byGateway'));
+  // Chỉ 2 khung giờ: tốt nhất và kém nhất không được trùng nhau.
+  const full = core.computeOperationalCommentary(cube, null, null, {});
+  assert.match(full.sections.byHour[1], /tốt nhất: 09h \(75,0%\); kém nhất: 15h \(20,0%\)/);
+  assert.ok(full.actions.some(t => t === 'Ưu tiên gọi khung 09h; hạn chế khung 15h.'), full.actions.join(' | '));
 });
 
 test('phân tích khóa số: hồi phục, số chết, gọi vào số chết và đợt khóa dồn dập', () => {

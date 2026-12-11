@@ -336,7 +336,7 @@
   body.pdf-export-mode .pdf-report-header h1{font-size:20px;margin:0 0 5px}
   body.pdf-export-mode .pdf-section-title{display:block;margin:18px 0 10px;padding:8px 10px;background:var(--paper-section-bg);border-left:4px solid var(--paper-accent);font-size:16px;font-weight:800;break-after:avoid}
   body.pdf-export-mode #reportGrid{display:block;margin:12px 0 0}
-  body.pdf-export-mode .card[data-tab]{display:block;margin:0 0 14px}
+  body.pdf-export-mode .card[data-tab]:not([hidden]){display:block;margin:0 0 14px}
   body.pdf-export-mode #settings_panel{display:none}
   body.pdf-export-mode .chart-report-card > [id^="chart_"]{break-inside:avoid}
   body.pdf-export-mode .report-statistics{display:block}
