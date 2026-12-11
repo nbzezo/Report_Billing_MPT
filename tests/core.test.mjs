@@ -2381,6 +2381,67 @@ test('báo cáo vận hành — phần bổ sung: đầu số, số đích theo 
   assert.ok(full.actions.some(t => t === 'Ưu tiên gọi khung 09h; hạn chế khung 15h.'), full.actions.join(' | '));
 });
 
+test('báo cáo vận hành — các thẻ còn lại của tab Chất lượng kết nối / Theo thời gian và thẻ tính trên dòng CDR', () => {
+  const raw = [];
+  let id = 0;
+  const add = (n, row) => { for (let i = 0; i < n; i++) raw.push({ uuid: String(id++), ...row(i) }); };
+  // 2026-11-02 là thứ Hai, 2026-11-03 thứ Ba.
+  for (const day of ['2026-11-02', '2026-11-03']) {
+    add(60, i => ({ account_id: '1', caller_id_number: '098100000' + (i % 3), destination_number: '09120' + String(i).padStart(5, '0'),
+      start_stamp: `${day} 09:${String(i).padStart(2, '0')}:00`, billsec: i % 4 ? (i % 8 === 1 ? 5 : 90) : 0, duration: i % 4 ? 100 : 20,
+      hangup_cause: i % 4 ? 'NORMAL_CLEARING' : 'NO_ANSWER', telco: 'viettel', call_fail: 0 }));
+    add(60, i => ({ account_id: '2', caller_id_number: '024100000' + (i % 2), destination_number: '0913000' + String(i % 10).padStart(3, '0'),
+      start_stamp: `${day} 15:${String(i).padStart(2, '0')}:00`, billsec: i % 5 === 0 ? 30 : 0, duration: i % 5 === 0 ? 45 : 0,
+      hangup_cause: i % 5 === 0 ? 'NORMAL_CLEARING' : i % 5 === 1 ? 'UNALLOCATED_NUMBER' : 'CALL_REJECTED',
+      telco: 'vina', call_fail: i % 5 === 0 ? 0 : (i % 5) }));
+  }
+  const enriched = core.enrichData(raw, {}).map(r => ({ ...r, call_fail: raw[Number(r.uuid)].call_fail }));
+  const params = { startDate: '2026-11-02', endDate: '2026-11-03', account: 'all', startTime: '00:00', endTime: '23:59',
+    sections: ['common', 'report', 'quality', 'time', 'advanced'] };
+  const cube = core.buildCube(enriched, params);
+  const tx = core.computeOperationalTabExtras(cube, { accountName: id => 'TK ' + id });
+
+  // Lỗi × nhà mạng: chỉ nhà mạng có lỗi; mỗi cột cộng đủ 100%.
+  const ht = tx.hangupTelco;
+  assert.equal(ht.telcos.length, 1);
+  const col = ht.telcos[0].telco;
+  assert.ok(Math.abs(ht.rows.reduce((s, r) => s + r.cells[col], 0) - 100) < 0.1);
+  assert.ok(ht.combos.every(c => c.count > 0));
+  assert.match(tx.notes.hangupTelco.join(' '), /cuộc lỗi/);
+  // Thứ × giờ: hàng đầu là thứ Hai; 09h thứ Hai đủ 60 cuộc, nghe máy 75%.
+  assert.equal(tx.weekHour.rows[0].label, 'T2');
+  const mon9 = tx.weekHour.rows[0].cells.find(c => c.hour === 9);
+  assert.equal(mon9.calls, 60);
+  assert.equal(mon9.rate, 75);
+  assert.equal(tx.weekHour.best[0].rate, 75);
+  assert.equal(tx.weekHour.worst[0].rate, 20);
+  assert.equal(mon9.avgConnected, 45); // 1 ngày thứ Hai trong kỳ
+  // Tài khoản theo ngày: 2 tài khoản × 2 ngày.
+  assert.equal(tx.accountDaily.accounts.length, 2);
+  assert.equal(tx.accountDaily.rows.length, 2);
+  // Đỉnh đồng thời theo ngày: mỗi ngày một dòng.
+  assert.equal(tx.ccuDaily.rows.length, 2);
+  assert.ok(tx.ccuDaily.rows.every(r => r.peak >= 1 && /^\d\d:\d\d$/.test(r.at)));
+  // Thời lượng: cộng các khoảng = số cuộc có billsec > 0; có cuộc dưới 10 giây.
+  assert.equal(tx.duration.buckets.reduce((s, b) => s + b.calls, 0), tx.duration.calls);
+  assert.ok(tx.duration.short.find(x => x.threshold === 10).calls > 0);
+  assert.ok(tx.duration.shortByAccount.some(a => a.name === 'TK 1'));
+  // Gọi lại, số đích gọi lặp, CID lần đầu, đầu số theo ngày.
+  assert.ok(tx.retry && tx.retry.eligibleFailures > 0);
+  assert.ok(tx.repeatDest.rows.every(r => r.calls >= 3));
+  assert.ok(tx.callerFirst.rows.length > 0);
+  assert.equal(tx.prefixDaily.days.length, 2);
+
+  // Thẻ tính trên dòng: chuỗi lỗi (call_fail 1..4), đổ chuông trong cuộc nghe máy, số CID theo nhà mạng.
+  const rx = core.computeOperationalRowExtras(enriched, { accountName: id => 'TK ' + id });
+  assert.equal(rx.failStreak.longest, 4);
+  assert.equal(rx.failStreak.byAccount[0].name, 'TK 2');
+  assert.equal(rx.ringGap.p50, 10); // TK 1: 100 − 90; TK 2: 45 − 30 = 15
+  assert.equal(rx.participation.rows.length, 2);
+  assert.ok(Object.values(rx.participation.rows[0].counts).reduce((a, b) => a + b, 0) === 5);
+  assert.deepEqual(core.computeOperationalRowExtras([], {}).failStreak, null);
+});
+
 test('phân tích khóa số: hồi phục, số chết, gọi vào số chết và đợt khóa dồn dập', () => {
   const ev = [];
   // 6 CID Viettel bị khóa cùng lúc, 3 cái không bao giờ mở lại; 2 CID Vina mở lại nhanh.

@@ -2001,6 +2001,299 @@ function computeOperationalExtras(cube, opts){
   return Object.assign(out, {notes, actionItems:actions});
 }
 
+const OPS_WEEKDAY_LABELS = ['CN','T2','T3','T4','T5','T6','T7'];
+const OPS_WEEKDAY_ORDER = [1,2,3,4,5,6,0]; // hiển thị từ thứ Hai
+/**
+ * Phần còn lại của tab "Chất lượng kết nối" và "Theo thời gian" cho báo cáo vận hành, chỉ đọc cube
+ * (buildCube sections common/quality/time): lỗi theo nguyên nhân × nhà mạng, số đích bất thường, cơ cấu số đích
+ * theo ngày, Thứ × giờ, tài khoản theo ngày, đỉnh đồng thời theo ngày, phân bố thời lượng và cuộc ngắn,
+ * thời gian đổ chuông, gọi lại sau cuộc không nghe máy, số đích bị gọi lặp, nghe máy lần đầu theo CID,
+ * tỷ lệ nghe máy từng đầu số theo ngày.
+ * opts: {audience, accountName(id)->tên, retryWindow (phút)}. Phần nội bộ vẫn tính; báo cáo tự bỏ ở bản khách hàng.
+ * Trả {...dữ liệu, notes:{key:[câu]}, actionItems:[{priority,text}]}.
+ */
+function computeOperationalTabExtras(cube, opts){
+  const o = opts || {};
+  const customer = o.audience === 'customer';
+  const nameOf = id => (o.accountName && o.accountName(id)) || String(id);
+  const ov = cube.overview || {};
+  const p = v => UIFormat.pct(v,1), int = v => UIFormat.int(v);
+  const pct = (a,b) => b ? +(100*a/b).toFixed(2) : 0;
+  const notes = {}, actions = [];
+  const act = (priority,text) => { if(!actions.some(a=>a.text===text)) actions.push({priority,text}); };
+  const out = {hangupTelco:null, topDest:null, destDaily:null, weekHour:null, accountDaily:null, ccuDaily:null,
+    duration:null, retry:null, repeatDest:null, callerFirst:null, prefixDaily:null};
+  const dist = cube.callDist || null;
+
+  // ---------- Nguyên nhân lỗi × nhà mạng (= "Lỗi tập trung ở đâu?" + "Nguyên nhân kết thúc nổi bật theo nhà mạng / đầu số") ----------
+  if(dist && Array.isArray(dist.errorCombos) && dist.errorCombos.length){
+    const telcoTotal = new Map(), causeTotal = new Map(), cell = new Map();
+    let all = 0;
+    dist.errorCombos.forEach(([cause, telco, , , n])=>{
+      all += n;
+      telcoTotal.set(telco, (telcoTotal.get(telco)||0)+n);
+      causeTotal.set(cause, (causeTotal.get(cause)||0)+n);
+      cell.set(cause+'||'+telco, (cell.get(cause+'||'+telco)||0)+n);
+    });
+    const telcos = Array.from(telcoTotal.keys()).sort((a,b)=>telcoTotal.get(b)-telcoTotal.get(a));
+    const causes = Array.from(causeTotal.keys()).sort((a,b)=>causeTotal.get(b)-causeTotal.get(a)).slice(0,12);
+    const groupOf = new Map(dist.errorCombos.map(([c,,,g])=>[c,g]));
+    out.hangupTelco = {
+      total:all,
+      telcos:telcos.map(t=>({telco:t, total:telcoTotal.get(t)})),
+      rows:causes.map(c=>({cause:c, label:hangupLabel(c), group:groupOf.get(c), total:causeTotal.get(c), share:pct(causeTotal.get(c),all),
+        cells:Object.fromEntries(telcos.map(t=>[t, pct(cell.get(c+'||'+t)||0, telcoTotal.get(t))]))})),
+      combos:dist.errorCombos.slice().sort((a,b)=>b[4]-a[4]).slice(0,20)
+        .map(([cause,telco,prefix,group,n])=>({cause, label:hangupLabel(cause), telco, prefix, group, count:n, share:pct(n,all)}))
+    };
+    const lines = [`${int(all)} cuộc lỗi (Lỗi, CID bị khóa, Lỗi ngoài hệ thống); nhiều nhất là ${causes.slice(0,2).map(c=>`${c} (${p(pct(causeTotal.get(c),all))})`).join(', ')}.`];
+    telcos.filter(t=>telcoTotal.get(t)>=30).forEach(t=>{
+      const top = causes.slice().sort((a,b)=>(cell.get(b+'||'+t)||0)-(cell.get(a+'||'+t)||0))[0];
+      const share = pct(cell.get(top+'||'+t)||0, telcoTotal.get(t));
+      if(share >= 50) lines.push(`Lỗi của ${t} tập trung ở ${top} (${p(share)} số cuộc lỗi của nhà mạng này).`);
+    });
+    notes.hangupTelco = lines;
+  }
+
+  // ---------- Số đích bất thường nổi bật (= table_top_dest) ----------
+  if(Array.isArray(cube.topDest) && cube.topDest.length){
+    const data = cube.topDest;
+    const byCalls = data.slice().sort((a,b)=>b.total-a.total).slice(0,10);
+    const byFail = data.filter(x=>x.total>=5).sort((a,b)=>b.failPct-a.failPct).slice(0,10);
+    const keep = new Set([...byCalls, ...byFail].map(x=>x.dn));
+    const rows = data.filter(x=>keep.has(x.dn)).sort((a,b)=>(b.total-a.total)||(b.failPct-a.failPct))
+      .map(x=>({dn:x.dn, total:x.total, connected:x.connected, noans:x.noans, fail:x.fail, cidBlocked:x.cidBlocked||0, failPct:x.failPct}));
+    out.topDest = {rows};
+    const top = byCalls[0], neverCon = data.filter(x=>x.total>=5 && !x.connected);
+    const lines = [`Số đích bị gọi nhiều nhất: ${top.dn} (${int(top.total)} cuộc, ${int(top.connected)} nghe máy).`];
+    if(neverCon.length) lines.push(`${int(neverCon.length)} số đích bị gọi từ 5 lần trở lên mà chưa lần nào nghe máy (trong ${int(data.length)} số nhiều cuộc nhất).`);
+    if(byFail.length && byFail[0].failPct >= 50) lines.push(`Số đích lỗi nhiều nhất: ${byFail.slice(0,3).map(x=>`${x.dn} (${p(x.failPct)} của ${int(x.total)} cuộc)`).join(', ')}.`);
+    notes.topDest = lines;
+    if(neverCon.length >= 10) act(2, `Rà soát ${int(neverCon.length)} số đích gọi từ 5 lần mà chưa nghe máy lần nào: tạm ngừng gọi lại các số này.`);
+  }
+
+  // ---------- Cơ cấu số đích theo nhà mạng từng ngày (= chart_dest_telco_daily) ----------
+  if(Array.isArray(cube.destTelcoDaily) && cube.destTelcoDaily.length){
+    const days = Array.from(new Set(cube.destTelcoDaily.map(x=>x.date))).sort();
+    const tels = new Map();
+    cube.destTelcoDaily.forEach(x=>tels.set(x.tel, (tels.get(x.tel)||0)+x.dests));
+    const telcos = Array.from(tels.keys()).sort((a,b)=>tels.get(b)-tels.get(a));
+    out.destDaily = {telcos, rows:days.map(d=>{
+      const list = cube.destTelcoDaily.filter(x=>x.date===d), t = list.reduce((s,x)=>s+x.dests,0);
+      return {date:d, total:t, shares:Object.fromEntries(telcos.map(tel=>[tel, pct((list.find(x=>x.tel===tel)||{}).dests||0, t)]))};
+    })};
+  }
+
+  // ---------- Thứ × giờ (= "Khung giờ nào hiệu quả nhất?", "Khung giờ có tỷ lệ nghe máy cao nhất", "Mỗi giờ trong tuần…") ----------
+  const gh = cube.goldenHours;
+  if(gh && Array.isArray(gh.zTot)){
+    const MIN = 30;
+    const dayCount = Array(7).fill(0);
+    ((cube.report && cube.report.byDay) || []).forEach(d=>{ const wd = weekdayIndex(d.key); if(wd!=null && d.total) dayCount[wd]++; });
+    const hours = Array.from({length:24}, (_,h)=>h).filter(h=>gh.zTot.some(r=>r[h]>0));
+    const slots = [];
+    const rows = OPS_WEEKDAY_ORDER.map(wd=>({wd, label:OPS_WEEKDAY_LABELS[wd], days:dayCount[wd],
+      cells:hours.map(h=>{ const tot = gh.zTot[wd][h], con = gh.zCon[wd][h];
+        if(tot >= MIN) slots.push({wd, label:OPS_WEEKDAY_LABELS[wd], hour:h, calls:tot, connected:con, rate:pct(con,tot)});
+        const avgCon = Array.isArray(cube.timeHeatmap) && dayCount[wd] ? +(cube.timeHeatmap[wd][h]/dayCount[wd]).toFixed(1) : null;
+        return {hour:h, calls:tot, connected:con, rate:tot>=MIN ? pct(con,tot) : null, avgConnected:avgCon}; })}))
+      .filter(r=>r.cells.some(c=>c.calls));
+    slots.sort((a,b)=>b.rate-a.rate || b.calls-a.calls);
+    out.weekHour = {hours, minCalls:MIN, rows, best:slots.slice(0,10), worst:slots.slice(-5).reverse(), slots:slots.length};
+    const lines = [];
+    const hh = s => `${s.label} ${String(s.hour).padStart(2,'0')}h`;
+    if(slots.length >= 2){
+      lines.push(`Khung Thứ × giờ nghe máy tốt nhất (từ ${MIN} cuộc): ${slots.slice(0,3).map(s=>`${hh(s)} (${p(s.rate)})`).join(', ')}.`);
+      lines.push(`Khung kém nhất: ${out.weekHour.worst.slice(0,3).map(s=>`${hh(s)} (${p(s.rate)})`).join(', ')}.`);
+      const gap = slots[0].rate - slots[slots.length-1].rate;
+      if(gap >= 15 && slots.length >= 6) act(2, `Dồn lịch gọi vào các khung Thứ × giờ tốt (${slots.slice(0,3).map(hh).join(', ')}); khung tốt và kém chênh ${UIFormat.dec(gap,1)} điểm %.`);
+    }else lines.push(`Chưa có khung Thứ × giờ nào đủ ${MIN} cuộc để so sánh.`);
+    notes.weekHour = lines;
+  }
+
+  // ---------- Tài khoản theo ngày (= "Tài khoản nào có tỷ lệ nghe máy khi đổ chuông tốt hơn theo ngày?") ----------
+  const arpd = cube.answerRateByAccountPerDay;
+  if(arpd && Array.isArray(arpd.series) && arpd.series.length){
+    const order = ((cube.report && cube.report.byAccount) || []).map(r=>String(r.key));
+    const rank = id => { const i = order.indexOf(String(id)); return i<0 ? 1e9 : i; };
+    const series = arpd.series.slice().sort((a,b)=>rank(a.acc)-rank(b.acc)).slice(0,8);
+    const days = Array.from(new Set(series.flatMap(s=>s.x))).sort();
+    out.accountDaily = {accounts:series.map(s=>({acc:s.acc, name:s.name||nameOf(s.acc)})),
+      rows:days.map(d=>({date:d, values:Object.fromEntries(series.map(s=>{ const i = s.x.indexOf(d); return [s.acc, i<0 ? null : s.y[i]]; }))}))};
+    const drops = series.map(s=>{
+      const ys = s.y.map(v=>v==null?null:Number(v)).filter(v=>v!=null);
+      if(ys.length < 3) return null;
+      const mean = ys.reduce((a,b)=>a+b,0)/ys.length;
+      let worst = null;
+      s.x.forEach((d,i)=>{ const v = s.y[i]; if(v!=null && (!worst || v < worst.value)) worst = {date:d, value:Number(v)}; });
+      return worst && mean - worst.value >= 15 ? {name:s.name||nameOf(s.acc), mean, ...worst} : null;
+    }).filter(Boolean).sort((a,b)=>(a.value-a.mean)-(b.value-b.mean));
+    notes.accountDaily = drops.length
+      ? [`Ngày tụt mạnh của từng tài khoản (tỷ lệ nghe máy khi đổ chuông): ${drops.slice(0,3).map(d=>`${d.name} ngày ${UIFormat.date(d.date)} còn ${p(d.value)} (TB ${p(d.mean)})`).join('; ')}.`]
+      : ['Không có tài khoản nào có ngày tụt từ 15 điểm % so với trung bình của chính nó.'];
+  }
+
+  // ---------- Đỉnh đồng thời theo ngày (= "Tải đồng thời đạt đỉnh khi nào?") ----------
+  const ca = cube.concurrency && cube.concurrency.all;
+  if(ca && Array.isArray(ca.xISO) && ca.xISO.length){
+    const daily = new Map();
+    ca.xISO.forEach((x,i)=>{ const d = String(x).slice(0,10), y = ca.totalY[i];
+      const cur = daily.get(d); if(!cur || y > cur.peak) daily.set(d, {date:d, peak:y, at:String(x).slice(11,16)}); });
+    const rows = Array.from(daily.values()).sort((a,b)=>a.date<b.date?-1:1);
+    const top = rows.slice().sort((a,b)=>b.peak-a.peak)[0];
+    const avg = rows.reduce((s,r)=>s+r.peak,0)/rows.length;
+    out.ccuDaily = {rows, systemPeak:ca.systemPeak, scope:(cube.meta && cube.meta.ccuScope) || 'answered'};
+    notes.ccuDaily = [`Đỉnh đồng thời cao nhất ${int(top.peak)} cuộc ngày ${UIFormat.date(top.date)} lúc ${top.at}; trung bình đỉnh mỗi ngày ${UIFormat.dec(avg,1)} cuộc.`];
+  }
+
+  // ---------- Thời lượng cuộc nghe máy, cuộc ngắn, thời gian đổ chuông ----------
+  if(dist && Array.isArray(dist.billsecHist)){
+    const hist = dist.billsecHist, over = dist.billsecOver || 0;
+    const n = hist.reduce((s,v,i)=>s+(i>0?v:0),0) + over;
+    const BUCKETS = [['1–9 giây',1,9],['10–29 giây',10,29],['30–59 giây',30,59],['1–2 phút',60,119],['2–5 phút',120,299],['5–10 phút',300,CALL_DIST_MAX_SEC]];
+    const buckets = BUCKETS.map(([label,lo,hi])=>{ let c = 0; for(let s=lo; s<=hi && s<hist.length; s++) c += hist[s]||0; return {label, calls:c, share:pct(c,n)}; });
+    buckets.push({label:`Trên ${CALL_DIST_MAX_SEC/60} phút`, calls:over, share:pct(over,n)});
+    const quant = q => { let acc = 0; for(let s=1; s<hist.length; s++){ acc += hist[s]||0; if(acc >= q*n) return s; } return null; };
+    const sc = dist.shortCalls || {thresholds:[], all:[], byAccount:[], connected:0};
+    const short = (sc.thresholds||[]).map((t,i)=>({threshold:t, calls:sc.all[i]||0, share:pct(sc.all[i]||0, sc.connected)}));
+    const k10 = (sc.thresholds||[]).indexOf(10);
+    const shortByAccount = k10<0 ? [] : (sc.byAccount||[]).map(([acc,tot,...lt])=>({acc, name:nameOf(acc), connected:tot, short:lt[k10]||0, share:pct(lt[k10]||0,tot)}))
+      .filter(a=>a.connected>=5).sort((a,b)=>b.share-a.share).slice(0,15);
+    const delay = (dist.answerDelay||[]).map(d=>({telco:d.tel, calls:d.n, p50:d.p50, p90:d.p90, p95:d.p95}));
+    out.duration = {calls:n, buckets, p50:quant(0.5), p90:quant(0.9), short, shortByAccount, answerDelay:delay};
+    const lines = [];
+    if(n){
+      lines.push(`${int(n)} cuộc có thời lượng tính cước: một nửa dài dưới ${UIFormat.seconds(out.duration.p50||0)}, 90% dưới ${out.duration.p90==null?`hơn ${CALL_DIST_MAX_SEC/60} phút`:UIFormat.seconds(out.duration.p90)}.`);
+      const s10 = short.find(x=>x.threshold===10);
+      if(s10) lines.push(`${p(s10.share)} cuộc nghe máy kết thúc dưới 10 giây${s10.share>=20?' — khách cúp máy sớm nhiều, nên xem lại lời chào / kịch bản mở đầu':''}.`);
+      const worstAcc = shortByAccount.filter(a=>a.connected>=30)[0];
+      if(!customer && worstAcc && s10 && worstAcc.share >= s10.share+10) lines.push(`Tài khoản có nhiều cuộc ngắn nhất: ${worstAcc.name} (${p(worstAcc.share)} cuộc nghe máy dưới 10 giây).`);
+      if(!customer && delay.length >= 2){
+        const slow = delay.slice().sort((a,b)=>b.p50-a.p50)[0], fast = delay.slice().sort((a,b)=>a.p50-b.p50)[0];
+        if(slow.p50 - fast.p50 >= 3) lines.push(`Thuê bao ${slow.telco} nhấc máy chậm nhất (trung vị ${int(slow.p50)} giây, ${fast.telco} ${int(fast.p50)} giây) — thời gian chờ đổ chuông nên đủ dài cho nhà mạng này.`);
+      }
+    }else lines.push('Không có cuộc nào có thời lượng tính cước.');
+    notes.duration = lines;
+  }
+
+  // ---------- Gọi lại sau cuộc không nghe máy (= "Gọi lại có còn hiệu quả không?") ----------
+  const rp = cube.retryPattern;
+  if(rp && rp.eligibleFailures!=null){
+    const agg = dim => ((rp.eventAgg && rp.eventAgg[dim]) || []).map(x=>({key:x.key, retries:x.retries, connected:x.connected, rate:pct(x.connected,x.retries)}));
+    out.retry = {window:o.retryWindow || 5, totalRetries:rp.totalRetries||0, retryConnected:rp.retryConnected||0, retryASR:rp.retryASR||0,
+      retryRate:rp.retryRate||0, eligibleFailures:rp.eligibleFailures||0, uniqueDestinations:rp.uniqueDestinations||0,
+      chains:rp.chains||0, successfulChains:rp.successfulChains||0, chainASR:rp.chainASR||0,
+      accounts:(rp.accArr||[]).slice(0,15).map(a=>({acc:a.acc, name:nameOf(a.acc)!==String(a.acc)?nameOf(a.acc):(a.name||a.acc), retries:a.retries, retryConnected:a.retryConnected,
+        retryASR:a.retryASR, destinations:a.uniqueDestinations, chains:a.chains, chainASR:a.chainASR, retry2Plus:a.retry2Plus})),
+      byDelay:agg('delayBucket'), byAttempt:agg('attempt')};
+    const r = out.retry;
+    const lines = [];
+    if(r.totalRetries){
+      lines.push(`${int(r.totalRetries)} lượt gọi lại trong vòng ${r.window} phút sau cuộc không nghe máy (${p(r.retryRate)} số cuộc không nghe máy được gọi lại ngay); nghe máy ${p(r.retryASR)}, so với ${p(ov.connectRate||0)} chung.`);
+      lines.push(`${int(r.chains)} chuỗi gọi lại, ${p(r.chainASR)} chuỗi kết thúc bằng nghe máy.`);
+      if(ov.connectRate && r.totalRetries>=50 && r.retryASR < ov.connectRate/2) act(1, `Gọi lại ngay trong ${r.window} phút chỉ nghe máy ${p(r.retryASR)} (chung ${p(ov.connectRate)}): giãn khoảng cách gọi lại.`);
+    }else lines.push(`Không có lượt gọi lại nào trong vòng ${r.window} phút sau cuộc không nghe máy.`);
+    notes.retry = lines;
+  }
+
+  // ---------- Số đích bị gọi lặp nhiều nhất (= table_callback_top) ----------
+  // Cube của worker/Rust đã rút gọn ({top}); cube tính tại chỗ còn là mảng đầy đủ.
+  const cb = cube.callbackStats ? slimCallbackStats(cube.callbackStats) : null;
+  if(cb && Array.isArray(cb.top)){
+    const rows = cb.top.filter(x=>x.tot>=3).sort((a,b)=>b.tot-a.tot).slice(0,20)
+      .map(x=>({dn:x.dn, calls:x.tot, connected:x.con, rate:pct(x.con,x.tot), firstConnectAttempt:x.firstConnectAttempt}));
+    out.repeatDest = {rows};
+  }
+  // ---------- Nghe máy lần đầu theo CID (= "Số gọi ra nào được nghe máy ngay lần đầu?") ----------
+  const as = cube.attemptStats;
+  if(as && Array.isArray(as.byCaller) && as.byCaller.length){
+    const rows = as.byCaller.slice(0,20).map(c=>({cid:c.cid, calls:c.calls, retryShare:pct(c.retries,c.calls), connectRate:pct(c.connected,c.calls),
+      firstCalls:c.firstCalls, firstRate:pct(c.firstConnected,c.firstCalls)}));
+    out.callerFirst = {rows, callerTotal:as.callerTotal||as.byCaller.length};
+    const enough = as.byCaller.filter(c=>c.firstCalls>=50);
+    if(enough.length >= 3){
+      const totF = enough.reduce((s,c)=>s+c.firstCalls,0), conF = enough.reduce((s,c)=>s+c.firstConnected,0), base = pct(conF,totF);
+      const low = enough.map(c=>({cid:c.cid, rate:pct(c.firstConnected,c.firstCalls), n:c.firstCalls})).filter(c=>c.rate <= base-15).sort((a,b)=>a.rate-b.rate);
+      notes.callerFirst = [`Tỷ lệ nghe máy ở lần gọi đầu của các CID có từ 50 lần gọi đầu: ${p(base)}.`]
+        .concat(low.length ? [`CID nghe máy lần đầu thấp hơn hẳn (≥ 15 điểm %): ${low.slice(0,4).map(c=>`${c.cid} (${p(c.rate)} của ${int(c.n)})`).join(', ')} — có thể đang bị nhà mạng gắn nhãn.`] : []);
+      if(low.length && !customer) act(1, `Kiểm tra/thay CID có tỷ lệ nghe máy lần đầu thấp bất thường: ${low.slice(0,3).map(c=>c.cid).join(', ')}.`);
+    }
+  }
+
+  // ---------- Tỷ lệ nghe máy từng đầu số theo ngày (= "Đầu số nào đang tụt tỷ lệ nghe máy?") ----------
+  if(Array.isArray(cube.dailyPrefixStats) && cube.dailyPrefixStats.length){
+    const tot = new Map();
+    cube.dailyPrefixStats.forEach(s=>tot.set(s.prefix, (tot.get(s.prefix)||0)+s.tot));
+    const prefixes = Array.from(tot.keys()).sort((a,b)=>tot.get(b)-tot.get(a)).slice(0,8);
+    const days = Array.from(new Set(cube.dailyPrefixStats.map(s=>s.date))).sort().slice(-14);
+    const at = new Map(cube.dailyPrefixStats.map(s=>[s.prefix+'|'+s.date, s]));
+    out.prefixDaily = {prefixes, days, minCalls:20, rows:prefixes.map(px=>({prefix:px, total:tot.get(px),
+      cells:days.map(d=>{ const s = at.get(px+'|'+d); return s && s.tot>=20 ? {calls:s.tot, rate:pct(s.con,s.tot)} : null; })}))};
+  }
+
+  actions.sort((a,b)=>a.priority-b.priority);
+  return Object.assign(out, {notes, actionItems:actions});
+}
+
+/**
+ * Các thẻ tính trên từng dòng CDR (không có trong cube): chuỗi lỗi liên tiếp (call_fail), thời gian đổ chuông trong
+ * cuộc nghe máy (duration − billsec) theo tài khoản, số CID hoạt động theo nhà mạng từng ngày.
+ * Chỉ gọi khi có đủ dòng của phạm vi lọc (không bị cắt mẫu). opts: {accountName(id)}.
+ */
+function computeOperationalRowExtras(rows, opts){
+  const o = opts || {};
+  const nameOf = id => (o.accountName && o.accountName(id)) || String(id);
+  const list = Array.isArray(rows) ? rows : [];
+  const p = v => UIFormat.pct(v,1), int = v => UIFormat.int(v);
+  const notes = {}, actions = [];
+  const out = {failStreak:null, ringGap:null, participation:null};
+  if(!list.length) return Object.assign(out, {notes, actionItems:actions});
+
+  // Chuỗi lỗi liên tiếp: call_fail là bộ đếm 1..L trong mỗi chuỗi -> số chuỗi dài đúng k = (số dòng = k) − (số dòng = k+1).
+  const atLeast = new Map(), maxByAcc = new Map();
+  list.forEach(r=>{ const v = Number(r.call_fail||0); if(!(v>0)) return;
+    atLeast.set(v, (atLeast.get(v)||0)+1);
+    const acc = String(r.account_id||'Unknown'); if(v > (maxByAcc.get(acc)||0)) maxByAcc.set(acc, v); });
+  if(atLeast.size){
+    const lengths = Array.from(atLeast.keys()).sort((a,b)=>a-b)
+      .map(k=>({length:k, streaks:atLeast.get(k)-(atLeast.get(k+1)||0)})).filter(x=>x.streaks>0);
+    const total = lengths.reduce((s,x)=>s+x.streaks,0), longest = lengths[lengths.length-1].length;
+    const long = lengths.filter(x=>x.length>=5).reduce((s,x)=>s+x.streaks,0);
+    out.failStreak = {total, longest, lengths, byAccount:Array.from(maxByAcc.entries()).map(([acc,max])=>({acc, name:nameOf(acc), longest:max}))
+      .sort((a,b)=>b.longest-a.longest).slice(0,10)};
+    notes.failStreak = [`${int(total)} chuỗi cuộc lỗi liên tiếp; dài nhất ${int(longest)} cuộc; ${int(long)} chuỗi dài từ 5 cuộc.`];
+    if(longest >= 10) actions.push({priority:1, text:`Có chuỗi ${int(longest)} cuộc lỗi liên tiếp (${out.failStreak.byAccount[0].name}): đặt cảnh báo dừng quay khi lỗi liên tiếp vượt ngưỡng.`});
+  }
+
+  // Thời gian đổ chuông trong cuộc nghe máy theo tài khoản.
+  const gaps = new Map(), allGaps = [];
+  list.forEach(r=>{ if(r.connType!=='Connected') return; const dur = Number(r.duration||0), bill = Number(r.billsec||0);
+    if(!(dur>0)) return; const g = Math.max(0, dur-bill); allGaps.push(g);
+    const acc = String(r.account_id||'Unknown'); (gaps.get(acc) || gaps.set(acc, []).get(acc)).push(g); });
+  const q = (arr, f) => { if(!arr.length) return null; const s = arr.slice().sort((a,b)=>a-b); return s[Math.min(s.length-1, Math.floor(f*(s.length-1)))]; };
+  if(allGaps.length){
+    out.ringGap = {calls:allGaps.length, p50:q(allGaps,0.5), p90:q(allGaps,0.9),
+      byAccount:Array.from(gaps.entries()).filter(([,a])=>a.length>=5).map(([acc,a])=>({acc, name:nameOf(acc), calls:a.length, p50:q(a,0.5), p90:q(a,0.9)}))
+        .sort((a,b)=>b.p50-a.p50).slice(0,15)};
+    notes.ringGap = [`Trong cuộc nghe máy, thời gian đổ chuông trung vị ${int(out.ringGap.p50)} giây, 90% dưới ${int(out.ringGap.p90)} giây.`];
+  }
+
+  // Số CID hoạt động theo nhà mạng từng ngày.
+  const part = new Map(), telcos = new Map();
+  list.forEach(r=>{ const cid = String(r.caller_id_number||'').trim(); if(!cid || !r.date) return;
+    const tel = String(r.telco||'Unknown'); const key = r.date+'|'+tel;
+    (part.get(key) || part.set(key, new Set()).get(key)).add(cid); telcos.set(tel, (telcos.get(tel)||0)+1); });
+  if(part.size){
+    const tels = Array.from(telcos.keys()).sort((a,b)=>telcos.get(b)-telcos.get(a));
+    const days = Array.from(new Set(Array.from(part.keys()).map(k=>k.split('|')[0]))).sort();
+    out.participation = {telcos:tels, rows:days.map(d=>({date:d, counts:Object.fromEntries(tels.map(t=>[t, (part.get(d+'|'+t)||new Set()).size]))}))};
+    const tot = out.participation.rows.map(r=>tels.reduce((s,t)=>s+r.counts[t],0));
+    const mx = Math.max(...tot), mn = Math.min(...tot);
+    notes.participation = [`Số CID gọi ra mỗi ngày (cộng các nhà mạng) từ ${int(mn)} đến ${int(mx)}.`];
+  }
+  return Object.assign(out, {notes, actionItems:actions});
+}
+
 /**
  * Phân tích khóa số từ lịch sử Block/Reactive (tab Vòng đời CID) cho báo cáo.
  * input: {timeline, events, rows (CDR đầy đủ hoặc null nếu bị cắt mẫu), currentPaused, cidIndex, accountNames, billing, windowStart, windowEnd, audience}
@@ -5703,7 +5996,7 @@ const __exports = {
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
   METRIC_GLOSSARY, glossaryForTitle,
-  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeOperationalExtras, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
+  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeOperationalExtras, computeOperationalTabExtras, computeOperationalRowExtras, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
   computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggDestTelcoDaily, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, computeCallDistributions, CALL_DIST_MAX_SEC, CALL_DIST_SHORT, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, HANGUP_DURATION_MAX_SEC, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
