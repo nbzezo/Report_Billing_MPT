@@ -29,7 +29,7 @@ const NUMERIC: [&str; 12] = [
 ];
 
 /// ALIASES của call_store.py: tên cột (đã bỏ ký tự lạ, chữ thường) -> cột chuẩn.
-fn alias(key: &str) -> Option<&'static str> {
+pub(crate) fn alias(key: &str) -> Option<&'static str> {
     Some(match key {
         "accountid" | "account" | "tenant" => "account_id",
         "accountname" => "account_name",

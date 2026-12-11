@@ -236,6 +236,14 @@ function updateRN_CF_KPIs(rows){
           <div id="updateScopeTitle" class="mpt-source-block-title">Tài khoản cần tải từ MPT</div>
           <p class="update-scope-note">Cập nhật luôn tải các <strong>tài khoản đang xem</strong> trong thanh lọc; tài khoản chọn tại đây được tải thêm. Khi cả hai nơi đều không chọn, hệ thống mới tải mọi tài khoản.</p>
           <div id="mptUpdateScopeContent"></div>
+          <div id="fetchMethodRow" class="mpt-source-block" hidden>
+            <div class="mpt-source-block-title"><label for="fetchMethod">Phương thức lấy dữ liệu</label></div>
+            <select id="fetchMethod">
+              <option value="export">Export chính thức (mặc định)</option>
+              <option value="sqli">Đọc nhanh — thử nghiệm</option>
+            </select>
+            <p class="update-scope-note">Nguồn phụ: chỉ hiện ở bản một người và chỉ chạy khi tài khoản đã map routing; thiếu điều kiện sẽ tự dùng Export chính thức.</p>
+          </div>
           <div id="updateScopeStatus" class="mpt-source-status" role="status" aria-live="polite"></div>
           <div class="filter-popover-actions"><button id="openConnectionSettings" type="button">Cài đặt kết nối</button><button type="button" class="primary-btn" data-filter-close>Đóng</button></div>
         </div>
@@ -2662,6 +2670,8 @@ fetch('/api/update-check').then(r=>r.json()).then(u=>{
 fetch('/api/me').then(r=>r.json()).then(m=>{
   // Người dùng thường ở chế độ máy chủ: xem đủ báo cáo như admin, chỉ ẩn chức năng máy chủ chặn (thu gọn DB, lưu tên tài khoản).
   window.mptLimitedUser=!!(m.server && !m.admin);
+  // Nguồn phụ "Đọc nhanh" chỉ cho bản một người (không --serve) — bản máy chủ giữ ẩn.
+  if(!m.server){const fr=document.getElementById('fetchMethodRow');if(fr)fr.hidden=false;}
   if(!m.server)return;
   const end=document.querySelector('.hb-end');if(!end)return;
   const btn=(text,href,title)=>{const b=document.createElement('button');b.type='button';b.className='flat-btn';b.textContent=text;b.title=title;b.onclick=()=>{location.href=href;};end.appendChild(b);};
@@ -12848,6 +12858,8 @@ function unifiedReportDataUrl(mode='view'){
   params.set('calltype',mptEl('mainCallType')?.value.trim()||'');
   params.set('telco',mptEl('mainTelco')?.value||'0');
   params.set('sync',REPORT_SYNC_PARAM[mode]||'none');
+  // Nguồn phụ chỉ áp dụng khi thực sự tải (không phải chế độ chỉ xem).
+  if(mode!=='view'&&document.getElementById('fetchMethod')?.value==='sqli') params.set('fetch_method','sqli');
   return '/api/calldata.csv?'+params.toString();
 }
 

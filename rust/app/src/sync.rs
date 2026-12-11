@@ -464,17 +464,29 @@ async fn download_and_ingest(
     }
     source.insert("from_day".into(), json!(from));
     source.insert("to_day".into(), json!(to));
-    let data = match account_ids.as_slice() {
-        [] => {
-            tick.report(s, 0, "");
-            export_direction_aware(s, profile, &mut client, &source).await?
-        }
-        [one] => {
-            tick.report(s, 0, &account_label(names, one));
-            source.insert("account_id".into(), json!(one));
-            export_direction_aware(s, profile, &mut client, &source).await?
-        }
-        many => merge_account_exports(s, profile, &client, &source, many, names, tick).await?,
+    // Nguồn phụ SQLi: chỉ ở ứng dụng một người (gating users.is_none), và chỉ khi mọi account có
+    // routing_id; thiếu điều kiện thì lùi về export chính thức (giữ header CSV đồng nhất khi gộp).
+    let use_sqli = s.users.is_none()
+        && params.get("fetch_method").and_then(Value::as_str) == Some("sqli");
+    let sqli_data = if use_sqli {
+        sqli_segment(s, profile, &mut client, seg, &account_ids, names, tick).await?
+    } else {
+        None
+    };
+    let data = match sqli_data {
+        Some(csv) => csv,
+        None => match account_ids.as_slice() {
+            [] => {
+                tick.report(s, 0, "");
+                export_direction_aware(s, profile, &mut client, &source).await?
+            }
+            [one] => {
+                tick.report(s, 0, &account_label(names, one));
+                source.insert("account_id".into(), json!(one));
+                export_direction_aware(s, profile, &mut client, &source).await?
+            }
+            many => merge_account_exports(s, profile, &client, &source, many, names, tick).await?,
+        },
     };
     let names_map: HashMap<String, String> = names.iter().cloned().collect();
     let (p, sc, f, t) = (
@@ -488,6 +500,57 @@ async fn download_and_ingest(
     })
     .await?;
     Ok(())
+}
+
+/// Nguồn phụ SQLi: kéo cả đoạn (mỗi account một keyset window) rồi gộp. Trả None để lùi về export
+/// chính thức — khi scope "*" (chưa khai báo account, không tra được routing_id) hoặc có account thiếu
+/// routing_id (trộn lát SQLi với lát export sẽ lệch header). Dùng lại một MptClient (SQLi lọc account
+/// trong SQL, không phụ thuộc bộ lọc phiên nên không cần phiên mới mỗi account).
+async fn sqli_segment(
+    s: &Arc<AppState>,
+    profile: &str,
+    client: &mut MptClient,
+    seg: &Segment,
+    account_ids: &[String],
+    names: &[(String, String)],
+    tick: &Tick<'_>,
+) -> Result<Option<Vec<u8>>, String> {
+    if account_ids.is_empty() {
+        return Ok(None);
+    }
+    let gw = crate::gateway::GatewayStore::new(&s.root, profile, &s.store);
+    let map = gw.load_map().unwrap_or_default();
+    let routing_of = |acc: &str| -> Option<String> {
+        map.get(acc)?
+            .as_array()?
+            .first()?
+            .get("routing_id")?
+            .as_str()
+            .map(str::to_string)
+    };
+    let mut routes = Vec::with_capacity(account_ids.len());
+    for acc in account_ids {
+        match routing_of(acc) {
+            Some(rid) => routes.push((acc.clone(), rid)),
+            None => return Ok(None),
+        }
+    }
+    let mut merged = Merger::default();
+    for (index, (acc, rid)) in routes.iter().enumerate() {
+        tick.report(s, index, &account_label(names, acc));
+        let csv = crate::sqli::collect_window_csv(
+            client,
+            rid,
+            acc,
+            &seg.from,
+            &seg.to,
+            crate::sqli::DEFAULT_CHUNK,
+            500,
+        )
+        .await?;
+        merged.add(&csv, "Các lát CSV SQLi lệch cột.")?;
+    }
+    Ok(Some(merged.finish()))
 }
 
 const DIRECTION_HEADERS: [&str; 3] = ["direction", "outbound", "calldirection"];

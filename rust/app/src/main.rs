@@ -25,6 +25,7 @@ mod profiles;
 mod prompts;
 mod pycsv;
 mod risk;
+mod sqli;
 mod static_files;
 mod store;
 mod sync;
