@@ -316,14 +316,45 @@ pub async fn risk_analysis(State(s): State<Arc<AppState>>, req: Request) -> Resp
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-        let key = json!([profile, account, from, to, telco, revision, digest]).to_string();
+        let key = json!([profile, account, from, to, telco, revision, digest, payload.get("gateway"), payload.get("prefix")]).to_string();
         Ok::<_, String>((csv, index, events, meta, key))
     }
     .await;
-    let (csv, index, events, meta, key) = match inputs {
+    let (mut csv, mut index, mut events, meta, key) = match inputs {
         Ok(v) => v,
         Err(e) => return error_response(e, StatusCode::BAD_GATEWAY),
     };
+    let gateway = payload.get("gateway").and_then(Value::as_str).unwrap_or("");
+    let prefix = payload.get("prefix").and_then(Value::as_str).unwrap_or("");
+    if !gateway.is_empty() || !prefix.is_empty() {
+        let matches = |raw: &str| {
+            let cid = crate::cid_events::normalize_cid(raw);
+            let gw = index.get(&cid).and_then(|v| v.get("gateway"))
+                .and_then(Value::as_str).filter(|v| !v.is_empty()).unwrap_or("(chưa map)");
+            (gateway.is_empty() || gw == gateway) && (prefix.is_empty() || cid.starts_with(prefix))
+        };
+        let filtered = (|| -> Result<Vec<u8>, String> {
+            let text = String::from_utf8_lossy(&csv);
+            let rows = crate::pycsv::read(&text)?;
+            let Some(header) = rows.first() else { return Ok(Vec::new()); };
+            let column = header.iter().position(|v| v.trim_start_matches('\u{feff}').trim() == "caller_id_number")
+                .ok_or("CDR thiếu cột caller_id_number")?;
+            let mut out = String::new();
+            for (i, row) in rows.iter().enumerate() {
+                if i == 0 || row.get(column).is_some_and(|cid| matches(cid)) {
+                    crate::pycsv::write_row(&mut out, &row.iter().map(String::as_str).collect::<Vec<_>>());
+                }
+            }
+            Ok(out.into_bytes())
+        })();
+        csv = match filtered {
+            Ok(v) => v,
+            Err(e) => return error_response(e, StatusCode::BAD_REQUEST),
+        };
+        events.retain(|e| matches(e.get("cid").and_then(Value::as_str).unwrap_or("")));
+        let keys: Vec<String> = index.keys().filter(|cid| matches(cid)).cloned().collect();
+        index.retain(|cid, _| keys.contains(cid));
+    }
     let cached = s.risk_cache.lock().ok().and_then(|mut c| {
         c.retain(|(_, at, _)| at.elapsed() <= RISK_CACHE_TTL);
         let pos = c.iter().position(|(k, _, _)| *k == key)?;

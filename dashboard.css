@@ -2752,3 +2752,10 @@ body.customer-view .sidebar-group:has(+ .tab-btn[data-tab="diag"]){display:none}
 .alert-ok-group{margin:8px 0}
 .alert-ok-group>summary{cursor:pointer;padding:8px 10px;color:var(--text-2);font-size:13px;list-style-position:inside}
 .alert-ok-group>summary .badge{margin-right:6px}
+
+/* Bộ lọc độc lập của từng báo cáo CID. */
+body.adw .cid-card-filters,body.adw .cid-breakdown-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}
+body.adw .cid-card-filters label,body.adw .cid-breakdown-filters label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;min-width:0}
+body.adw .cid-card-filters :is(select,button),body.adw .cid-breakdown-filters :is(select,input[type=number],button){box-sizing:border-box;height:36px;min-height:36px;max-height:36px;padding:6px 10px;margin:0;font-size:12px;line-height:20px}
+body.adw .cid-card-filters select{max-width:200px;min-width:88px}
+body.adw .cid-breakdown-filters #cidBdMinStock{width:70px;min-width:70px;flex:0 0 70px}

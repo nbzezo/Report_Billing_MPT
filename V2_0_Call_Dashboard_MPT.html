@@ -7376,7 +7376,7 @@ function updateCidGroupVisibility(){
    còn bộ lọc dùng account_id, nên nối qua cả tên Account trùng Routing và bảng
    Gateway mapping đã cấu hình. Không chọn Account = giữ hành vi xem toàn bộ. */
 let cidScopeCache = { key:'', eventsRef:null, routingsRef:null, value:null };
-function getCidScope(ids){
+function getCidAccountScope(ids){
   const src = cidState;
   const selectedIds = (ids || getSelectedAccounts()).map(String).sort();
   const allAccounts = (typeof mptAccounts !== 'undefined' && mptAccounts) ? mptAccounts : [];
@@ -7416,6 +7416,99 @@ function getCidScope(ids){
   cidScopeCache = { key, eventsRef:src.events, routingsRef:src.routings, value };
   return value;
 }
+let cidActiveReport = '';
+const cidCardFilters = new Map();
+function cidReportFilters(id = cidActiveReport){
+  if(id === 'panel_cid_breakdown'){
+    const value = id => document.getElementById(id)?.value || '';
+    return {gateway:value('cidBdGateway'),prefix:value('cidBdPrefix'),telco:value('cidBdTelco')};
+  }
+  return cidCardFilters.get(id) || {gateway:'',prefix:'',telco:''};
+}
+function cidWithReport(id, render){
+  const previous = cidActiveReport;
+  cidActiveReport = id;
+  // Timeline-dependent calculations must not reuse another card's cached result.
+  cidCalcCache = {rows:null,leaks:null,windows:new Map()};
+  try { return render(); }
+  finally { cidActiveReport = previous; }
+}
+function mountCidCardFilters(id){
+  if(id === 'panel_cid_breakdown') return;
+  const card = resolveReportCard(id);
+  if(!card) return;
+  let bar = card.querySelector('.cid-card-filters');
+  if(!bar){
+    bar = document.createElement('div');
+    bar.className = 'cid-card-filters';
+    bar.dataset.cidReport = id;
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label','Lọc riêng báo cáo CID');
+    bar.innerHTML = ['gateway','prefix','telco'].map((key,i)=>
+      '<label>'+['Gateway','Đầu số','Nhà mạng'][i]+' <select data-cid-filter="'+key+'" aria-label="'+['Gateway','Đầu số','Nhà mạng'][i]+'"><option value="">Tất cả</option></select></label>'
+    ).join('')+'<button type="button" data-cid-reset>Bỏ lọc</button>';
+    const anchor = card.querySelector('.report-howto') || card.querySelector('h3') || card.firstElementChild;
+    if(card.classList.contains('chart-report-card')) card.prepend(bar);
+    else if(anchor) anchor.after(bar); else card.prepend(bar);
+  }
+  const base = getCidAccountScope();
+  const accounts = new Set(base.selectedIds);
+  const inventory = Object.entries(gatewayCidIndex || {}).filter(([,v])=>!accounts.size || accounts.has(String(v.account_id)));
+  const options = {gateway:new Set(),prefix:new Set(),telco:new Set()};
+  inventory.forEach(([cid,v])=>{options.gateway.add(v.gateway || '(chưa map)');options.prefix.add(normalizeCidNational(cid).slice(0,3));});
+  base.events.forEach(e=>{
+    const cid = normalizeCidNational(e.cid);
+    options.gateway.add(gatewayCidIndex?.[cid]?.gateway || '(chưa map)');
+    options.prefix.add(cid.slice(0,3)); if(e.telco) options.telco.add(e.telco);
+  });
+  const f = cidReportFilters(id);
+  bar.querySelectorAll('select').forEach(select=>{
+    const key = select.dataset.cidFilter;
+    if(f[key]) options[key].add(f[key]);
+    select.innerHTML = '<option value="">Tất cả</option>'+[...options[key]].filter(Boolean).sort().map(v=>
+      '<option value="'+reportTableEscape(v)+'">'+reportTableEscape(v)+'</option>').join('');
+    select.value = f[key] || '';
+  });
+}
+function cidMatchesReport(cid, telco, gateway){
+  const f = cidReportFilters();
+  const number = normalizeCidNational(cid);
+  const info = gatewayCidIndex && gatewayCidIndex[number];
+  const gw = (info && info.gateway) || gateway || '(chưa map)';
+  return (!f.gateway || f.gateway === gw) && (!f.prefix || number.slice(0,3) === f.prefix)
+    && (!f.telco || telcoBlockCode(telco) === telcoBlockCode(f.telco));
+}
+let cidReportScopeCache = {};
+function getCidScope(ids){
+  const base = getCidAccountScope(ids);
+  const f = cidReportFilters();
+  if(!f.gateway && !f.prefix && !f.telco) return base;
+  const key = JSON.stringify(f);
+  if(cidReportScopeCache.base === base && cidReportScopeCache.key === key
+      && cidReportScopeCache.index === gatewayCidIndex) return cidReportScopeCache.value;
+  const events = base.events.filter(e=>cidMatchesReport(e.cid,e.telco));
+  const value = { ...base, events, timeline:buildCidTimeline(events,cidWindowBounds()) };
+  cidReportScopeCache = { base, key, index:gatewayCidIndex, value };
+  return value;
+}
+let cidReportRowsCache = {};
+function cidReportRows(){
+  const rows = (dashState && dashState.filtered) || [];
+  const f = cidReportFilters(), key = JSON.stringify(f);
+  if(!f.gateway && !f.prefix && !f.telco) return rows;
+  if(cidReportRowsCache.rows === rows && cidReportRowsCache.key === key
+      && cidReportRowsCache.index === gatewayCidIndex) return cidReportRowsCache.value;
+  const value = rows.filter(r=>cidMatchesReport(r.caller_id_number,getTelco(r),r.gateway));
+  cidReportRowsCache = { rows, key, index:gatewayCidIndex, value };
+  return value;
+}
+function cidReportInventory(){
+  const f = cidReportFilters();
+  const telcoKey = { VT:'viettel', MB:'mobi', VN:'vina', OT:'other' }[f.telco];
+  return Object.fromEntries(Object.entries(gatewayCidIndex || {}).filter(([cid,info])=>
+    cidMatchesReport(cid,f.telco) && (!telcoKey || info.telco_status?.[telcoKey]))
+    .map(([cid,info])=>[cid,telcoKey ? {...info,telco_status:{[telcoKey]:info.telco_status[telcoKey]}} : info]));
+}
 function cidTimeline(){ return getCidScope().timeline; }
 function cidEvents(){ return getCidScope().events; }
 
@@ -7437,7 +7530,7 @@ function cidStatBox(value, label, hint, tone){
 
 /* Dai tom tat dau tab: doc trong vai giay truoc khi vao cac the chi tiet ben
    duoi. Chi dung du lieu da co san (khong tinh toan them). */
-function renderCidSummaryStrip(){
+function renderCidSummaryStripContent(){
   const el = document.getElementById('cidSummaryStrip');
   if(!el) return;
   if(!cidState.loaded || !cidState.timeline){
@@ -7446,10 +7539,10 @@ function renderCidSummaryStrip(){
   }
   const scope = getCidScope();
   const m = computeBlockMttr(scope.timeline);
-  const currentPaused = countCurrentPausedCids(gatewayCidIndex, scope.selectedIds);
+  const currentPaused = countCurrentPausedCids(cidReportInventory(), scope.selectedIds);
   const blockedNow = currentPaused == null ? m.stillBlocked : currentPaused;
   const cov = buildCidCoverage({ routings:scope.routings, accounts:scope.accounts, events:scope.events });
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
 
   const boxes = [
     cidStatBox(blockedNow.toLocaleString('vi-VN'), 'CID đang bị khoá',
@@ -7619,7 +7712,7 @@ function cidWindows(rows, hours){
   return cidCalcCache.windows.get(hours);
 }
 
-function renderCidCoverage(){
+function renderCidCoverageContent(){
   const el = document.getElementById('cidCoverageBody');
   const note = document.getElementById('cidWindowNote');
   if(!el) return;
@@ -7674,10 +7767,10 @@ function renderCidCoverage(){
         : '');
 }
 
-function plotCidAvailability(){
+function plotCidAvailabilityContent(){
   const id = 'chart_cid_availability';
   if(!cidState.loaded || !cidState.timeline) return showNoData(id, 'Chưa tải lịch sử khoá số');
-  const universe = cidUniverseFromCdr((typeof dashState!=='undefined' && dashState && dashState.filtered) || []);
+  const universe = cidUniverseFromCdr(cidReportRows());
   const series = computeCidAvailability(cidTimeline(),
     Object.assign({ universeByTelco: universe }, cidWindowBounds()));
   const keys = Object.keys(series).sort((a,b)=> series[b].peakBlocked - series[a].peakBlocked);
@@ -7703,7 +7796,7 @@ function plotCidAvailability(){
   Plotly.react(id, data, layout, { responsive:true });
 }
 
-function plotCidMttr(){
+function plotCidMttrContent(){
   const id = 'chart_cid_mttr';
   if(!cidState.loaded || !cidState.timeline) return showNoData(id, 'Chưa tải lịch sử khoá số');
   const ivs = cidTimeline().intervals.filter(iv=> iv.recovered);
@@ -7724,7 +7817,7 @@ function plotCidMttr(){
   }, { responsive:true });
 }
 
-function renderCidMttrTable(){
+function renderCidMttrTableContent(){
   const tb = document.querySelector('#cidMttrTable tbody');
   if(!tb) return;
   if(!cidState.loaded || !cidState.timeline){
@@ -7756,7 +7849,7 @@ function renderCidMttrTable(){
     + '</td></tr>';
 }
 
-function renderCidDutyTable(){
+function renderCidDutyTableContent(){
   const tb = document.querySelector('#cidDutyTable tbody');
   if(!tb) return;
   if(!cidState.loaded || !cidState.timeline){
@@ -7782,11 +7875,11 @@ function renderCidDutyTable(){
     || '<tr><td colspan="8" class="muted u-inline-492c8f92">Không có dữ liệu.</td></tr>';
 }
 
-function renderCidWaste(){
+function renderCidWasteContent(){
   const el = document.getElementById('cidWasteBody');
   if(!el) return;
   if(!cidState.loaded || !cidState.timeline){ el.innerHTML = '<div class="muted">Chưa tải lịch sử khoá số.</div>'; return; }
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
   if(!rows.length){
     el.innerHTML = '<div class="muted">Chưa có dữ liệu cuộc gọi. Tải báo cáo ở <b>Nguồn dữ liệu MPT</b> trước.</div>'; return; }
   const r = cidLeaks(rows);
@@ -7816,7 +7909,7 @@ function renderCidWaste(){
         : '');
 }
 
-function plotCidPressure(){
+function plotCidPressureContent(){
   const id = 'chart_cid_pressure';
   if(!cidState.loaded) return showNoData(id, 'Chưa tải lịch sử khoá số');
   const days = (cidState.meta && cidState.meta.days) || null;
@@ -7839,7 +7932,7 @@ function plotCidPressure(){
   }, { responsive:true });
 }
 
-function renderCidBurstTable(){
+function renderCidBurstTableContent(){
   const tb = document.querySelector('#cidBurstTable tbody');
   const note = document.getElementById('cidBurstNote');
   if(!tb) return;
@@ -7868,11 +7961,11 @@ function renderCidBurstTable(){
     + '<td '+tl+' class="muted">'+b.routings.join(', ')+'</td></tr>').join('');
 }
 
-function renderCidLoss(){
+function renderCidLossContent(){
   const el = document.getElementById('cidLossBody');
   if(!el) return;
   if(!cidState.loaded || !cidState.timeline){ el.innerHTML = '<div class="muted">Chưa tải lịch sử khoá số.</div>'; return; }
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
   if(!rows.length){ el.innerHTML = '<div class="muted">Chưa có dữ liệu cuộc gọi để đối chiếu.</div>'; return; }
   let billing = null;
   try{ const c = getBillingConfig(); if(c && c.rate > 0) billing = c; }catch(e){}
@@ -7920,10 +8013,10 @@ function cidInsight(tone, icon, kicker, title, desc, meta){
     + '</div></div>';
 }
 
-function plotCidLoadRisk(){
+function plotCidLoadRiskContent(){
   const id = 'chart_cid_load_risk';
   if(!cidState.loaded || !cidState.timeline) return showNoData(id, 'Chưa tải lịch sử khoá số');
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
   if(!rows.length) return showNoData(id, 'Cần dữ liệu cuộc gọi trong cửa sổ lịch sử');
   const b = cidWindowBounds();
   const all  = computeLoadVsBlockRisk(cidTimeline(), rows, Object.assign({}, b));
@@ -7959,13 +8052,13 @@ function cidPooledWarning(rows){
     + 'Xem bảng <b>Mức cảnh báo theo từng tài khoản</b>, hoặc chọn một tài khoản ở thanh lọc.</div>';
 }
 
-function renderCidPrecursors(){
+function renderCidPrecursorsContent(){
   const tb = document.querySelector('#cidPrecursorTable tbody');
   const vd = document.getElementById('cidPrecursorVerdict');
   if(!tb || !vd) return;
   if(!cidState.loaded || !cidState.timeline){
     vd.innerHTML = '<div class="muted">Chưa tải lịch sử khoá số.</div>'; tb.innerHTML = ''; return; }
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
   if(!rows.length){
     vd.innerHTML = '<div class="muted">Cần dữ liệu cuộc gọi nằm trong cửa sổ lịch sử.</div>'; tb.innerHTML = ''; return; }
   const opts = Object.assign({ windowHours: 6 }, cidWindowBounds());
@@ -8019,7 +8112,7 @@ function renderCidPrecursors(){
   }).join('');
 }
 
-function renderCidSignals(){
+function renderCidSignalsContent(){
   const vd = document.getElementById('cidSignalVerdict');
   const t1 = document.querySelector('#cidSignalDist tbody');
   const t2 = document.querySelector('#cidSignalCombo tbody');
@@ -8028,7 +8121,7 @@ function renderCidSignals(){
   const clear = msg=>{ vd.innerHTML = '<div class="muted">'+msg+'</div>';
                        t1.innerHTML = ''; t2.innerHTML = ''; if(th) th.textContent = ''; };
   if(!cidState.loaded || !cidState.timeline) return clear('Chưa tải lịch sử khoá số.');
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
   if(!rows.length) return clear('Cần dữ liệu cuộc gọi nằm trong cửa sổ lịch sử.');
 
   const sel = document.getElementById('cidSignalWindow');
@@ -8095,14 +8188,14 @@ const CID_METRIC_NAMES = {
   noAnswerRate:'Tỷ lệ không nghe máy'
 };
 
-function renderCidSignalsByAccount(){
+function renderCidSignalsByAccountContent(){
   const tb = document.querySelector('#cidSignalsAccountTable tbody');
   const note = document.getElementById('cidAccountDaysNote');
   if(!tb) return;
   const clear = msg=>{ tb.innerHTML = '<tr><td colspan="7" class="muted u-inline-492c8f92">'+msg+'</td></tr>';
                        if(note) note.textContent = ''; };
   if(!cidState.loaded || !cidState.timeline) return clear('Chưa tải lịch sử khoá số.');
-  const rows = (typeof dashState!=='undefined' && dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
   if(!rows.length) return clear('Cần dữ liệu cuộc gọi nằm trong cửa sổ lịch sử.');
 
   const act = countActiveDays(rows);
@@ -8149,16 +8242,32 @@ function renderCidSignalsByAccount(){
   }).join('');
 }
 
-function plotCidRecoverySurvival(){
+function plotCidRecoverySurvivalContent(){
   const id='chart_cid_recovery_survival';
   if(!cidState.loaded||!cidState.timeline) return showNoData(id,'Chưa tải lịch sử khoá số');
-  const result=computeCidRecoverySurvival(cidTimeline());
-  if(!result.series.length) return showNoData(id,'Chưa có lượt Block để phân tích');
-  const traces=result.series.map((s,index)=>({
-    type:'scatter',mode:'lines+markers',name:s.name,
+  const filters=cidReportFilters(id);
+  const timeline=cidWithReport(id,()=>cidTimeline());
+  const result=computeCidRecoverySurvival(timeline);
+  const scopeLabel=[filters.gateway ? 'Gateway: '+filters.gateway : 'Tất cả Gateway',
+    filters.prefix ? 'Đầu số: '+filters.prefix : 'Tất cả đầu số',
+    filters.telco ? 'Nhà mạng: '+filters.telco : 'Tất cả nhà mạng'].join(' · ');
+  const card=resolveReportCard(id);
+  let note=card && card.querySelector('.cid-recovery-scope');
+  if(card && !note){
+    note=document.createElement('div');
+    note.className='muted cid-recovery-scope';
+    note.setAttribute('role','status');
+    card.querySelector('.cid-card-filters')?.after(note);
+    if(!note.parentNode) card.prepend(note);
+  }
+  if(note) note.textContent=scopeLabel+' · '+timeline.intervals.length.toLocaleString('vi-VN')+' lượt khoá được phân tích';
+  if(!timeline.intervals.length) return showNoData(id,'Không có lượt khoá phù hợp với bộ lọc Gateway, đầu số, nhà mạng đã chọn.');
+  const series=filters.telco ? result.series.filter(s=>s.name!=='Tất cả') : result.series;
+  const traces=series.map((s,index)=>({
+    type:'scatter',mode:'lines+markers',name:s.name==='Tất cả'?'Tổng hợp':s.name,
     x:result.thresholdsHours,y:s.unrecoveredPct,
     line:{width:index===0?4:2,dash:index===0?'solid':'dot',color:categoryColor(s.name)},
-    hovertemplate:s.name+'<br>Sau %{x}h: %{y:.1f}% chưa hồi phục<extra></extra>'
+    hovertemplate:(s.name==='Tất cả'?'Tổng hợp':s.name)+'<br>Sau %{x}h: %{y:.1f}% chưa hồi phục<extra></extra>'
   }));
   Plotly.react(id,traces,{
     title:'Xác suất CID chưa hồi phục sau khi bị khoá',height:420,
@@ -8167,7 +8276,7 @@ function plotCidRecoverySurvival(){
   },{responsive:true});
 }
 
-function renderCidReblockTable(){
+function renderCidReblockTableContent(){
   const tb=document.querySelector('#cidReblockTable tbody');
   if(!tb) return;
   if(!cidState.loaded||!cidState.timeline){ tb.innerHTML='<tr><td colspan="6" class="muted u-inline-e2c960fb">Chưa tải lịch sử khoá số.</td></tr>'; return; }
@@ -8180,7 +8289,7 @@ function renderCidReblockTable(){
   </tr>`).join('')||'<tr><td colspan="6" class="muted u-inline-e2c960fb">Chưa có lượt Reactive.</td></tr>';
 }
 
-function plotCidInventoryTrend(){
+function plotCidInventoryTrendContent(){
   const id='chart_cid_inventory_trend';
   if(!cidState.loaded||!cidState.timeline) return showNoData(id,'Chưa tải lịch sử khoá số');
   const trend=computeCidInventoryTrend(cidTimeline(),cidWindowBounds());
@@ -8195,11 +8304,11 @@ function plotCidInventoryTrend(){
     legend:{orientation:'h',y:-0.22},margin:{t:48,r:58,b:70,l:58}}, {responsive:true});
 }
 
-function renderCidActionQueue(){
+function renderCidActionQueueContent(){
   const tb=document.querySelector('#cidActionQueueTable tbody');
   if(!tb) return;
   if(!cidState.loaded||!cidState.timeline){ tb.innerHTML='<tr><td colspan="8" class="muted u-inline-e2c960fb">Chưa tải lịch sử khoá số.</td></tr>'; return; }
-  const rows=(dashState&&dashState.filtered)||[];
+  const rows=cidReportRows();
   const data=computeCidActionQueue(cidTimeline(),rows).slice(0,100);
   const tone={'Khẩn cấp':'tone-bad','Theo dõi':'tone-warn','Thấp':'tone-good'};
   tb.innerHTML=data.map(r=>`<tr>
@@ -8214,11 +8323,11 @@ function renderCidActionQueue(){
   </tr>`).join('')||'<tr><td colspan="8" class="muted u-inline-e2c960fb">Không có CID nào đang bị khoá.</td></tr>';
 }
 
-function renderCidComparison(){
+function renderCidComparisonContent(){
   const host=document.getElementById('cidComparisonBody');
   if(!host) return;
   if(!cidState.loaded||!cidState.timeline){ host.innerHTML='<div class="muted">Chưa tải lịch sử khoá số.</div>'; return; }
-  const rows=(dashState&&dashState.filtered)||[];
+  const rows=cidReportRows();
   const makeTable=(title,data)=>`<h4 class="u-inline-eabef57d">${title}</h4><table class="u-inline-6b266149"><thead><tr>
     <th class="u-inline-30130854">${title}</th><th class="u-inline-1fb56c0e">CID</th><th class="u-inline-1fb56c0e">Lượt khoá</th><th class="u-inline-1fb56c0e">Còn khóa</th><th class="u-inline-1fb56c0e">Uptime TB</th><th class="u-inline-1fb56c0e">Hồi phục P50</th><th class="u-inline-1fb56c0e">Tái khóa</th></tr></thead><tbody>`+
     data.map(r=>`<tr><td class="u-inline-4d2849d1">${reportTableEscape(r.name)}</td><td class="u-inline-12972e58">${r.cids}</td><td class="u-inline-12972e58">${r.blocks}</td><td class="u-inline-12972e58">${UIFormat.pct(r.stillBlockedPct,1)}</td><td class="u-inline-12972e58">${r.avgUptimePct==null?'—':UIFormat.pct(r.avgUptimePct,1)}</td><td class="u-inline-12972e58">${cidFmtHours(r.medianRecoveryMin)}</td><td class="u-inline-12972e58">${UIFormat.pct(r.reblockPct,1)}</td></tr>`).join('')+
@@ -8233,8 +8342,8 @@ function renderCidComparison(){
 function cidBdDate(d){ return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
 
 /* Gateway / đầu số / giờ / ngày bị Block và Reactive nhiều nhất. Kỳ và Account theo thanh lọc
-   (cidState đã cắt về kỳ đó); bộ lọc riêng của thẻ chỉ là Gateway / Đầu số / Nhà mạng, áp dụng ngay. */
-function renderCidBreakdown(){
+   (cidState đã cắt về kỳ đó); bộ lọc Gateway / Đầu số / Nhà mạng chỉ áp dụng cho thẻ này. */
+function renderCidBreakdownContent(){
   const head = document.getElementById('cidBdHeadline');
   if(!head) return;
   const val = id => (document.getElementById(id)||{}).value || '';
@@ -8243,7 +8352,7 @@ function renderCidBreakdown(){
               from, to, minStock:Math.max(1, +val('cidBdMinStock') || 20) };
   const sortKey = val('cidBdSort') || 'block';
   const gwOf = cid => { const s = gatewayCidIndex && gatewayCidIndex[cid]; return s && s.gateway ? s.gateway : '(chưa map)'; };
-  const scope = getCidScope();
+  const scope = getCidAccountScope();
   const accSet = scope.selectedIds.length ? new Set(scope.selectedIds) : null;
   const inventory = Object.keys(gatewayCidIndex||{})
     .filter(cid=> !accSet || accSet.has(String(gatewayCidIndex[cid].account_id||'')))
@@ -8301,7 +8410,7 @@ function renderCidBreakdown(){
       + '</tbody></table></div>';
   };
   const m = cidState.meta || {}, missing = new Set(m.missingDays || []);
-  renderCidCallingAdvice(scope.events, gwOf, Object.assign({}, f, { eventDays:(m.days || []).filter(d=> !missing.has(d)),
+  renderCidCallingAdvice(getCidScope().events, gwOf, Object.assign({}, f, { eventDays:(m.days || []).filter(d=> !missing.has(d)),
                                                                     missingDays:missing.size }));
   document.getElementById('cidBdGatewayTable').innerHTML = table('Gateway', r.gateway);
   document.getElementById('cidBdPrefixTable').innerHTML = table('Đầu số', r.prefix);
@@ -8324,7 +8433,9 @@ function renderCidBreakdown(){
    Mẫu số = số cuộc gọi ĐẦY ĐỦ từ cube (gatewayFailTimeline, dailyPrefixStats) cho kỳ + account
    của thanh lọc, cả ngày (sự kiện khoá chỉ có ngày, không theo khung giờ). */
 function cidAdviceCalls(cube){
-  const rows = (dashState && dashState.filtered) || [];
+  const rows = cidReportRows();
+  const f = cidReportFilters();
+  if(f.gateway || f.prefix || f.telco) return cidAdviceCallsFromRows(rows);
   const tl = cube ? cube.gatewayFailTimeline : cubeVal('gatewayFailTimeline', ()=> computeGatewayFailTimeline(rows, 15));
   const dp = cube ? cube.dailyPrefixStats : cubeVal('dailyPrefixStats', ()=> computeDailyPrefixStats(rows));
   const gw = new Map();
@@ -8335,6 +8446,19 @@ function cidAdviceCalls(cube){
   }));
   return { gateway:Array.from(gw.values()),
            prefix:(dp || []).map(x=>({ key:x.prefix, day:x.date, calls:x.tot })) };
+}
+function cidAdviceCallsFromRows(rows){
+  const gateway = new Map(), prefix = new Map();
+  rows.forEach(r=>{
+    const day = String(r.start_stamp || r.date || '').slice(0,10);
+    const cid = normalizeCidNational(r.caller_id_number);
+    const gw = gatewayCidIndex?.[cid]?.gateway || r.gateway || '(chưa map)';
+    [[gateway,gw],[prefix,cid.slice(0,3)]].forEach(([map,key])=>{
+      const id = key+'|'+day, item = map.get(id) || {key,day,calls:0};
+      item.calls++; map.set(id,item);
+    });
+  });
+  return {gateway:[...gateway.values()],prefix:[...prefix.values()]};
 }
 const cidPeriodCubes = new Map();   // account + kỳ -> cube (số cuộc gọi đầy đủ)
 async function cidPeriodCube(from, to){
@@ -8352,13 +8476,16 @@ async function cidPeriodCube(from, to){
 /* Tương quan tải trên mỗi CID ↔ khoá trên 1.000 cuộc (computeCidLoadLock), kèm cách đọc,
    phân tích và kết luận sinh từ chính số liệu. Cùng phạm vi với bảng Đề xuất: kỳ + Tài khoản. */
 function renderCidLoadLock(events, gwOf, f, cube){
+  return cidWithReport('panel_cid_breakdown',()=>renderCidLoadLockContent(events,gwOf,f,cube));
+}
+function renderCidLoadLockContent(events, gwOf, f, cube){
   const host = document.getElementById('cidBdLoadLock');
   if(!host) return;
   const title = '<h4 class="u-inline-eabef57d">Thêm CID có làm giảm khoá thật không?</h4>';
   if(!cube){ host.innerHTML = title + '<div class="muted">Chưa có số cuộc gọi cho kỳ này nên chưa vẽ được.</div>'; return; }
   const dim = (document.getElementById('cidBdLoadDim')||{}).value === 'prefix' ? 'prefix' : 'gateway';
   const dimName = dim === 'prefix' ? 'đầu số' : 'gateway';
-  const r = computeCidLoadLock(events, cidAdviceCalls(cube), (dashState && dashState.filtered) || [],
+  const r = computeCidLoadLock(events, cidAdviceCalls(cube), cidReportRows(),
                                { dim, gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
   const n = v => v.toLocaleString('vi-VN', { maximumFractionDigits:0 });
   const d1 = v => v.toLocaleString('vi-VN', { maximumFractionDigits:1 });
@@ -8441,7 +8568,7 @@ function renderCidLoadLock(events, gwOf, f, cube){
   });
   if(r.n >= 2) traces.push({ type:'scatter', mode:'lines', name:'Xu hướng', x:[xMin, xMax],
     y:[xMin, xMax].map(x=> Math.max(0, r.fit.a + r.fit.b * Math.log(x))), hoverinfo:'skip',
-    line:{ dash:'dash', width:1.5, color:uiColor('--muted') || '#888' } });
+    line:{ dash:'dash', width:1.5, color:uiColor('--muted') } });
   safePlot('cidBdLoadLockChart', ()=> Plotly.react('cidBdLoadLockChart', traces, {
     height:380, margin:{ t:16, r:16, b:90, l:56 }, legend:{ orientation:'h', y:-0.3 },
     xaxis:{ type:'log', ...(ticks.length >= 2 ? { tickvals:ticks, ticktext:ticks.map(v=> n(v)) } : {}), title:'Cuộc gọi trên mỗi CID có gọi, mỗi ngày (thang log)' },
@@ -8461,7 +8588,7 @@ async function renderCidCallingAdvice(events, gwOf, f){
   if(run !== cidAdviceRun) return;
   renderCidLoadLock(events, gwOf, f, cube);
   if(!cube){ host.innerHTML = '<div class="muted">Không tính được số cuộc gọi cho kỳ này nên chưa có đề xuất.</div>'; return; }
-  const a = computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
+  const a = cidWithReport('panel_cid_breakdown',()=>computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays }));
   if(!a.days){ host.innerHTML = '<div class="muted">' + (f.missingDays
       ? 'Kỳ này chưa có ngày nào vừa có cuộc gọi vừa có lịch sử khoá số — bấm <b>Tải bổ sung từ MPT</b> ở thẻ phía trên.'
       : 'Không có số cuộc gọi trong kỳ này nên chưa có đề xuất.') + '</div>'; return; }
@@ -8497,7 +8624,7 @@ async function renderCidCallingAdvice(events, gwOf, f){
         + `Từng ngày trong tháng chỉ lặp lại mỗi tháng một lần, mà MPT giữ lịch sử khoá số ${CID_EVENT_WINDOW_DAYS} ngày, nên từng ngày luôn là "ít dữ liệu" — chỉ để tham khảo. `
       : `Một thứ chỉ đáng tin khi có ≥ ${a.minDays} ngày cùng thứ; dữ liệu hiện có ${n(a.days)} ngày, ${reliableCount}/7 thứ đủ điều kiện. `)
     + (f.missingDays ? `<b class="tone-bad">Đã bỏ ${f.missingDays} ngày chưa có lịch sử khoá số</b> (tính vào sẽ thành "0 khoá" giả). ` : '')
-    + `Phạm vi: kỳ và Tài khoản ở thanh lọc; không theo bộ lọc Gateway, Đầu số, Nhà mạng của thẻ. Đây là thống kê quá khứ, không bảo đảm số sẽ không bị khoá.</div>`
+    + `Phạm vi: kỳ và Tài khoản ở thanh lọc, cùng bộ lọc Gateway, Đầu số, Nhà mạng của thẻ này. Đây là thống kê quá khứ, không bảo đảm số sẽ không bị khoá.</div>`
     + '<div class="cid-breakdown-scroll"><table class="u-inline-6b266149"><thead><tr>'
     + `<th ${th}>Ngày</th><th ${th}>Gateway nên dùng</th><th ${th}>Gateway nên tránh</th><th ${th}>TB gateway / đầu số</th><th ${th}>Đầu số nên dùng</th><th ${th}>Đầu số nên tránh</th></tr></thead><tbody>`
     + row('Mọi ngày', a.overall, ` <span class="muted">(${n(a.days)} ngày)</span>`)
@@ -8505,6 +8632,49 @@ async function renderCidCallingAdvice(events, gwOf, f){
     + '</tbody></table></div>';
 }
 
+function renderCidSummaryStrip(){ return cidWithReport('panel_cid_summary',()=>{ const result = renderCidSummaryStripContent(); mountCidCardFilters('panel_cid_summary'); return result; }); }
+function renderCidCoverage(){ return cidWithReport('panel_cid_coverage',()=>{ const result = renderCidCoverageContent(); mountCidCardFilters('panel_cid_coverage'); return result; }); }
+function renderCidBreakdown(){ return cidWithReport('panel_cid_breakdown',()=>{ const result = renderCidBreakdownContent(); mountCidCardFilters('panel_cid_breakdown'); return result; }); }
+function renderCidBurstTable(){ return cidWithReport('table_cid_bursts',()=>{ const result = renderCidBurstTableContent(); mountCidCardFilters('table_cid_bursts'); return result; }); }
+function renderCidLoss(){ return cidWithReport('panel_cid_loss',()=>{ const result = renderCidLossContent(); mountCidCardFilters('panel_cid_loss'); return result; }); }
+function renderCidSignalsByAccount(){ return cidWithReport('table_cid_signals_account',()=>{ const result = renderCidSignalsByAccountContent(); mountCidCardFilters('table_cid_signals_account'); return result; }); }
+function renderCidPrecursors(){ return cidWithReport('panel_cid_precursors',()=>{ const result = renderCidPrecursorsContent(); mountCidCardFilters('panel_cid_precursors'); return result; }); }
+function renderCidSignals(){ return cidWithReport('panel_cid_signals',()=>{ const result = renderCidSignalsContent(); mountCidCardFilters('panel_cid_signals'); return result; }); }
+function renderCidMttrTable(){ return cidWithReport('table_cid_mttr_telco',()=>{ const result = renderCidMttrTableContent(); mountCidCardFilters('table_cid_mttr_telco'); return result; }); }
+function renderCidDutyTable(){ return cidWithReport('table_cid_duty',()=>{ const result = renderCidDutyTableContent(); mountCidCardFilters('table_cid_duty'); return result; }); }
+function renderCidReblockTable(){ return cidWithReport('table_cid_reblock',()=>{ const result = renderCidReblockTableContent(); mountCidCardFilters('table_cid_reblock'); return result; }); }
+function renderCidWaste(){ return cidWithReport('panel_cid_waste',()=>{ const result = renderCidWasteContent(); mountCidCardFilters('panel_cid_waste'); return result; }); }
+function renderCidActionQueue(){ return cidWithReport('table_cid_action_queue',()=>{ const result = renderCidActionQueueContent(); mountCidCardFilters('table_cid_action_queue'); return result; }); }
+function renderCidComparison(){ return cidWithReport('table_cid_comparison',()=>{ const result = renderCidComparisonContent(); mountCidCardFilters('table_cid_comparison'); return result; }); }
+function plotCidAvailability(){ return cidWithReport('chart_cid_availability',()=>{ const result = plotCidAvailabilityContent(); mountCidCardFilters('chart_cid_availability'); return result; }); }
+function plotCidRecoverySurvival(){ return cidWithReport('chart_cid_recovery_survival',()=>{ const result = plotCidRecoverySurvivalContent(); mountCidCardFilters('chart_cid_recovery_survival'); return result; }); }
+function plotCidMttr(){ return cidWithReport('chart_cid_mttr',()=>{ const result = plotCidMttrContent(); mountCidCardFilters('chart_cid_mttr'); return result; }); }
+function plotCidPressure(){ return cidWithReport('chart_cid_pressure',()=>{ const result = plotCidPressureContent(); mountCidCardFilters('chart_cid_pressure'); return result; }); }
+function plotCidInventoryTrend(){ return cidWithReport('chart_cid_inventory_trend',()=>{ const result = plotCidInventoryTrendContent(); mountCidCardFilters('chart_cid_inventory_trend'); return result; }); }
+function plotCidLoadRisk(){ return cidWithReport('chart_cid_load_risk',()=>{ const result = plotCidLoadRiskContent(); mountCidCardFilters('chart_cid_load_risk'); return result; }); }
+
+const cidCardRenderers = {
+  'panel_cid_summary':renderCidSummaryStrip,
+  'panel_cid_coverage':renderCidCoverage,
+  'panel_cid_breakdown':renderCidBreakdown,
+  'table_cid_bursts':renderCidBurstTable,
+  'panel_cid_loss':renderCidLoss,
+  'table_cid_signals_account':renderCidSignalsByAccount,
+  'panel_cid_precursors':renderCidPrecursors,
+  'panel_cid_signals':renderCidSignals,
+  'table_cid_mttr_telco':renderCidMttrTable,
+  'table_cid_duty':renderCidDutyTable,
+  'table_cid_reblock':renderCidReblockTable,
+  'panel_cid_waste':renderCidWaste,
+  'table_cid_action_queue':renderCidActionQueue,
+  'table_cid_comparison':renderCidComparison,
+  'chart_cid_availability':plotCidAvailability,
+  'chart_cid_recovery_survival':plotCidRecoverySurvival,
+  'chart_cid_mttr':plotCidMttr,
+  'chart_cid_pressure':plotCidPressure,
+  'chart_cid_inventory_trend':plotCidInventoryTrend,
+  'chart_cid_load_risk':plotCidLoadRisk
+};
 function renderCidTab(){
   // Đổi kỳ hoặc kết nối ở thanh lọc -> đọc lại lịch sử khoá số từ cache (không gọi MPT).
   // attemptKey chặn lặp khi lần đọc trước của cùng kỳ đã lỗi.
@@ -8537,6 +8707,7 @@ function renderCidTab(){
   safePlot('chart_cid_inventory_trend', ()=> plotCidInventoryTrend());
   safePlot('chart_cid_load_risk', ()=> plotCidLoadRisk());
   renderGatewayMapPanel();
+  mountCidCardFilters('panel_cid_risk_engine');
 }
 
 document.addEventListener('click', ev=>{
@@ -8553,6 +8724,28 @@ document.addEventListener('click', ev=>{
 document.addEventListener('change', ev=>{
   if(ev.target && ev.target.id === 'cidSignalWindow') renderCidSignals();
   if(ev.target && /^cidBd/.test(ev.target.id)) renderCidBreakdown();
+});
+
+document.addEventListener('change', ev=>{
+  const select = ev.target.closest?.('[data-cid-filter]');
+  if(!select) return;
+  const id = select.closest('[data-cid-report]').dataset.cidReport;
+  cidCardFilters.set(id,{...cidReportFilters(id),[select.dataset.cidFilter]:select.value});
+  if(id === 'panel_cid_risk_engine'){
+    document.getElementById('riskEngineBody').innerHTML = '';
+    document.getElementById('riskEngineStatus').textContent = 'Bộ lọc của báo cáo đã đổi. Bấm Chạy phân tích rủi ro để cập nhật.';
+  } else cidCardRenderers[id]?.();
+});
+document.addEventListener('click', ev=>{
+  const reset = ev.target.closest?.('[data-cid-reset]');
+  if(!reset) return;
+  const id = reset.closest('[data-cid-report]').dataset.cidReport;
+  cidCardFilters.delete(id);
+  if(id === 'panel_cid_risk_engine'){
+    document.getElementById('riskEngineBody').innerHTML = '';
+    document.getElementById('riskEngineStatus').textContent = 'Đã bỏ lọc. Bấm Chạy phân tích rủi ro để cập nhật.';
+    mountCidCardFilters(id);
+  } else cidCardRenderers[id]?.();
 });
 
 /* ==========================================================================
@@ -14894,7 +15087,8 @@ async function llmRunRiskEngine(){
   const statusEl = document.getElementById('riskEngineStatus');
   const button = document.getElementById('riskEngineRun');
   if(!mptActiveProfileId){ if(statusEl) statusEl.textContent = 'Chưa chọn kết nối MPT trong bộ lọc chính.'; return; }
-  const telco = document.getElementById('riskEngineTelco')?.value || 'Viettel';
+  const filters = cidReportFilters('panel_cid_risk_engine');
+  const telco = ({VT:'Viettel',MB:'Mobi',VN:'Vina',OT:'Other'})[filters.telco] || document.getElementById('riskEngineTelco')?.value || 'Viettel';
   const accountIds = getSelectedAccounts();
   const {from:fromDay,to:toDay}=cidPeriod();
   if(statusEl) statusEl.textContent = `Đang phân tích dữ liệu ${formatVnDate(fromDay)} → ${formatVnDate(toDay)}…`;
@@ -14905,7 +15099,7 @@ async function llmRunRiskEngine(){
       body: JSON.stringify({
         profile_id: mptActiveProfileId,
         account_id: accountIds.length ? accountIds.join(',') : '0',
-        from_day: fromDay, to_day: toDay, telco,
+        from_day: fromDay, to_day: toDay, telco, gateway:filters.gateway, prefix:filters.prefix,
       }),
     });
     if(!response.ok) throw new Error(await mptApiError(response));
