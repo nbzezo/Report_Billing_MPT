@@ -15,9 +15,10 @@ const rows = events.map(e=>({caller_id_number:e.cid,telco:e.telco}));
 const base = {events,timeline:core.buildCidTimeline(events),selectedIds:[]};
 const context = vm.createContext({...core,document:{getElementById:id=>controls[id]},
   gatewayCidIndex:{'0901234567':{gateway:'G1',telco_status:{viettel:'PAUSE',mobi:'ON'}},'0911234567':{gateway:'G2',telco_status:{viettel:'ON'}}},
-  dashState:{filtered:rows},getCidAccountScope:()=>base,cidWindowBounds:()=>({}),getTelco:r=>r.telco});
+  cidPrefixGroups:core.defaultCidPrefixGroups(), cidReportPrefix:(cid,f)=>core.cidPrefixKey(cid,f?.prefixMode,core.defaultCidPrefixGroups()), dashState:{filtered:rows},getCidAccountScope:()=>base,cidWindowBounds:()=>({}),getTelco:r=>r.telco});
 vm.runInContext(html.slice(html.indexOf("let cidActiveReport = '';"),html.indexOf('function cidTimeline(){')),context);
 const run = expression=>vm.runInContext(expression,context);
+context.cidReportPrefix=(cid,f=run('cidReportFilters()'))=>core.cidPrefixKey(cid,f.prefixMode,context.cidPrefixGroups);
 run("cidActiveReport = 'panel_cid_breakdown'; let cidCalcCache = {};");
 assert.equal(run('getCidScope().events.length'),3);
 controls.cidBdGateway.value='G1';
@@ -96,3 +97,16 @@ run("cidCardFilters.delete('chart_cid_recovery_survival'); plotCidRecoverySurviv
 assert.equal(plotted.length,3);
 assert.equal(plotted[0].name,'Tổng hợp');
 console.log('CID recovery renderer: selected scope changes curves; incompatible filters show empty; reset restores aggregate.');
+
+// Advice reads the full aggregate even while only one preview row is present.
+Object.assign(context,{serverBackedReport:true,loadedRowTotal:6000});
+vm.runInContext(html.slice(html.indexOf('function cidAdviceRecords(cube){'),html.indexOf('const cidPeriodCubes =')),context);
+context.fullCube={cidDailyCalls:[{day:'2026-12-01',cid:'0901234567',gateway:'G1',telco:'VT',calls:4000},{day:'2026-12-01',cid:'0931234567',gateway:'G1',telco:'VT',calls:2000},{day:'2026-12-01',cid:'0911234567',gateway:'G2',telco:'MB',calls:9000}]};
+run("cidCardFilters.set('panel_cid_waste',{gateway:'',prefix:'vbn_mobi',telco:'VT',prefixMode:'group'});");
+const groupedCalls=run("cidWithReport('panel_cid_waste',()=>cidAdviceCalls(fullCube))");
+assert.equal(groupedCalls.prefix.length,1);
+assert.equal(groupedCalls.prefix[0].key,'vbn_mobi');
+assert.equal(groupedCalls.prefix[0].calls,6000);
+assert.equal(groupedCalls.gateway[0].calls,6000);
+assert.throws(()=>run("cidWithReport('panel_cid_waste',()=>cidAdviceCalls({}))"),/thống kê CID đầy đủ/);
+console.log('CID group advice: full aggregate retains 6000 calls and refuses sampled denominators.');

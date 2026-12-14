@@ -122,6 +122,54 @@ const PREFIX_MOBI2 = new Set(['70', '76', '77', '78', '79', '89', '90', '93']);
 const PREFIX_VIETTEL3 = new Set(['032', '033', '034', '035', '036', '037', '038', '039', '086', '096', '097', '098']);
 const PREFIX_VINA3 = new Set(['081', '082', '083', '084', '085', '088', '091', '094']);
 const PREFIX_MOBI3 = new Set(['070', '076', '077', '078', '079', '089', '090', '093']);
+// Đầu số CID cụ thể và nhóm do người dùng cấu hình là hai chiều riêng.
+const CID_PREFIX_UNGROUPED = '(chưa phân nhóm)';
+function defaultCidPrefixGroups(){
+  return [
+    {name:'vbn_vt',prefixes:['032','033','034','035','036','037','038','039','086','096','097','098']},
+    {name:'vbn_vina',prefixes:['081','082','083','084','085','088','091','094']},
+    {name:'vbn_mobi',prefixes:['070','076','077','078','079','089','090','093']},
+    ...['024','028','058','059','092','099'].map(prefix=>({name:'_'+prefix,prefixes:[prefix]}))
+  ];
+}
+function validateCidPrefixGroups(groups){
+  if(!Array.isArray(groups)) throw new Error('Danh sách nhóm đầu số CID không hợp lệ.');
+  const names=new Set(), prefixes=new Set();
+  return groups.map(group=>{
+    const name=String(group.name || '').trim();
+    if(!name || name===CID_PREFIX_UNGROUPED || names.has(name.toLowerCase())) throw new Error('Tên nhóm phải có nội dung và không trùng nhau.');
+    names.add(name.toLowerCase());
+    const items=Array.isArray(group.prefixes)?group.prefixes:String(group.prefixes || '').split(/[\s,;]+/);
+    const list=items.map(v=>String(v).trim()).filter(Boolean);
+    if(!list.length) throw new Error('Nhóm '+name+' cần ít nhất một đầu số CID.');
+    list.forEach(prefix=>{
+      if(!/^0[0-9]{2}$/.test(prefix)) throw new Error('Đầu số CID phải có 3 chữ số, bắt đầu bằng 0: '+prefix);
+      if(prefixes.has(prefix)) throw new Error('Đầu số CID '+prefix+' đang được khai báo nhiều lần.');
+      prefixes.add(prefix);
+    });
+    return {name,prefixes:list};
+  });
+}
+function cidPrefixKey(cid,mode,groups){
+  const prefix=normalizeCidNational(cid).slice(0,3);
+  if(!/^0[0-9]{2}$/.test(prefix)) return '';
+  if(mode!=='group') return prefix;
+  const group=(groups || defaultCidPrefixGroups()).find(g=>g.prefixes.includes(prefix));
+  return group?group.name:CID_PREFIX_UNGROUPED;
+}
+// Compact enough for full-period CID statistics; never derived from the preview sample.
+function computeCidDailyCalls(rows){
+  const cells=new Map();
+  (rows || []).forEach(r=>{
+    const cid=normalizeCidNational(r.caller_id_number), day=String(r.date || r.start_stamp || '').slice(0,10);
+    if(!cid || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+    const gateway=r.gateway || '(chưa map)', telco=telcoBlockCode(getTelco(r));
+    const key=JSON.stringify([day,cid,gateway,telco]);
+    const cell=cells.get(key) || {day,cid,gateway,telco,calls:0};
+    cell.calls++; cells.set(key,cell);
+  });
+  return [...cells.values()];
+}
 function mapPrefix(caller) {
   const s = normalizeCidNational(caller);
   if (s.length < 2) return 'Other';
@@ -2646,6 +2694,7 @@ function buildCube(enrichedRows, params, aggregates = {}) {
     callbackStats: shared.callbackStats,
     retryPattern: shared.retryPattern
   });
+  if(requestedSections && requestedSections.has('cid')) result.cidDailyCalls = computeCidDailyCalls(rows);
   // --- Báo cáo vận hành: chỉ khi được yêu cầu rõ (không tính trong cube mặc định) ---
   if (requestedSections && requestedSections.has('report')) result.report = computeOperationalReport(rows);
   // --- Cước phí (chỉ khi có cấu hình billing) ---
@@ -5739,7 +5788,7 @@ function computeCidEventBreakdown(events, gatewayOf, f, inventory){
   (inventory||[]).forEach(it=>{
     const cid = normalizeCidNational(it && it.cid);
     if(!cid) return;
-    const gateway = String((it && it.gateway) || UNMAPPED), prefix = cid.slice(0, 3);
+    const gateway = String((it && it.gateway) || UNMAPPED), prefix = o.prefixOf ? o.prefixOf(cid) : cidPrefixKey(cid);
     options.gateway.add(gateway); options.prefix.add(prefix);
     if((o.gateway && gateway !== o.gateway) || (o.prefix && prefix !== o.prefix)) return;
     if(gateway !== UNMAPPED) group(maps.gateway, gateway).stock.add(cid);
@@ -5751,7 +5800,7 @@ function computeCidEventBreakdown(events, gatewayOf, f, inventory){
     if(!day) return;
     const cid = normalizeCidNational(ev.cid);
     const gateway = String(gwOf(cid, ev) || UNMAPPED);
-    const prefix = cid.slice(0, 3) || '?';
+    const prefix = (o.prefixOf ? o.prefixOf(cid) : cidPrefixKey(cid)) || '?';
     const telco = ev.telco || 'Unknown';
     options.gateway.add(gateway); options.prefix.add(prefix); options.telco.add(telco);
     if((o.gateway && gateway !== o.gateway) || (o.prefix && prefix !== o.prefix)
@@ -6002,6 +6051,7 @@ const __exports = {
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
   computeCidDutyCycle, computeCidAvailability, computeBlockMttr, kmMedianRecoveryMin,
   computeCidRecoverySurvival, computeCidReblockStats, computeCidInventoryTrend,
+  CID_PREFIX_UNGROUPED, defaultCidPrefixGroups, validateCidPrefixGroups, cidPrefixKey, computeCidDailyCalls,
   computeCidActionQueue, computeCidDimensionComparison, computeCidEventBreakdown, computeCidCallingAdvice, computeCidLoadLock, cidRiskRecommendation,
   normalizeCidNational, deriveRoutingAccountMap, telcoBlockCode, filterCidScope,
   buildCidCoverage, computeRoutingLeaks,

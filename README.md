@@ -49,6 +49,8 @@ Chi tiet + luu y ky ich: [`build/README.md`](build/README.md).
 
 Trong tab **Cước phí**, nhập đơn giá rồi bấm **Tính cước** (hoặc Enter). Block, làm tròn và khoảng ngày riêng nằm trong **Cấu hình nâng cao**. Khi có thay đổi chưa áp dụng, xuất CSV bị khóa; phạm vi cạnh kết quả luôn mô tả lần tính đã áp dụng. Thiếu đơn giá vẫn xem được số cuộc và thời lượng, nhưng thành tiền để trống cả trên màn hình lẫn CSV. Hai bảng đối soát hiện mặc định; ba biểu đồ nằm dưới **Hiển thị thêm**.
 
+Trong **Cài đặt → Nhóm đầu số CID**, có thể thêm, đổi tên, xoá nhóm và khai báo các đầu số CID ba chữ số. Một đầu số chỉ thuộc một nhóm; số chưa được khai báo vào `(chưa phân nhóm)`. Cấu hình lưu trên trình duyệt hiện tại. Trong từng báo cáo Vòng đời CID, chọn **Lọc theo → Đầu số CID / Nhóm đầu số CID**, rồi chọn giá trị cần xem. Nhà mạng đích vẫn là bộ lọc độc lập. Phần đề xuất và tương quan dùng thống kê cuộc gọi đầy đủ theo cùng cách nhóm.
+
 ## Hieu nang
 
 - Từ 10/12/2026 các phần của báo cáo tính song song trên nhiều nhân CPU; chế độ máy chủ giữ nhiều phạm vi dữ liệu trong RAM để nhiều người xem cùng lúc không phải chờ nhau (ADR-025). GPU không dùng cho tính toán, chỉ dùng được qua AI chạy cục bộ: [`docs/hardware-gpu-evaluation.md`](docs/hardware-gpu-evaluation.md).

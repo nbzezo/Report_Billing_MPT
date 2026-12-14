@@ -2759,3 +2759,10 @@ body.adw .cid-card-filters label,body.adw .cid-breakdown-filters label{display:i
 body.adw .cid-card-filters :is(select,button),body.adw .cid-breakdown-filters :is(select,input[type=number],button){box-sizing:border-box;height:36px;min-height:36px;max-height:36px;padding:6px 10px;margin:0;font-size:12px;line-height:20px}
 body.adw .cid-card-filters select{max-width:200px;min-width:88px}
 body.adw .cid-breakdown-filters #cidBdMinStock{width:70px;min-width:70px;flex:0 0 70px}
+
+body.adw .cid-prefix-settings-table{overflow-x:auto}
+body.adw .cid-prefix-settings-table table{width:100%;border-collapse:collapse}
+body.adw .cid-prefix-settings-table th,body.adw .cid-prefix-settings-table td{padding:6px;text-align:left}
+body.adw .cid-prefix-settings-table input{box-sizing:border-box;width:100%;height:36px;min-height:36px}
+body.adw .cid-prefix-settings-table [data-cid-group-name]{min-width:120px}
+body.adw .cid-prefix-settings-table [data-cid-group-prefixes]{min-width:220px}

@@ -710,6 +710,7 @@ function updateRN_CF_KPIs(rows){
           <button type="button" class="settings-catalog-item active" data-settings-target="settingsConnection">Kết nối MPT</button>
           <button type="button" class="settings-catalog-item" data-settings-target="settingsMapping">Tên hiển thị tài khoản</button>
           <button type="button" class="settings-catalog-item" data-settings-target="settingsGateway">Gateway ↔ Tài khoản</button>
+          <button type="button" class="settings-catalog-item" data-settings-target="settingsCidPrefixes">Nhóm đầu số CID</button>
           <button type="button" class="settings-catalog-item" data-settings-target="settingsAnalysis">Phân tích &amp; cảnh báo</button>
           <button type="button" class="settings-catalog-item" data-settings-target="settingsAppearance">Giao diện</button>
           <button type="button" class="settings-catalog-item" data-settings-target="settingsAI">Trợ lý AI</button>
@@ -719,6 +720,12 @@ function updateRN_CF_KPIs(rows){
         <details id="settingsConnection" class="settings-section" open><summary>Kết nối MPT</summary><p class="settings-section-description">Quản lý miền, tài khoản và thông tin đăng nhập dùng để tải báo cáo.</p><label for="settingsMptProfile">Kết nối đã lưu</label><select class="u-inline-777e4c81" id="settingsMptProfile"><option value="">-- Chọn kết nối --</option></select><div id="settingsConnectionStatus" class="muted" role="status" aria-live="polite"></div><div id="settingsConnectionContent"></div></details>
         <details id="settingsMapping" class="settings-section"><summary>Tên hiển thị tài khoản</summary><p class="settings-section-description">Đặt tên dễ nhận biết cho từng mã tài khoản trên báo cáo.</p><div id="settingsMappingContent"></div></details>
         <details id="settingsGateway" class="settings-section"><summary>Gateway ↔ Tài khoản</summary><p class="settings-section-description">Gán Gateway cho tài khoản để mở các báo cáo sức khỏe định tuyến.</p><div id="settingsGatewayContent"></div></details>
+        <details id="settingsCidPrefixes" class="settings-section"><summary>Nhóm đầu số CID</summary>
+          <p class="settings-section-description">Nhóm số CID gọi ra theo ba chữ số đầu sau chuẩn hoá 84/+84 về 0. Mỗi đầu số chỉ thuộc một nhóm. Nhà mạng đích VT/MB/VN là bộ lọc độc lập. Cấu hình lưu trên trình duyệt này.</p>
+          <div class="cid-prefix-settings-table"><table><thead><tr><th>Tên nhóm</th><th>Đầu số CID (cách nhau bằng dấu phẩy)</th><th>Thao tác</th></tr></thead><tbody id="cidPrefixGroupsBody"></tbody></table></div>
+          <div class="settings-local-actions"><button type="button" id="cidPrefixGroupAdd">Thêm nhóm</button><button type="button" id="cidPrefixGroupSave" class="primary-btn">Lưu nhóm đầu số CID</button><button type="button" id="cidPrefixGroupDefaults">Khôi phục mặc định</button></div>
+          <p id="cidPrefixGroupStatus" class="settings-saved-status" role="status" aria-live="polite"></p>
+        </details>
         <details id="settingsAnalysis" class="settings-section"><summary>Phân tích &amp; ngưỡng cảnh báo</summary><p class="settings-section-description">Điều chỉnh cách phân tích và ngưỡng dùng để đánh dấu KPI bất thường.</p><div id="settingsAnalysisContent"><div class="kpi-threshold-settings"><p class="adw-row-sub">Giá trị mặc định đề xuất; có thể điều chỉnh theo mục tiêu vận hành.</p><div class="threshold-grid"><label>Tỷ lệ nghe máy khi đổ chuông: cảnh báo dưới (%)<input id="alertThreshold" type="number" min="0" max="100" step="1" value="40"></label><label>Kết nối: cảnh báo dưới (%)<input id="thresholdConnectWarn" type="number" min="0" max="100" value="40"></label><label>Kết nối: nghiêm trọng dưới (%)<input id="thresholdConnectBad" type="number" min="0" max="100" value="30"></label><label>Đích lỗi: cảnh báo trên (%)<input id="thresholdInvalidWarn" type="number" min="0" max="100" value="2"></label><label>Đích lỗi: nghiêm trọng trên (%)<input id="thresholdInvalidBad" type="number" min="0" max="100" value="5"></label><label>Đích lặp: cảnh báo trên (%)<input id="thresholdRepeatWarn" type="number" min="0" max="100" value="10"></label><label>Lỗi: cảnh báo trên (%)<input id="thresholdFailWarn" type="number" min="0" max="100" value="8"></label><label>Lỗi: nghiêm trọng trên (%)<input id="thresholdFailBad" type="number" min="0" max="100" value="15"></label></div></div></div><div class="settings-local-actions"><button type="button" class="primary-btn" data-settings-save="analysis">Lưu ngưỡng cảnh báo</button><span id="settingsAnalysisSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
         <details id="settingsAppearance" class="settings-section"><summary>Giao diện</summary><p class="settings-section-description">Thay đổi áp dụng và lưu ngay trên thiết bị này.</p><div id="settingsAppearanceContent"></div><div class="settings-local-actions"><span id="settingsAppearanceSaved" class="settings-saved-status" role="status" aria-live="polite"></span></div></details>
         <details id="settingsAI" class="settings-section"><summary>Trợ lý AI</summary><p class="settings-section-description">Chọn nhà cung cấp, model và tính năng được phép dùng AI.</p><div id="settingsAIContent"></div><div id="settingsAIActions"></div></details>
@@ -1450,7 +1457,8 @@ function updateRN_CF_KPIs(rows){
         Kho CID lấy từ ánh xạ đã <b>Đồng bộ Gateway</b>; CID chưa có trong ánh xạ ghi <code>(chưa map)</code> và không có tỷ lệ.</div>
       <div class="u-inline-06307df0 cid-breakdown-filters">
         <label class="muted u-inline-b88d1817">Gateway <select id="cidBdGateway"><option value="">Tất cả</option></select></label>
-        <label class="muted u-inline-b88d1817">Đầu số <select id="cidBdPrefix"><option value="">Tất cả</option></select></label>
+        <label class="muted u-inline-b88d1817">Lọc theo <select id="cidBdPrefixMode"><option value="cid">Đầu số CID</option><option value="group">Nhóm đầu số CID</option></select></label>
+        <label class="muted u-inline-b88d1817">Đầu số / nhóm <select id="cidBdPrefix"><option value="">Tất cả</option></select></label>
         <label class="muted u-inline-b88d1817">Nhà mạng <select id="cidBdTelco"><option value="">Tất cả</option></select></label>
         <label class="muted u-inline-b88d1817" title="Khi xét tỷ lệ %, bỏ qua gateway/đầu số có kho nhỏ hơn số này (tránh 1/1 CID = 100%)">Kho tối thiểu <input type="number" id="cidBdMinStock" class="u-inline-ec6626e1" min="1" value="20"></label>
         <button id="cidBdReset" type="button">Bỏ lọc</button>
@@ -7416,14 +7424,55 @@ function getCidAccountScope(ids){
   cidScopeCache = { key, eventsRef:src.events, routingsRef:src.routings, value };
   return value;
 }
+const CID_PREFIX_GROUPS_STORAGE = 'mpt.cidPrefixGroups.v1';
+let cidPrefixGroups = (()=>{
+  try { const saved=localStorage.getItem(CID_PREFIX_GROUPS_STORAGE); return saved?validateCidPrefixGroups(JSON.parse(saved)):defaultCidPrefixGroups(); }
+  catch(_) { return defaultCidPrefixGroups(); }
+})();
+function cidReportPrefix(cid, filters = cidReportFilters()){
+  return cidPrefixKey(cid,filters.prefixMode,cidPrefixGroups);
+}
+function renderCidPrefixGroupSettings(groups = cidPrefixGroups){
+  const body=document.getElementById('cidPrefixGroupsBody'); if(!body) return;
+  body.innerHTML=groups.map(g=>'<tr><td><input type="text" data-cid-group-name aria-label="Tên nhóm đầu số CID" value="'+reportTableEscape(g.name)+'"></td>'
+    +'<td><input type="text" data-cid-group-prefixes aria-label="Các đầu số CID trong nhóm" value="'+reportTableEscape(g.prefixes.join(', '))+'" placeholder="090, 093"></td>'
+    +'<td><button type="button" data-cid-group-remove>Xoá nhóm</button></td></tr>').join('');
+}
+function cidPrefixGroupDraft(){
+  return [...document.querySelectorAll('#cidPrefixGroupsBody tr')].map(row=>({name:row.querySelector('[data-cid-group-name]').value,prefixes:row.querySelector('[data-cid-group-prefixes]').value}));
+}
+function saveCidPrefixGroups(groups){
+  const status=document.getElementById('cidPrefixGroupStatus');
+  try {
+    const clean=validateCidPrefixGroups(groups);
+    localStorage.setItem(CID_PREFIX_GROUPS_STORAGE,JSON.stringify(clean));
+    cidPrefixGroups=clean;
+    // Removed/renamed groups cannot leave an invisible filter selected.
+    cidCardFilters.forEach((f,id)=>{if(f.prefixMode==='group') cidCardFilters.set(id,{...f,prefix:''});});
+    if(document.getElementById('cidBdPrefixMode')?.value==='group') document.getElementById('cidBdPrefix').value='';
+    cidPeriodCubes.clear();
+    cidReportScopeCache={}; cidReportRowsCache={};
+    renderCidPrefixGroupSettings(); renderCidTab();
+    document.getElementById('riskEngineBody').innerHTML='';
+    document.getElementById('riskEngineStatus').textContent='Nhóm đầu số CID đã đổi. Chạy lại phân tích để cập nhật.';
+    status.textContent='Đã lưu nhóm đầu số CID và cập nhật báo cáo.';
+  } catch(error) { status.textContent=error.message; }
+}
+document.addEventListener('click',ev=>{
+  if(ev.target.closest?.('[data-cid-group-remove]')) ev.target.closest('tr').remove();
+  if(ev.target.id==='cidPrefixGroupAdd') renderCidPrefixGroupSettings([...cidPrefixGroupDraft().map(g=>({...g,prefixes:g.prefixes.split(/[\s,;]+/).filter(Boolean)})),{name:'',prefixes:[]}]);
+  if(ev.target.id==='cidPrefixGroupSave') saveCidPrefixGroups(cidPrefixGroupDraft());
+  if(ev.target.id==='cidPrefixGroupDefaults') saveCidPrefixGroups(defaultCidPrefixGroups());
+});
+renderCidPrefixGroupSettings();
 let cidActiveReport = '';
 const cidCardFilters = new Map();
 function cidReportFilters(id = cidActiveReport){
   if(id === 'panel_cid_breakdown'){
     const value = id => document.getElementById(id)?.value || '';
-    return {gateway:value('cidBdGateway'),prefix:value('cidBdPrefix'),telco:value('cidBdTelco')};
+    return {gateway:value('cidBdGateway'),prefix:value('cidBdPrefix'),telco:value('cidBdTelco'),prefixMode:value('cidBdPrefixMode') || 'cid'};
   }
-  return cidCardFilters.get(id) || {gateway:'',prefix:'',telco:''};
+  return cidCardFilters.get(id) || {gateway:'',prefix:'',telco:'',prefixMode:'cid'};
 }
 function cidWithReport(id, render){
   const previous = cidActiveReport;
@@ -7444,8 +7493,8 @@ function mountCidCardFilters(id){
     bar.dataset.cidReport = id;
     bar.setAttribute('role','group');
     bar.setAttribute('aria-label','Lọc riêng báo cáo CID');
-    bar.innerHTML = ['gateway','prefix','telco'].map((key,i)=>
-      '<label>'+['Gateway','Đầu số','Nhà mạng'][i]+' <select data-cid-filter="'+key+'" aria-label="'+['Gateway','Đầu số','Nhà mạng'][i]+'"><option value="">Tất cả</option></select></label>'
+    bar.innerHTML = '<label>Lọc theo <select data-cid-mode aria-label="Lọc theo đầu số CID hoặc nhóm"><option value="cid">Đầu số CID</option><option value="group">Nhóm đầu số CID</option></select></label>'+['gateway','prefix','telco'].map((key,i)=>
+      '<label>'+['Gateway','Đầu số / nhóm','Nhà mạng'][i]+' <select data-cid-filter="'+key+'" aria-label="'+['Gateway','Đầu số / nhóm','Nhà mạng'][i]+'"><option value="">Tất cả</option></select></label>'
     ).join('')+'<button type="button" data-cid-reset>Bỏ lọc</button>';
     const anchor = card.querySelector('.report-howto') || card.querySelector('h3') || card.firstElementChild;
     if(card.classList.contains('chart-report-card')) card.prepend(bar);
@@ -7454,15 +7503,17 @@ function mountCidCardFilters(id){
   const base = getCidAccountScope();
   const accounts = new Set(base.selectedIds);
   const inventory = Object.entries(gatewayCidIndex || {}).filter(([,v])=>!accounts.size || accounts.has(String(v.account_id)));
+  const f = cidReportFilters(id);
+  bar.querySelector('[data-cid-mode]').value=f.prefixMode || 'cid';
   const options = {gateway:new Set(),prefix:new Set(),telco:new Set()};
-  inventory.forEach(([cid,v])=>{options.gateway.add(v.gateway || '(chưa map)');options.prefix.add(normalizeCidNational(cid).slice(0,3));});
+  inventory.forEach(([cid,v])=>{options.gateway.add(v.gateway || '(chưa map)');options.prefix.add(cidReportPrefix(cid,f));});
   base.events.forEach(e=>{
     const cid = normalizeCidNational(e.cid);
     options.gateway.add(gatewayCidIndex?.[cid]?.gateway || '(chưa map)');
-    options.prefix.add(cid.slice(0,3)); if(e.telco) options.telco.add(e.telco);
+    options.prefix.add(cidReportPrefix(cid,f)); if(e.telco) options.telco.add(e.telco);
   });
-  const f = cidReportFilters(id);
-  bar.querySelectorAll('select').forEach(select=>{
+  if(f.prefixMode==='group') cidPrefixGroups.forEach(g=>options.prefix.add(g.name));
+  bar.querySelectorAll('[data-cid-filter]').forEach(select=>{
     const key = select.dataset.cidFilter;
     if(f[key]) options[key].add(f[key]);
     select.innerHTML = '<option value="">Tất cả</option>'+[...options[key]].filter(Boolean).sort().map(v=>
@@ -7475,7 +7526,7 @@ function cidMatchesReport(cid, telco, gateway){
   const number = normalizeCidNational(cid);
   const info = gatewayCidIndex && gatewayCidIndex[number];
   const gw = (info && info.gateway) || gateway || '(chưa map)';
-  return (!f.gateway || f.gateway === gw) && (!f.prefix || number.slice(0,3) === f.prefix)
+  return (!f.gateway || f.gateway === gw) && (!f.prefix || cidReportPrefix(number,f) === f.prefix)
     && (!f.telco || telcoBlockCode(telco) === telcoBlockCode(f.telco));
 }
 let cidReportScopeCache = {};
@@ -7483,7 +7534,7 @@ function getCidScope(ids){
   const base = getCidAccountScope(ids);
   const f = cidReportFilters();
   if(!f.gateway && !f.prefix && !f.telco) return base;
-  const key = JSON.stringify(f);
+  const key = JSON.stringify([f,cidPrefixGroups]);
   if(cidReportScopeCache.base === base && cidReportScopeCache.key === key
       && cidReportScopeCache.index === gatewayCidIndex) return cidReportScopeCache.value;
   const events = base.events.filter(e=>cidMatchesReport(e.cid,e.telco));
@@ -7494,7 +7545,7 @@ function getCidScope(ids){
 let cidReportRowsCache = {};
 function cidReportRows(){
   const rows = (dashState && dashState.filtered) || [];
-  const f = cidReportFilters(), key = JSON.stringify(f);
+  const f = cidReportFilters(), key = JSON.stringify([f,cidPrefixGroups]);
   if(!f.gateway && !f.prefix && !f.telco) return rows;
   if(cidReportRowsCache.rows === rows && cidReportRowsCache.key === key
       && cidReportRowsCache.index === gatewayCidIndex) return cidReportRowsCache.value;
@@ -7650,6 +7701,7 @@ async function loadCidEvents(sync, quiet){
       missingDays:(m.missingDays || []).filter(inP), truncatedDays:(m.truncatedDays || []).filter(inP),
       period:{ from, to }, clipped:cidDaysAgo(from, today) >= CID_EVENT_WINDOW_DAYS });
     cidState.timeline = buildCidTimeline(cidState.events, cidWindowBounds());
+    cidPeriodCubes.clear();
     cidState.loaded = true;
     cidState.profileId = pid;
     cidState.key = pid + '|' + from + '|' + to;
@@ -8249,7 +8301,7 @@ function plotCidRecoverySurvivalContent(){
   const timeline=cidWithReport(id,()=>cidTimeline());
   const result=computeCidRecoverySurvival(timeline);
   const scopeLabel=[filters.gateway ? 'Gateway: '+filters.gateway : 'Tất cả Gateway',
-    filters.prefix ? 'Đầu số: '+filters.prefix : 'Tất cả đầu số',
+    filters.prefix ? (filters.prefixMode==='group'?'Nhóm đầu số CID: ':'Đầu số CID: ')+filters.prefix : (filters.prefixMode==='group'?'Tất cả nhóm đầu số CID':'Tất cả đầu số CID'),
     filters.telco ? 'Nhà mạng: '+filters.telco : 'Tất cả nhà mạng'].join(' · ');
   const card=resolveReportCard(id);
   let note=card && card.querySelector('.cid-recovery-scope');
@@ -8348,7 +8400,7 @@ function renderCidBreakdownContent(){
   if(!head) return;
   const val = id => (document.getElementById(id)||{}).value || '';
   const { from, to } = (cidState.meta && cidState.meta.period) || cidPeriod();
-  const f = { gateway:val('cidBdGateway'), prefix:val('cidBdPrefix'), telco:val('cidBdTelco'),
+  const f = { ...cidReportFilters('panel_cid_breakdown'), prefixOf:cid=>cidReportPrefix(cid,cidReportFilters('panel_cid_breakdown')),
               from, to, minStock:Math.max(1, +val('cidBdMinStock') || 20) };
   const sortKey = val('cidBdSort') || 'block';
   const gwOf = cid => { const s = gatewayCidIndex && gatewayCidIndex[cid]; return s && s.gateway ? s.gateway : '(chưa map)'; };
@@ -8413,7 +8465,7 @@ function renderCidBreakdownContent(){
   renderCidCallingAdvice(getCidScope().events, gwOf, Object.assign({}, f, { eventDays:(m.days || []).filter(d=> !missing.has(d)),
                                                                     missingDays:missing.size }));
   document.getElementById('cidBdGatewayTable').innerHTML = table('Gateway', r.gateway);
-  document.getElementById('cidBdPrefixTable').innerHTML = table('Đầu số', r.prefix);
+  document.getElementById('cidBdPrefixTable').innerHTML = table(f.prefixMode==='group'?'Nhóm đầu số CID':'Đầu số CID', r.prefix);
 
   const share = val('cidBdUnit') === 'share';
   const bar = (list, x, name, k, color) => ({ type:'bar', name, x, marker:{ color:uiColor(color) },
@@ -8432,30 +8484,22 @@ function renderCidBreakdownContent(){
 /* Đề xuất gọi theo thứ: gateway / đầu số có ít lượt khoá nhất trên 1.000 cuộc gọi.
    Mẫu số = số cuộc gọi ĐẦY ĐỦ từ cube (gatewayFailTimeline, dailyPrefixStats) cho kỳ + account
    của thanh lọc, cả ngày (sự kiện khoá chỉ có ngày, không theo khung giờ). */
-function cidAdviceCalls(cube){
-  const rows = cidReportRows();
-  const f = cidReportFilters();
-  if(f.gateway || f.prefix || f.telco) return cidAdviceCallsFromRows(rows);
-  const tl = cube ? cube.gatewayFailTimeline : cubeVal('gatewayFailTimeline', ()=> computeGatewayFailTimeline(rows, 15));
-  const dp = cube ? cube.dailyPrefixStats : cubeVal('dailyPrefixStats', ()=> computeDailyPrefixStats(rows));
-  const gw = new Map();
-  ((tl && tl.series) || []).forEach(sr=> sr.total.forEach((n, i)=>{
-    if(!n) return;
-    const day = localISODate(new Date(tl.buckets[i])), k = sr.gateway + ' ' + day;
-    const c = gw.get(k) || { key:sr.gateway, day, calls:0 }; c.calls += n; gw.set(k, c);
-  }));
-  return { gateway:Array.from(gw.values()),
-           prefix:(dp || []).map(x=>({ key:x.prefix, day:x.date, calls:x.tot })) };
+function cidAdviceRecords(cube){
+  const records=cube && cube.cidDailyCalls;
+  if(Array.isArray(records)) return records.filter(r=>cidMatchesReport(r.cid,r.telco,r.gateway));
+  if(serverBackedReport && loadedRowTotal > ((dashState && dashState.filtered) || []).length)
+    throw new Error('Chưa có thống kê CID đầy đủ. Chạy lại báo cáo để cập nhật dữ liệu tổng hợp.');
+  return computeCidDailyCalls(cidReportRows());
 }
-function cidAdviceCallsFromRows(rows){
-  const gateway = new Map(), prefix = new Map();
-  rows.forEach(r=>{
-    const day = String(r.start_stamp || r.date || '').slice(0,10);
-    const cid = normalizeCidNational(r.caller_id_number);
-    const gw = gatewayCidIndex?.[cid]?.gateway || r.gateway || '(chưa map)';
-    [[gateway,gw],[prefix,cid.slice(0,3)]].forEach(([map,key])=>{
-      const id = key+'|'+day, item = map.get(id) || {key,day,calls:0};
-      item.calls++; map.set(id,item);
+function cidAdviceCalls(cube){ return cidAdviceCallsFromRecords(cidAdviceRecords(cube)); }
+function cidAdviceCallsFromRows(rows){ return cidAdviceCallsFromRecords(computeCidDailyCalls(rows)); }
+function cidAdviceCallsFromRecords(records){
+  const gateway=new Map(), prefix=new Map();
+  records.forEach(r=>{
+    [[gateway,r.gateway || '(chưa map)'],[prefix,cidReportPrefix(r.cid)]].forEach(([map,key])=>{
+      if(!key) return;
+      const id=JSON.stringify([key,r.day]), item=map.get(id) || {key,day:r.day,calls:0};
+      item.calls+=r.calls; map.set(id,item);
     });
   });
   return {gateway:[...gateway.values()],prefix:[...prefix.values()]};
@@ -8464,10 +8508,10 @@ const cidPeriodCubes = new Map();   // account + kỳ -> cube (số cuộc gọi
 async function cidPeriodCube(from, to){
   const p = dashState.cubeParams || {};
   const account = p.account || 'all';
-  const key = [JSON.stringify(account), from, to].join('|');
+  const key = [JSON.stringify(p), JSON.stringify(account), from, to].join('|');
   if(!cidPeriodCubes.has(key)){
     const cube = await computeCubeFor({ ...p, account, startDate:from, endDate:to, startTime:'00:00', endTime:'23:59',
-                                        sections:['common','advanced'] });
+                                        sections:['common','advanced','cid'] });
     if(!cube) return null;
     cidPeriodCubes.set(key, cube);
   }
@@ -8485,8 +8529,10 @@ function renderCidLoadLockContent(events, gwOf, f, cube){
   if(!cube){ host.innerHTML = title + '<div class="muted">Chưa có số cuộc gọi cho kỳ này nên chưa vẽ được.</div>'; return; }
   const dim = (document.getElementById('cidBdLoadDim')||{}).value === 'prefix' ? 'prefix' : 'gateway';
   const dimName = dim === 'prefix' ? 'đầu số' : 'gateway';
-  const r = computeCidLoadLock(events, cidAdviceCalls(cube), cidReportRows(),
-                               { dim, gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays });
+  let r;
+  try { r = computeCidLoadLock(events, cidAdviceCalls(cube), cidAdviceRecords(cube).map(r=>({caller_id_number:r.cid,date:r.day,gateway:r.gateway})),
+                               { dim, gatewayOf:gwOf, prefixOf:cid=>cidReportPrefix(cid,f), from:f.from, to:f.to, eventDays:f.eventDays });
+  } catch(error) { host.innerHTML=title+'<div class="muted">'+reportTableEscape(error.message)+'</div>'; return; }
   const n = v => v.toLocaleString('vi-VN', { maximumFractionDigits:0 });
   const d1 = v => v.toLocaleString('vi-VN', { maximumFractionDigits:1 });
   const d2 = v => v.toLocaleString('vi-VN', { maximumFractionDigits:2 });
@@ -8535,7 +8581,7 @@ function renderCidLoadLockContent(events, gwOf, f, cube){
   host.innerHTML = title
     + `<div class="muted">Câu hỏi: thêm CID để mỗi CID gánh ít cuộc hơn có làm <b>giảm số lần bị khoá trên mỗi cuộc gọi</b> không? `
     + `Không dùng "% CID bị khoá" để trả lời: tỷ lệ đó luôn giảm khi kho to ra, vì cùng số lượt khoá được chia cho nhiều CID hơn.</div>`
-    + cidSampleWarning()
+
     + '<div class="cid-loadlock-kpis">' + kpi('Số điểm (' + dimName + ' × ngày)', n(r.n))
     + kpi('Spearman ρ', r.verdict === 'few' || r.rho == null ? '—' : d2(r.rho))
     + kpi('Kết luận', verdictText[0], verdictText[1]) + '</div>'
@@ -8588,7 +8634,9 @@ async function renderCidCallingAdvice(events, gwOf, f){
   if(run !== cidAdviceRun) return;
   renderCidLoadLock(events, gwOf, f, cube);
   if(!cube){ host.innerHTML = '<div class="muted">Không tính được số cuộc gọi cho kỳ này nên chưa có đề xuất.</div>'; return; }
-  const a = cidWithReport('panel_cid_breakdown',()=>computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, from:f.from, to:f.to, eventDays:f.eventDays }));
+  let a;
+  try { a = cidWithReport('panel_cid_breakdown',()=>computeCidCallingAdvice(events, cidAdviceCalls(cube), { gatewayOf:gwOf, prefixOf:cid=>cidReportPrefix(cid,f), from:f.from, to:f.to, eventDays:f.eventDays })); }
+  catch(error) { host.innerHTML='<div class="muted">'+reportTableEscape(error.message)+'</div>'; return; }
   if(!a.days){ host.innerHTML = '<div class="muted">' + (f.missingDays
       ? 'Kỳ này chưa có ngày nào vừa có cuộc gọi vừa có lịch sử khoá số — bấm <b>Tải bổ sung từ MPT</b> ở thẻ phía trên.'
       : 'Không có số cuộc gọi trong kỳ này nên chưa có đề xuất.') + '</div>'; return; }
@@ -8723,9 +8771,22 @@ document.addEventListener('click', ev=>{
 });
 document.addEventListener('change', ev=>{
   if(ev.target && ev.target.id === 'cidSignalWindow') renderCidSignals();
-  if(ev.target && /^cidBd/.test(ev.target.id)) renderCidBreakdown();
+  if(ev.target && /^cidBd/.test(ev.target.id)){
+    if(ev.target.id==='cidBdPrefixMode') document.getElementById('cidBdPrefix').value='';
+    renderCidBreakdown();
+  }
 });
 
+document.addEventListener('change',ev=>{
+  if(!ev.target.matches?.('[data-cid-mode]')) return;
+  const id=ev.target.closest('[data-cid-report]').dataset.cidReport;
+  cidCardFilters.set(id,{...cidReportFilters(id),prefixMode:ev.target.value,prefix:''});
+  if(id==='panel_cid_risk_engine'){
+    document.getElementById('riskEngineBody').innerHTML='';
+    document.getElementById('riskEngineStatus').textContent='Bộ lọc đã đổi. Chạy lại phân tích để cập nhật.';
+    mountCidCardFilters(id);
+  } else cidCardRenderers[id]?.();
+});
 document.addEventListener('change', ev=>{
   const select = ev.target.closest?.('[data-cid-filter]');
   if(!select) return;
@@ -11792,10 +11853,9 @@ function opsReportCidExtras(cube, params){
     const m=cidState.meta||{}, missing=new Set(m.missingDays||[]);
     const eventDays=(m.days||[]).filter(d=>!missing.has(d));
     const calls=cidAdviceCalls(cube);
-    const advice=computeCidCallingAdvice(scope.events,calls,{gatewayOf:gwOf,from,to,eventDays});
-    // Đếm CID có gọi cần đủ dòng CDR; dữ liệu trên trang bị cắt mẫu thì bỏ phần này.
-    const sampled=loadedRowTotal>enriched.length;
-    const loadLock=sampled?null:computeCidLoadLock(scope.events,calls,dashState.filtered||[],{dim:'gateway',gatewayOf:gwOf,from,to,eventDays});
+    const advice=computeCidCallingAdvice(scope.events,calls,{gatewayOf:gwOf,prefixOf:cid=>cidReportPrefix(cid),from,to,eventDays});
+    const fullCidRows=cidAdviceRecords(cube).map(r=>({caller_id_number:r.cid,date:r.day,gateway:r.gateway}));
+    const loadLock=computeCidLoadLock(scope.events,calls,fullCidRows,{dim:'gateway',gatewayOf:gwOf,from,to,eventDays});
     const p=v=>UIFormat.pct(v,1), int=v=>UIFormat.int(v), notes=[], actions=[];
     if(breakdown.total.block){
       const t=breakdown.top.block;
@@ -11865,7 +11925,7 @@ async function exportOperationalReport(mode='rule'){
   try{
     // time/advanced cho gọi lại, CCU và Gateway; đủ dữ liệu cho phần phân tích sâu.
     // quality: đầu số, số đích theo nhà mạng; time: lần gọi, thời lượng theo nguyên nhân, kênh; advanced: Gateway.
-    const cube=await computeCubeFor({...params,sections:['common','report','quality','time','advanced']});
+    const cube=await computeCubeFor({...params,sections:['common','report','quality','time','advanced','cid']});
     if(!cube?.report||!cube.overview?.totalCalls) return toast('Không có cuộc gọi trong phạm vi lọc để xuất báo cáo.',true);
     const meta=serverBackedReport?(lastReportMeta||{}):{};
     let previous=null, previousNote='';
@@ -15099,7 +15159,9 @@ async function llmRunRiskEngine(){
       body: JSON.stringify({
         profile_id: mptActiveProfileId,
         account_id: accountIds.length ? accountIds.join(',') : '0',
-        from_day: fromDay, to_day: toDay, telco, gateway:filters.gateway, prefix:filters.prefix,
+        from_day: fromDay, to_day: toDay, telco, gateway:filters.gateway, prefix:filters.prefixMode==='group'?'':filters.prefix,
+        cid_prefixes:filters.prefixMode==='group' && filters.prefix && filters.prefix!==CID_PREFIX_UNGROUPED ? (cidPrefixGroups.find(g=>g.name===filters.prefix)?.prefixes || []) : [],
+        excluded_cid_prefixes:filters.prefixMode==='group' && filters.prefix===CID_PREFIX_UNGROUPED ? cidPrefixGroups.flatMap(g=>g.prefixes) : [],
       }),
     });
     if(!response.ok) throw new Error(await mptApiError(response));

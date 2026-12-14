@@ -316,7 +316,20 @@ pub async fn risk_analysis(State(s): State<Arc<AppState>>, req: Request) -> Resp
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-        let key = json!([profile, account, from, to, telco, revision, digest, payload.get("gateway"), payload.get("prefix")]).to_string();
+        let key = json!([
+            profile,
+            account,
+            from,
+            to,
+            telco,
+            revision,
+            digest,
+            payload.get("gateway"),
+            payload.get("prefix"),
+            payload.get("cid_prefixes"),
+            payload.get("excluded_cid_prefixes")
+        ])
+        .to_string();
         Ok::<_, String>((csv, index, events, meta, key))
     }
     .await;
@@ -326,23 +339,52 @@ pub async fn risk_analysis(State(s): State<Arc<AppState>>, req: Request) -> Resp
     };
     let gateway = payload.get("gateway").and_then(Value::as_str).unwrap_or("");
     let prefix = payload.get("prefix").and_then(Value::as_str).unwrap_or("");
-    if !gateway.is_empty() || !prefix.is_empty() {
+    let cid_prefixes: Vec<&str> = payload
+        .get("cid_prefixes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let excluded: Vec<&str> = payload
+        .get("excluded_cid_prefixes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if !gateway.is_empty() || !prefix.is_empty() || !cid_prefixes.is_empty() || !excluded.is_empty()
+    {
         let matches = |raw: &str| {
             let cid = crate::cid_events::normalize_cid(raw);
-            let gw = index.get(&cid).and_then(|v| v.get("gateway"))
-                .and_then(Value::as_str).filter(|v| !v.is_empty()).unwrap_or("(chưa map)");
-            (gateway.is_empty() || gw == gateway) && (prefix.is_empty() || cid.starts_with(prefix))
+            let gw = index
+                .get(&cid)
+                .and_then(|v| v.get("gateway"))
+                .and_then(Value::as_str)
+                .filter(|v| !v.is_empty())
+                .unwrap_or("(chưa map)");
+            (gateway.is_empty() || gw == gateway)
+                && (prefix.is_empty() || cid.starts_with(prefix))
+                && (cid_prefixes.is_empty() || cid_prefixes.iter().any(|p| cid.starts_with(p)))
+                && !excluded.iter().any(|p| cid.starts_with(p))
         };
         let filtered = (|| -> Result<Vec<u8>, String> {
             let text = String::from_utf8_lossy(&csv);
             let rows = crate::pycsv::read(&text)?;
-            let Some(header) = rows.first() else { return Ok(Vec::new()); };
-            let column = header.iter().position(|v| v.trim_start_matches('\u{feff}').trim() == "caller_id_number")
+            let Some(header) = rows.first() else {
+                return Ok(Vec::new());
+            };
+            let column = header
+                .iter()
+                .position(|v| v.trim_start_matches('\u{feff}').trim() == "caller_id_number")
                 .ok_or("CDR thiếu cột caller_id_number")?;
             let mut out = String::new();
             for (i, row) in rows.iter().enumerate() {
                 if i == 0 || row.get(column).is_some_and(|cid| matches(cid)) {
-                    crate::pycsv::write_row(&mut out, &row.iter().map(String::as_str).collect::<Vec<_>>());
+                    crate::pycsv::write_row(
+                        &mut out,
+                        &row.iter().map(String::as_str).collect::<Vec<_>>(),
+                    );
                 }
             }
             Ok(out.into_bytes())

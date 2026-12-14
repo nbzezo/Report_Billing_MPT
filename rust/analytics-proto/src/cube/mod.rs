@@ -385,6 +385,9 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
         fn join<T>(h: Option<std::thread::ScopedJoinHandle<'_, T>>) -> Option<T> {
             h.map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
         }
+        let h_cid_calls = spawn_if!(sections.as_ref().is_some_and(|list| list.iter().any(|s| s == "cid")), "cidDailyCalls", || basic::cid_daily_calls(
+            t, rows
+        ));
         let h_overview = spawn_if!(true, "overview", || basic::overview(t, rows));
         let h_callbacks = spawn_if!(want_callbacks, "callbackStats", || callback_stats(t, rows));
         let h_retry = spawn_if!(want_callbacks, "retryPattern", || {
@@ -482,6 +485,9 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
         }
         if let Some(cd) = join(h_dist) {
             out.insert("callDist".into(), cd);
+        }
+        if let Some(calls) = join(h_cid_calls) {
+            out.insert("cidDailyCalls".into(), calls);
         }
         if want_quality {
             out.insert("byPrefix".into(), join(h_prefix).unwrap_or(Value::Null));

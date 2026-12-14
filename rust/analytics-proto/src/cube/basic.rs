@@ -335,6 +335,34 @@ pub fn minutes_per_day_rows(t: &Table, rows: &[u32]) -> Value {
 }
 
 /// = computeDailyPrefixStats(rows)
+/// CID × ngày × gateway × nhà mạng đích, trên toàn bộ dữ liệu đã lọc.
+pub fn cid_daily_calls(t: &Table, rows: &[u32]) -> Value {
+    let mut map: FxIndexMap<(String, String, String, &'static str), u64> = FxIndexMap::default();
+    for &r in rows {
+        let i = r as usize;
+        let cid = rules::normalize_cid(t.str(t.text[table::CALLER][i]));
+        let day = t.date(i);
+        if cid.is_empty() || day.len() != 10 || !day.as_bytes()[0].is_ascii_digit() {
+            continue;
+        }
+        let gateway = if t.gateway(i).is_empty() {
+            "(chưa map)"
+        } else {
+            t.gateway(i)
+        };
+        let telco = match rules::telco_block_key(t.str(t.telco(i))) {
+            "viettel" => "VT",
+            "mobi" => "MB",
+            "vina" => "VN",
+            _ => "OT",
+        };
+        *map.entry((day.to_string(), cid, gateway.to_string(), telco))
+            .or_default() += 1;
+    }
+    Value::Array(map.into_iter().map(|((day,cid,gateway,telco),calls)|
+        json!({"day":day,"cid":cid,"gateway":gateway,"telco":telco,"calls":calls})).collect())
+}
+
 pub fn daily_prefix_stats(t: &Table, rows: &[u32]) -> Value {
     let mut map: FxIndexMap<(u16, u8), (u64, u64)> = FxIndexMap::default();
     for &r in rows {
@@ -618,4 +646,46 @@ pub fn agent_perf(t: &Table, rows: &[u32]) -> Value {
             "asr": div(a.con as f64, (a.con + a.noans) as f64),
             "minutes": a.billsec / 60.0, "avgCon": div(a.con_billsec, a.con_cnt as f64), "shortRate": div(a.short as f64, a.con_cnt as f64) })
     }).collect())
+}
+
+#[cfg(test)]
+mod cid_tests {
+    use super::*;
+    #[test]
+    fn daily_cid_calls_normalize_and_preserve_dest_telco() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE call_records (profile_id TEXT, uuid TEXT, account_id TEXT, account_name TEXT, caller_id_number TEXT,
+            destination_number TEXT, ani TEXT, direction TEXT, calltype TEXT, start_stamp TEXT, answer_stamp TEXT, end_stamp TEXT,
+            duration REAL, billsec REAL, hangup_cause TEXT, status_code REAL, telco TEXT, mos REAL, quality_pct REAL, jitter_min REAL,
+            jitter_max REAL, jitter_loss_rate REAL, packet_count REAL, skip_packet_count REAL, rtcp_packet_count REAL, rtcp_rtt REAL);").unwrap();
+        for (i, cid, telco) in [
+            (0, "+84581234567", "VIETTEL"),
+            (1, "0581234567", "Viettel"),
+            (2, "0581234567", "MOBI"),
+            (3, "0911234567", "VINA"),
+        ] {
+            db.execute("INSERT INTO call_records(profile_id,uuid,account_id,caller_id_number,destination_number,start_stamp,telco) VALUES('p',?1,'A',?2,'0909999999','2026-12-01 08:00:00',?3)",rusqlite::params![i.to_string(),cid,telco]).unwrap();
+        }
+        let mut table = Table::query(&db, "profile_id=?", &["p".to_string()]).unwrap();
+        table.enrich(&[]);
+        let rows = (0..table.len() as u32).collect::<Vec<_>>();
+        let calls = cid_daily_calls(&table, &rows);
+        let cells = calls.as_array().unwrap();
+        assert_eq!(cells.len(), 3);
+        assert_eq!(
+            cells
+                .iter()
+                .map(|v| v["calls"].as_u64().unwrap())
+                .sum::<u64>(),
+            4
+        );
+        assert!(
+            cells
+                .iter()
+                .any(|v| v["cid"] == "0581234567" && v["telco"] == "VT" && v["calls"] == 2)
+        );
+        let params = json!({"sections":["cid"],"startDate":"2026-12-01","endDate":"2026-12-01"});
+        let cube = super::super::build(&table, params.as_object().unwrap(), None);
+        assert_eq!(cube["cidDailyCalls"], calls);
+    }
 }

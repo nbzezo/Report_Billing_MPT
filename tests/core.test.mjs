@@ -2629,3 +2629,48 @@ test('buildCube.callDist tính trên toàn bộ dòng đã lọc (không lấy m
   assert.equal(cube.callDist.billsecHist.reduce((a, b) => a + b, 0) + cube.callDist.billsecOver, rows.filter(r => Number(r.billsec) > 0).length);
   assert.ok(!core.buildCube(rows, { sections: ['billing'] }).callDist, 'tab không cần thì không tính');
 });
+
+
+test('CID prefix groups — normalize caller CID, exact prefixes, configurable disjoint groups',()=>{
+  const groups=core.validateCidPrefixGroups([{name:'Vina CID',prefixes:'091, 094'},{name:'Mobi CID',prefixes:['090','093']}]);
+  assert.equal(core.cidPrefixKey('+84911234567','cid',groups),'091');
+  assert.equal(core.cidPrefixKey('84941234567','group',groups),'Vina CID');
+  assert.equal(core.cidPrefixKey('0901234567','group',groups),'Mobi CID');
+  assert.equal(core.cidPrefixKey('0581234567','group',groups),core.CID_PREFIX_UNGROUPED);
+  assert.equal(core.cidPrefixKey('','cid',groups),'');
+  assert.throws(()=>core.validateCidPrefixGroups([{name:'A',prefixes:'091'},{name:'B',prefixes:'091'}]),/091/);
+  assert.throws(()=>core.validateCidPrefixGroups([{name:'A',prefixes:'91'}]),/3 chữ số/);
+  assert.throws(()=>core.validateCidPrefixGroups([{name:'A',prefixes:'091'},{name:'a',prefixes:'094'}]),/Tên nhóm/);
+  assert.equal(core.mapPrefix('0911234567'),'vbn_vina');
+});
+
+test('CID daily calls — full counts, destination independent, telco/gateway separated',()=>{
+  const rows=Array.from({length:6000},(_,i)=>({caller_id_number:i<3000?'+84581234567':'0581234567',destination_number:'0909999999',date:'2026-12-01',start_stamp:'2026-12-01 08:00:00',telco:i<4000?'Viettel':'Mobi',gateway:'G1'}));
+  const daily=core.computeCidDailyCalls(rows);
+  assert.equal(daily.reduce((n,r)=>n+r.calls,0),6000);
+  assert.equal(daily.length,2);
+  assert.ok(daily.every(r=>r.cid==='0581234567'));
+  assert.deepEqual(daily.map(r=>r.calls),[4000,2000]);
+  const cube=core.buildCube(rows,{sections:['cid'],startDate:'2026-12-01',endDate:'2026-12-01',account:'all'});
+  assert.equal(cube.cidDailyCalls.reduce((n,r)=>n+r.calls,0),6000);
+  assert.ok(Array.isArray(core.slimCubeForTransfer(cube).cidDailyCalls));
+});
+
+test('CID advice and correlation — exact prefix and configured group join the same calls and blocks',()=>{
+  const day='2026-12-01',groups=core.validateCidPrefixGroups([{name:'Vina CID',prefixes:'091,094'}]);
+  const events=[{cid:'0911234567',routing:'A',telco:'VT',kind:'block',ts:day+' 08:00:00'},{cid:'0941234567',routing:'A',telco:'VT',kind:'block',ts:day+' 09:00:00'}];
+  for(const mode of ['cid','group']){
+    const prefixOf=cid=>core.cidPrefixKey(cid,mode,groups);
+    const calls={gateway:[],prefix:mode==='cid'?[{key:'091',day,calls:2000},{key:'094',day,calls:2000}]:[{key:'Vina CID',day,calls:4000}]};
+    const opts={prefixOf,minCalls:1,minDays:1,dim:'prefix'};
+    const advice=core.computeCidCallingAdvice(events,calls,opts);
+    assert.equal(advice.overall.prefix.avg,0.5);
+    const rows=events.map(e=>({caller_id_number:e.cid,date:day}));
+    const load=core.computeCidLoadLock(events,calls,rows,opts);
+    assert.equal(load.n,mode==='cid'?2:1);
+    assert.ok(load.points.every(p=>p.rate===0.5));
+    const breakdown=core.computeCidEventBreakdown(events,()=> 'G1',{prefixOf},[]);
+    assert.equal(breakdown.prefix.length,mode==='cid'?2:1);
+    assert.equal(breakdown.prefix.reduce((n,r)=>n+r.block,0),2);
+  }
+});
