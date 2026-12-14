@@ -532,9 +532,18 @@ async fn sqli_segment(
     for acc in account_ids {
         match routing_of(acc) {
             Some(rid) => routes.push((acc.clone(), rid)),
-            None => return Ok(None),
+            None => {
+                eprintln!("[sqli] account {acc} chưa map routing -> lùi cả đoạn về export chính thức");
+                return Ok(None);
+            }
         }
     }
+    eprintln!(
+        "[sqli] đoạn {}..{}: {} account có routing, chạy SQLi",
+        seg.from,
+        seg.to,
+        routes.len()
+    );
     let mut merged = Merger::default();
     for (index, (acc, rid)) in routes.iter().enumerate() {
         tick.report(s, index, &account_label(names, acc));
