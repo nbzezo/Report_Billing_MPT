@@ -163,7 +163,7 @@ function computeCidDailyCalls(rows){
   (rows || []).forEach(r=>{
     const cid=normalizeCidNational(r.caller_id_number), day=String(r.date || r.start_stamp || '').slice(0,10);
     if(!cid || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
-    const gateway=r.gateway || '(chưa map)', telco=telcoBlockCode(getTelco(r));
+    const gateway=r.gateway || '(chưa map)', telco=telcoBlockCode(getTelco(r)) || 'OT';
     const key=JSON.stringify([day,cid,gateway,telco]);
     const cell=cells.get(key) || {day,cid,gateway,telco,calls:0};
     cell.calls++; cells.set(key,cell);
@@ -4658,6 +4658,8 @@ function deriveRoutingAccountMap(events, cdrRows, opts){
  * mất chi tiết, nhưng đó là độ mịn mà log block có.
  */
 function telcoBlockCode(raw){
+  const code=String(raw == null ? '' : raw).trim().toUpperCase();
+  if(['VT','MB','VN','OT'].includes(code)) return code;
   const n = normalizeTelcoName(raw);
   if(n === 'Viettel') return 'VT';
   if(n === 'MobiFone') return 'MB';

@@ -350,11 +350,12 @@ pub fn cid_daily_calls(t: &Table, rows: &[u32]) -> Value {
         } else {
             t.gateway(i)
         };
-        let telco = match rules::telco_block_key(t.str(t.telco(i))) {
-            "viettel" => "VT",
-            "mobi" => "MB",
-            "vina" => "VN",
-            _ => "OT",
+        let raw_telco = t.str(t.telco(i));
+        let telco = match raw_telco {
+            "VT" => "VT", "MB" => "MB", "VN" => "VN", "OT" => "OT",
+            _ => match rules::telco_block_key(raw_telco) {
+                "viettel" => "VT", "mobi" => "MB", "vina" => "VN", _ => "OT",
+            },
         };
         *map.entry((day.to_string(), cid, gateway.to_string(), telco))
             .or_default() += 1;

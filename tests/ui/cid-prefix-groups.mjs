@@ -48,6 +48,11 @@ try{
  await page.locator('#cidPrefixGroupSave').click();
  assert.match(await page.locator('#cidPrefixGroupStatus').innerText(),/091.*nhiều lần/);
  assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem('mpt.cidPrefixGroups.v1')))).some(g=>g.name==='Vina CID'));
+ await page.reload();
+ await page.waitForFunction(()=>dashState?.filtered?.length===8000,null,{timeout:45000});
+ await page.getByRole('button',{name:'Cài đặt',exact:true}).click();
+ await page.locator('[data-settings-target="settingsCidPrefixes"]').click();
+ assert.equal(await page.locator('#cidPrefixGroupsBody [data-cid-group-name]').evaluateAll(els=>els.some(e=>e.value==='Vina CID')),true);
  assert.deepEqual(errors,[]);
  console.log('CID group UI: settings/save, duplicate rejection, independent group/CID filters and accurate recovery counts passed.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -2674,3 +2674,12 @@ test('CID advice and correlation — exact prefix and configured group join the 
     assert.equal(breakdown.prefix.reduce((n,r)=>n+r.block,0),2);
   }
 });
+
+
+test('CID telco filter — log codes and destination carrier names use the same keys',()=>{
+  for(const [code,name] of [['VT','Viettel'],['MB','MobiFone'],['VN','VinaPhone'],['OT','Other']]) {
+    assert.equal(core.telcoBlockCode(code),code);
+    assert.equal(core.telcoBlockCode(name),code);
+  }
+  assert.notEqual(core.telcoBlockCode('MB'),core.telcoBlockCode('VN'));
+});
