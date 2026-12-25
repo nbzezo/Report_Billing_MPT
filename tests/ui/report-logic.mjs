@@ -208,6 +208,8 @@ try {
   check('tìm báo cáo không lộ card nội bộ', !cv.finderGateway.length, cv.finderGateway);
   check('bật/tắt chế độ khách hàng', cv.menu === 'Xem đầy đủ báo cáo' && cv.restored === cv.full && cv.saved === 'full', cv);
   const csv = await page.evaluate(() => reportCardCsv(document.getElementById('chart_stack_prefix_pct').closest('.card')));
+  // Bảng dựng dần theo từng bước: máy chậm thì phải đợi có dòng rồi mới đọc CSV.
+  await page.waitForSelector('#topDestTable tbody tr:not([data-empty])', { state:'attached', timeout:30000 });
   const lists = await page.evaluate(() => reportCardCsv(document.getElementById('table_top_dest')));
   check('CSV số đích gồm tên danh sách', lists.startsWith('Danh sách,Số đích,Tổng cuộc') && /\nBị gọi nhiều nhất,/.test(lists), lists.slice(0, 160));
   check('Tải CSV xuất đủ cột', csv.startsWith('Chuỗi số liệu,Danh mục / Thời điểm,Giá trị') && csv.split('\n').length > 1, csv.slice(0, 120));

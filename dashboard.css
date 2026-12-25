@@ -2811,7 +2811,7 @@ body.adw .cid-prefix-settings-table [data-cid-group-prefixes]{min-width:220px}
 #report_cid_errors #cidErrorPeriodStatus{margin:12px 0 0;line-height:1.6;font-size:12px}
 #report_cid_errors .cid-error-lines{margin:20px 0 8px}
 #report_cid_errors .cid-error-lines-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-#report_cid_errors .cid-error-lines-heading button{background:transparent;color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:7px 12px;min-height:36px;margin-left:6px;cursor:pointer}
+#report_cid_errors .cid-error-lines-heading button{background:transparent;color:var(--accent-text);border:1px solid var(--border);border-radius:6px;padding:7px 12px;min-height:36px;margin-left:6px;cursor:pointer}
 #report_cid_errors .cid-error-chips{display:flex;flex-wrap:wrap;gap:8px}
 #report_cid_errors .cid-error-chips label{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer}
 #report_cid_errors .cid-error-chips label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
