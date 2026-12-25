@@ -136,31 +136,57 @@ pub fn compute(t: &Table, rows: &[u32]) -> Value {
     }
     let mut days: Vec<(&String, &[FxIndexMap<String, Bucket>; 5])> = daily.iter().collect();
     days.sort_by(|a, b| js::locale_cmp(a.0, b.0));
-    out.insert("daily".into(), Value::Array(days.into_iter().map(|(day, dd)| {
-        let mut item = Map::new();
-        item.insert("day".into(), json!(day));
-        for (k, &(field, _, keep)) in DAILY_DIMS.iter().enumerate() {
-            let mut list: Vec<(&String, &Bucket)> = dd[k].iter().collect();
-            if keep > 0 {
-                list.sort_by(|a, b| b.1.total.cmp(&a.1.total).then_with(|| js::locale_cmp(a.0, b.0)));
-            } else {
-                list.sort_by(|a, b| js::locale_cmp(a.0, b.0));
-            }
-            let count = list.len();
-            if keep > 0 {
-                list.truncate(keep);
-            }
-            item.insert(field.into(), Value::Array(list.into_iter().map(|(key, b)| {
-                let c = &b.counts;
-                json!([key, b.total, c.get(Conn::Connected), c.get(Conn::NoAnswer), c.get(Conn::Fail),
-                    c.get(Conn::CidBlocked), b.seconds.round() as u64, b.short])
-            }).collect()));
-            if keep > 0 {
-                item.insert(format!("{field}Count"), json!(count));
-            }
-        }
-        Value::Object(item)
-    }).collect()));
+    out.insert(
+        "daily".into(),
+        Value::Array(
+            days.into_iter()
+                .map(|(day, dd)| {
+                    let mut item = Map::new();
+                    item.insert("day".into(), json!(day));
+                    for (k, &(field, _, keep)) in DAILY_DIMS.iter().enumerate() {
+                        let mut list: Vec<(&String, &Bucket)> = dd[k].iter().collect();
+                        if keep > 0 {
+                            list.sort_by(|a, b| {
+                                b.1.total
+                                    .cmp(&a.1.total)
+                                    .then_with(|| js::locale_cmp(a.0, b.0))
+                            });
+                        } else {
+                            list.sort_by(|a, b| js::locale_cmp(a.0, b.0));
+                        }
+                        let count = list.len();
+                        if keep > 0 {
+                            list.truncate(keep);
+                        }
+                        item.insert(
+                            field.into(),
+                            Value::Array(
+                                list.into_iter()
+                                    .map(|(key, b)| {
+                                        let c = &b.counts;
+                                        json!([
+                                            key,
+                                            b.total,
+                                            c.get(Conn::Connected),
+                                            c.get(Conn::NoAnswer),
+                                            c.get(Conn::Fail),
+                                            c.get(Conn::CidBlocked),
+                                            b.seconds.round() as u64,
+                                            b.short
+                                        ])
+                                    })
+                                    .collect(),
+                            ),
+                        );
+                        if keep > 0 {
+                            item.insert(format!("{field}Count"), json!(count));
+                        }
+                    }
+                    Value::Object(item)
+                })
+                .collect(),
+        ),
+    );
     reach_and_cid(t, rows, &mut out);
     Value::Object(out)
 }
@@ -292,18 +318,31 @@ pub fn cid_error_cells(t: &Table, rows: &[u32]) -> Value {
     let mut callers: FxHashMap<u32, String> = FxHashMap::default();
     for &r in rows {
         let i = r as usize;
-        let cid = callers.entry(t.text[table::CALLER][i])
+        let cid = callers
+            .entry(t.text[table::CALLER][i])
             .or_insert_with(|| rules::normalize_cid(t.str(t.text[table::CALLER][i])));
         let day = t.date(i);
-        if cid.is_empty() || day.len() != 10 || day == "Unknown" { continue; }
+        if cid.is_empty() || day.len() != 10 || day == "Unknown" {
+            continue;
+        }
         let hour = t.hour(i);
-        let b = cells.entry((cid.clone(), day.to_string(), if hour.is_empty() { "??".into() } else { hour })).or_default();
+        let b = cells
+            .entry((
+                cid.clone(),
+                day.to_string(),
+                if hour.is_empty() { "??".into() } else { hour },
+            ))
+            .or_default();
         b.0 += 1;
-        if t.conn[i] == Conn::Fail { b.1 += 1; }
-        if t.conn[i] == Conn::CidBlocked { b.2 += 1; }
+        if t.conn[i] == Conn::Fail {
+            b.1 += 1;
+        }
+        if t.conn[i] == Conn::CidBlocked {
+            b.2 += 1;
+        }
     }
     let mut list: Vec<_> = cells.into_iter().collect();
-    list.sort_by(|a,b| a.0.cmp(&b.0));
+    list.sort_by(|a, b| a.0.cmp(&b.0));
     json!(list.into_iter().map(|((cid,day,hour),(total,fail,blocked))|
         json!({"cid":cid,"day":day,"hour":hour,"total":total,"fail":fail,"blocked":blocked})).collect::<Vec<_>>())
 }

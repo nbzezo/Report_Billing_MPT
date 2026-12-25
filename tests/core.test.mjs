@@ -2231,6 +2231,14 @@ test('báo cáo vận hành gom đúng theo ngày/giờ/tài khoản/nguyên nh�
   const rep = core.buildCube(enriched, { ...params, sections:['report'] }).report;
   assert.deepEqual(rep.byDay.map(r => [r.key, r.total, r.connected]), [['2026-11-01', 2, 1], ['2026-11-02', 2, 1]]);
   assert.deepEqual(rep.byHour.map(r => [r.key, r.total]), [['08', 3], ['09', 1]]);
+  // Chân dung từng ngày: ô gọn [khoá, tổng, nghe máy, không nghe, lỗi, CID bị khóa, giây, nghe máy < 10 giây].
+  assert.deepEqual(rep.daily.map(d => d.day), ['2026-11-01', '2026-11-02']);
+  assert.deepEqual(rep.daily[0].hours, [['08', 1, 1, 0, 0, 0, 5, 1], ['09', 1, 0, 0, 0, 1, 0, 0]]);
+  assert.deepEqual(rep.daily[1].hours, [['08', 2, 1, 1, 0, 0, 120, 0]]);
+  assert.deepEqual(rep.daily[1].accounts, [['2', 2, 1, 1, 0, 0, 120, 0]]);
+  assert.equal(rep.daily[0].accountsCount, 1);
+  assert.deepEqual(rep.daily[0].causes.map(c => c[0]), ['CALL_REJECTED', 'NORMAL_CLEARING']);
+  for (const d of rep.daily) assert.equal(d.hours.reduce((n, c) => n + c[1], 0), rep.byDay.find(r => r.key === d.day).total);
   const sale = rep.byAccount.find(r => r.key === '1');
   assert.equal(sale.label, 'Sale');
   assert.equal(sale.cidBlocked, 1);

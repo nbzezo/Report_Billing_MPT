@@ -69,6 +69,23 @@ try{
  assert(charts>=8,'paired columns, paired rates, delta rates, trends and contribution SVG charts');
  assert(snapshot.includes('thanh ngang đôi')&&snapshot.includes('Mức thay đổi tỷ lệ (điểm phần trăm)'),'new rate charts present');
  assert(!snapshot.includes('NaN')&&!snapshot.includes('Infinity'),'finite SVG and table numbers');
+ // Chân dung từng ngày: mỗi ngày có dữ liệu một mục riêng, liên kết ngày trỏ đúng mục, tổng theo giờ khớp tổng ngày.
+ const daily=await page.evaluate(()=>{
+  const doc=new DOMParser().parseFromString(opsReportSnapshot.html,'text/html');
+  const sections=[...doc.querySelectorAll('section[id^="sec-day-"]')];
+  const int=t=>Number(String(t).replace(/[^0-9]/g,''));
+  return {part:[...doc.querySelectorAll('.part')].some(h=>h.textContent.includes('Chân dung vận hành từng ngày')),
+   days:sections.length,
+   links:[...doc.querySelectorAll('.day-nav a')].map(a=>!!doc.querySelector(a.getAttribute('href'))),
+   sums:sections.map(s=>{const total=int(s.querySelector('.kpis strong').textContent);
+    const h3=[...s.querySelectorAll('h3')].find(h=>h.textContent==='Theo giờ');
+    const rows=[...h3.nextElementSibling.querySelectorAll('tbody tr')].map(tr=>int(tr.children[1].textContent));
+    return [total,rows.reduce((a,b)=>a+b,0),s.querySelectorAll('.kpis div').length,s.querySelectorAll('.chart svg').length];})};
+ });
+ assert(daily.part&&daily.days>=2,'daily portrait part with one section per day');
+ assert(daily.links.length===daily.days&&daily.links.every(Boolean),'day links resolve');
+ assert(daily.sums.every(([total,hours,kpis,charts])=>total>0&&total===hours&&kpis===8&&charts>=1),'hourly rows add up to the day total: '+JSON.stringify(daily.sums));
+ await page.frameLocator('#opsPreview').locator('section[id^="sec-day-"]').first().screenshot({path:'.cache/operations-daily.png'});
  assert((await page.frameLocator('#opsPreview').locator('.comparison-chart svg').count())===charts,'all charts use standalone SVG');
  assert(snapshot.includes('2026-10-01')&&snapshot.includes('2026-10-07'),'actual aligned dates in data tables');
  await page.frameLocator('#opsPreview').locator('h2').filter({hasText:'Đánh giá biến động'}).scrollIntoViewIfNeeded();
