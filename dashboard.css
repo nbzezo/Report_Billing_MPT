@@ -2772,7 +2772,7 @@ body.adw .cid-prefix-settings-table [data-cid-group-name]{min-width:120px}
 body.adw .cid-prefix-settings-table [data-cid-group-prefixes]{min-width:220px}
 
 /* Báo cáo được tạo theo yêu cầu, xem lại trước khi xuất. */
-.ops-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.ops-controls label{display:flex;flex-direction:column;gap:5px}#opsPreview{width:100%;height:75vh;min-height:480px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.ops-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.ops-controls label{display:flex;flex-direction:column;gap:5px}:is(#opsPreview,#ops2Preview){width:100%;height:75vh;min-height:480px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
 
 /* Các điều khiển báo cáo dùng chung chiều cao, kể cả input ngày trên Windows. */
 #operations_panel .ops-controls{display:grid;grid-template-columns:minmax(260px,1fr);gap:16px;align-items:end}
@@ -2795,9 +2795,9 @@ body.adw .cid-prefix-settings-table [data-cid-group-prefixes]{min-width:220px}
 #operations_panel [aria-invalid=true]{border:2px solid var(--error)}
 #operations_panel .ops-form-error{padding:12px 16px;border:1px solid var(--error);border-left-width:4px;border-radius:6px;color:var(--text);background:var(--surface-2);line-height:1.6}
 #opsReviewStatus{color:var(--text-2);line-height:1.6;overflow-wrap:anywhere}
-#opsPreview{box-sizing:border-box;max-width:100%}
+:is(#opsPreview,#ops2Preview){box-sizing:border-box;max-width:100%}
 @media(max-width:1100px){#operations_panel .ops-actions{grid-template-columns:repeat(3,minmax(0,1fr))}#operations_panel .ops-actions>label{grid-column:1/-1;max-width:none}}
-@media(max-width:600px){#operations_panel .ops-actions{grid-template-columns:1fr}#operations_panel .ops-controls :is(input,select,button){height:44px;min-height:44px;max-height:none}#opsPreview{height:75vh;min-height:360px}}
+@media(max-width:600px){#operations_panel .ops-actions{grid-template-columns:1fr}#operations_panel .ops-controls :is(input,select,button){height:44px;min-height:44px;max-height:none}:is(#opsPreview,#ops2Preview){height:75vh;min-height:360px}}
 
 #operations_panel .ops-form-error a{color:var(--text);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:4px 0}
 
