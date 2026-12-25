@@ -184,10 +184,10 @@ fn scan_records<T>(body: &str, min_parts: usize, mut emit: impl FnMut(&[&str]) -
         }
         last_cell = Some(cell.clone());
         let parts: Vec<&str> = cell[1..].splitn(min_parts.max(1), '|').collect();
-        if parts.len() >= min_parts {
-            if let Some(v) = emit(&parts) {
-                out.push(v);
-            }
+        if parts.len() >= min_parts
+            && let Some(v) = emit(&parts)
+        {
+            out.push(v);
         }
     }
     out
@@ -540,7 +540,7 @@ pub async fn collect_window_csv(
     chunk: usize,
     delay_ms: u64,
 ) -> Result<Vec<u8>, String> {
-    let key_chunk = chunk.max(KEY_CHUNK).min(KEY_MAX);
+    let key_chunk = chunk.clamp(KEY_CHUNK, KEY_MAX);
     let mut pager = KeyPager::new(routing_id, account_id, from, to, key_chunk, KEY_MAX)?;
     let t0 = std::time::Instant::now();
     let tl = std::time::Instant::now();
@@ -648,7 +648,7 @@ mod tests {
         rows: Vec<(String, usize)>, // (start_stamp, id)
     }
     impl MockDb {
-        fn field<'a>(payload: &'a str, pat: &str) -> Option<String> {
+        fn field(payload: &str, pat: &str) -> Option<String> {
             payload
                 .split_once(pat)
                 .map(|(_, t)| t.split('\'').next().unwrap_or("").to_string())
@@ -680,7 +680,7 @@ mod tests {
             let mut rows: Vec<&(String, usize)> = self
                 .rows
                 .iter()
-                .filter(|(ts, _)| lower.as_deref().map_or(true, |lo| ts.as_str() >= lo))
+                .filter(|(ts, _)| lower.as_deref().is_none_or(|lo| ts.as_str() >= lo))
                 .filter(|(ts, _)| match &cursor {
                     Some(("<=", c)) => ts <= c,
                     Some((_, c)) => ts < c,
@@ -802,10 +802,10 @@ mod tests {
 
     #[test]
     fn csv_header_maps_to_ingest_aliases_with_account_id() {
-        let body = tbody(&[format!(
+        let body = tbody(&[
             "r42|ACME|0901234567|02839001234|Outbound|2026-12-11 10:03:17|2026-12-11 10:03:20|\
              2026-12-11 10:04:00|43|40|NORMAL_CLEARING|rawresult|84312|gw"
-        )]);
+        .to_string()]);
         let csv = rows_to_csv("154", &parse_rows(&body));
         let text = String::from_utf8(csv).unwrap();
         assert!(text.starts_with(
