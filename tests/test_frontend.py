@@ -1009,7 +1009,8 @@ class CuratedReportDefaultsTests(unittest.TestCase):
     HTML = (ROOT / "V2_0_Call_Dashboard_MPT.html").read_text(encoding="utf-8")
 
     def test_default_report_sets_stay_within_six_cards(self):
-        for token in ("quality:{ primary:4", "time:{ primary:4", "advanced:{ primary:4", "diag:{ primary:4",
+        # Tab Chất lượng kết nối hiện đủ 13 báo cáo, chia 4 nhóm có lối tắt ở đầu tab.
+        for token in ("quality:{ primary:13", "time:{ primary:4", "advanced:{ primary:4", "diag:{ primary:4",
                       "cid:{ primary:6", "billing:{ primary:4"):
             self.assertIn(token, self.HTML)
         self.assertIn("Hiển thị thêm ${secondary} báo cáo", self.HTML)

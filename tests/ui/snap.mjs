@@ -220,7 +220,9 @@ try {
           toggle: document.querySelector(`#reportMore_${tabName} button`)?.textContent || '',
         };
       }, tab);
-      if (defaultReportState && defaultReportState.visible.length > 6) throw new Error(`${tab} đang mở quá 6 báo cáo: ${defaultReportState.visible.join(', ')}`);
+      // Chất lượng kết nối hiện đủ 13 báo cáo theo 4 nhóm; các tab khác tối đa 6.
+      const reportLimit = tab === 'quality' ? 13 : 6;
+      if (defaultReportState && defaultReportState.visible.length > reportLimit) throw new Error(`${tab} đang mở quá ${reportLimit} báo cáo: ${defaultReportState.visible.join(', ')}`);
       if (defaultReportState && !defaultReportState.expanded && defaultReportState.toggle && !defaultReportState.toggle.startsWith('Hiển thị thêm ')) throw new Error(`${tab} chưa dùng nhãn progressive disclosure mới: ${defaultReportState.toggle}`);
       if (tab === 'cid') {
         if (!(await page.locator('#cidGroupEmpty').isVisible())) throw new Error('CID chưa gom trạng thái rỗng thành một card cấp nhóm.');

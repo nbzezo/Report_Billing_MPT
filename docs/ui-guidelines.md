@@ -18,6 +18,7 @@ Tài liệu này là điểm tham chiếu ngắn cho mọi thay đổi UI sau đ
 - Một màn hình chỉ có một hành động chính nổi bật. Trên Dashboard đó là **Cập nhật**.
 - Bộ lọc thường dùng nằm trên thanh lọc; bộ lọc ít dùng nằm trong **Bộ lọc khác**. Bộ lọc đã áp dụng phải hiện thành chip và có thể xóa.
 - Mỗi tab mở mặc định 4–6 báo cáo quyết định. Phần còn lại dùng `report-more-toggle` với nhãn **Hiển thị thêm N báo cáo**.
+- Ngoại lệ: tab **Chất lượng kết nối** hiện đủ 13 báo cáo, chia 4 nhóm (`ADVANCED_TIER_GROUPS`, `tab:'quality'`) có lối tắt ở đầu tab. Phạm vi dữ liệu ghi một lần ở đầu tab; đầu thẻ (`quality-card`) chỉ có câu hỏi và một câu phụ (`setReportSub`); Cách đọc, bảng số liệu, CSV, PNG, Chú giải nằm trong nút "…". Biểu đồ đặt chiều cao tối thiểu bằng `plotBaseHeight`, thẻ cùng hàng tự cao bằng nhau và nối liền.
 - Card báo cáo dùng tiêu đề là câu hỏi/kết luận ngắn và dòng phụ `ngày · số cuộc gọi`. Card rỗng phải nêu nguyên nhân và hành động tiếp theo.
 - Nút hành động chính và các nút mở bộ lọc có biểu tượng: thêm class `btn-ico` (hoặc `btn-ico-inline` khi nhãn cần cắt bằng `text-overflow`) rồi khai báo `--btn-ico` trong `dashboard.css`. Icon vẽ bằng `mask` + `currentColor` nên nhãn do JS đặt lại bằng `textContent` không xóa mất icon.
 - Khối chủ đề `body.adw:not(.dark)` có độ ưu tiên cao hơn phần Responsive. Khi đổi kích thước theo breakpoint, khai báo lại ở cuối `dashboard.css`, nếu không breakpoint sẽ bị chủ đề ghi đè.

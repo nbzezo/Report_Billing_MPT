@@ -99,8 +99,13 @@ try {
   // Chú giải (giai đoạn 2): nút trên card mở đúng mục; KPI (i) lấy cùng định nghĩa; không còn "kết nối trừ lỗi".
   // Card gauge mặc định thu gọn: bấm bằng DOM; nút trên card đang hiện thì phải thấy được.
   await page.evaluate(() => showTab('quality'));
+  // Tab Chất lượng kết nối để Chú giải trong nút "…" của thẻ.
+  await page.click('[aria-controls="cardMenu_chart_stack_prefix_pct"]');
   await page.waitForSelector('[data-glossary-card="chart_stack_prefix_pct"]', { state:'visible', timeout:15000 }).catch(() => {});
   const visibleBtn = await page.isVisible('[data-glossary-card="chart_stack_prefix_pct"]');
+  await page.keyboard.press('Escape');
+  const menuClosed = await page.evaluate(() => document.getElementById('cardMenu_chart_stack_prefix_pct').hidden
+    && document.activeElement?.getAttribute('aria-controls') === 'cardMenu_chart_stack_prefix_pct');
   await page.evaluate(() => document.querySelector('[data-glossary-card="chart_answer_gauge"]').click());
   await page.waitForFunction(() => document.getElementById('glossaryDialog')?.open);
   const g = await page.evaluate(() => {
@@ -119,6 +124,25 @@ try {
   check('KPI (i) theo chú giải', g.kpiTip.startsWith('Nghe máy / (Nghe máy + Không nghe)'), g.kpiTip);
   check('bỏ kết nối trừ lỗi', g.noExcl, g.noExcl);
   check('mọi card biểu đồ có nút chú giải', g.buttons >= 20 && visibleBtn, { buttons: g.buttons, visibleBtn });
+  check('Esc đóng nút "…" và trả tiêu điểm', menuClosed, menuClosed);
+
+  // Tab Chất lượng kết nối: đủ 13 báo cáo trong 4 nhóm, đúng thứ tự, thẻ cùng hàng nối liền; phạm vi ghi ở đầu tab.
+  const quality = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#reportGrid > .card[data-tab="quality"]')].filter(c => c.offsetParent);
+    const groupIds = ADVANCED_TIER_GROUPS.filter(g => g.tab === 'quality').slice(1).map(g => g.id);
+    return {
+      order: cards.filter(c => c.classList.contains('quality-card')).map(c => c.id.replace(/^report_/, '')),
+      groups: cards.filter(c => groupIds.includes(c.id)).length,
+      nav: [...document.querySelectorAll('.tier-nav button')].map(b => b.textContent.replace(/\s+/g, ' ')),
+      scope: document.querySelector('#advancedGroupQuality .tier-sub').textContent,
+      gaps: cards.filter(c => c.classList.contains('row-end')).map(c => Math.round(c.getBoundingClientRect().left - c.previousElementSibling.getBoundingClientRect().right)),
+      noMenu: cards.filter(c => c.classList.contains('quality-card') && !c.querySelector(':scope > .card-menu .report-csv-btn')).map(c => c.id),
+    };
+  });
+  check('tab Chất lượng kết nối đủ 13 báo cáo, 4 nhóm', quality.order.length === 13 && quality.groups === 4
+    && quality.order[0] === 'chart_stack_prefix_pct' && quality.order.at(-1) === 'chart_avgdur_vs_rate' && !quality.noMenu.length, quality);
+  check('lối tắt và phạm vi đầu tab', quality.nav.join() === 'Kết nối 2,Nguyên nhân lỗi 5,Số đích 3,Thời lượng 3' && /tài khoản.*13 báo cáo/.test(quality.scope), quality);
+  check('thẻ cùng hàng nối liền', quality.gaps.length === 5 && quality.gaps.every(gap => gap === 0), quality.gaps);
 
   // Giai đoạn 3: mỗi card đọc độc lập — có Cách đọc, nút Chú giải, Tải CSV ở bảng số liệu; tiêu đề không còn mã/thuật ngữ nội bộ.
   // Mã đầu số gốc (_092, vbn_vt…) được phép: người dùng muốn giữ mã như bản cũ (08/12).
@@ -138,7 +162,7 @@ try {
         const h = c.querySelector('h2, h3'); if (!h || h.closest('.report-statistics, .table-card-body')) return false;
         return [...c.querySelectorAll('.report-howto, .report-scope-subtitle')].some(m => !m.closest('.report-foot') && (m.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING));
       }).map(c => c.id),
-      badFoot: cards.filter(c => c.classList.contains('chart-report-card') && !c.querySelector(':scope > .report-foot > .report-howto + .glossary-link')).map(c => c.id),
+      badFoot: cards.filter(c => c.classList.contains('chart-report-card') && !c.querySelector(':scope > .report-foot > .report-howto + .glossary-link, :scope.quality-card > .card-menu > .report-howto + .card-menu-items > .glossary-link')).map(c => c.id),
       noGlossary: cards.filter(c => !c.querySelector('[data-glossary-card]')).map(c => c.id),
       noCsv: cards.filter(c => (c.querySelector('.report-statistics') || c.querySelector('table')) && !c.querySelector('.report-csv-btn, #retryExportCsv')).map(c => c.id),
       badTitles: Object.entries(REPORT_CARD_TITLES).filter(([, v]) => BAN.test(v)),
@@ -184,6 +208,8 @@ try {
   check('tìm báo cáo không lộ card nội bộ', !cv.finderGateway.length, cv.finderGateway);
   check('bật/tắt chế độ khách hàng', cv.menu === 'Xem đầy đủ báo cáo' && cv.restored === cv.full && cv.saved === 'full', cv);
   const csv = await page.evaluate(() => reportCardCsv(document.getElementById('chart_stack_prefix_pct').closest('.card')));
+  const lists = await page.evaluate(() => reportCardCsv(document.getElementById('table_top_dest')));
+  check('CSV số đích gồm tên danh sách', lists.startsWith('Danh sách,Số đích,Tổng cuộc') && /\nBị gọi nhiều nhất,/.test(lists), lists.slice(0, 160));
   check('Tải CSV xuất đủ cột', csv.startsWith('Chuỗi số liệu,Danh mục / Thời điểm,Giá trị') && csv.split('\n').length > 1, csv.slice(0, 120));
 
   check('telco', JSON.stringify(r.telco) === JSON.stringify(['Other','Other','MOBI','MOBI','VIETTEL','VINA']), r.telco);

@@ -813,40 +813,37 @@ function updateRN_CF_KPIs(rows){
       </details>
     </div>
     <div id="chart_caller_participation_heatmap" class="card large" data-tab="time" draggable="true"></div>
-    <div id="table_hangup_breakdown" class="card full" data-tab="quality" draggable="true">
-      <h3 class="u-inline-02aaf7e0">Nguyên nhân kết thúc nổi bật theo nhà mạng / đầu số</h3>
-      <div class="muted">Bảng truy vết nguyên nhân lỗi theo nguyên nhân kết thúc, nhà mạng và đầu số gọi ra.</div>
-      <table class="u-inline-0e3249a7" id="hangupBreakdownTable">
-        <thead><tr>
-          <th class="u-inline-30130854">Mã kết thúc</th>
-          <th class="u-inline-30130854">SIP</th>
-          <th class="u-inline-30130854">Ý nghĩa</th>
-          <th class="u-inline-30130854">Nhà mạng</th>
-          <th class="u-inline-30130854">Đầu số</th>
-          <th class="u-inline-1fb56c0e">Số cuộc Fail</th>
-          <th class="u-inline-1fb56c0e">% trong tổng Fail</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
+    <div id="table_hangup_breakdown" class="card" data-tab="quality" draggable="true">
+      <h3>Nguyên nhân kết thúc nổi bật theo nhà mạng / đầu số</h3>
+      <div class="report-scroll" tabindex="0" role="region" aria-label="Nguyên nhân kết thúc theo nhà mạng và đầu số, cuộn ngang để xem thêm cột">
+        <table class="overview-hotspot-table" id="hangupBreakdownTable">
+          <thead><tr>
+            <th scope="col" data-csv='["Mã kết thúc","SIP","Ý nghĩa"]'>Nguyên nhân</th>
+            <th scope="col">Nhà mạng</th>
+            <th scope="col">Đầu số</th>
+            <th scope="col" class="num">Số cuộc</th>
+            <th scope="col" class="num" data-csv='["% trong tổng Lỗi"]' title="% trong tổng số cuộc Lỗi">Tỷ lệ</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </div>
     <div id="table_fail_reason" class="card full" data-tab="quality" draggable="true">
-      <h3 class="u-inline-02aaf7e0">Thống kê lý do Fail</h3>
-      <div class="muted">Gộp theo nguyên nhân kết thúc cho các cuộc bị xếp nhóm Lỗi. Cột “Nhánh phân loại” cho biết cuộc rơi vào Fail vì <b>nguyên nhân mạng / định tuyến</b> (<code>hangup_cause</code> thuộc <code>Fail_Hangup_cause</code>) hay chỉ vì <b>suy đoán <code>duration = 0</code></b> (không có thông tin nào khác). Cột SIP theo bảng mã FreeSWITCH; nhà mạng trả mã khác vẫn có thể ra cùng nguyên nhân.</div>
-      <div id="failReasonSummary" class="muted u-inline-fe7b4979"></div>
-      <table class="u-inline-0e3249a7" id="failReasonTable">
-        <thead><tr>
-          <th class="u-inline-30130854">Mã kết thúc</th>
-          <th class="u-inline-30130854">SIP</th>
-          <th class="u-inline-30130854">Ý nghĩa</th>
-          <th class="u-inline-30130854">Nhánh phân loại</th>
-          <th class="u-inline-1fb56c0e">Số cuộc Fail</th>
-          <th class="u-inline-1fb56c0e">% trong tổng Fail</th>
-          <th class="u-inline-1fb56c0e">% trên tổng lượt gọi</th>
-          <th class="u-inline-1fb56c0e">Số account</th>
-          <th class="u-inline-1fb56c0e">Số đích</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
+      <h3>Thống kê lý do Fail</h3>
+      <div class="report-scroll" tabindex="0" role="region" aria-label="Nguyên nhân cuộc gọi lỗi kỹ thuật, cuộn ngang để xem thêm cột">
+        <table class="overview-hotspot-table" id="failReasonTable">
+          <thead><tr>
+            <th scope="col" data-csv='["Mã kết thúc","SIP","Ý nghĩa"]'>Nguyên nhân</th>
+            <th scope="col">Nhánh phân loại</th>
+            <th scope="col" class="num">Số cuộc</th>
+            <th scope="col" class="num">% trong tổng Lỗi</th>
+            <th scope="col" class="num">% trên tổng lượt gọi</th>
+            <th scope="col" class="num">Tài khoản</th>
+            <th scope="col" class="num">Số đích</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </div>
     <div id="chart_minutes_account" class="card small" data-tab="overview" draggable="true"></div>
     <div id="chart_compare_timeline" class="card small" data-tab="time" draggable="true"></div>
@@ -907,21 +904,41 @@ function updateRN_CF_KPIs(rows){
 
 <!-- Bảng tổng hợp Top số đích (gộp 2 tiêu chí) -->
 <div id="table_top_dest" class="card full" data-tab="quality" draggable="true">
-  <h3 class="u-inline-02aaf7e0">Số đích bất thường nổi bật</h3>
-  <div class="muted">Gồm 2 tiêu chí: (1) bị gọi nhiều nhất, (2) tỷ lệ Fail cao nhất với ngưỡng tối thiểu cuộc gọi.</div>
-  <table class="u-inline-0e3249a7" id="topDestTable">
-    <thead>
-      <tr>
-        <th class="u-inline-30130854">Số đích</th>
-        <th class="u-inline-1fb56c0e">Tổng cuộc</th>
-        <th class="u-inline-1fb56c0e">Nghe máy</th>
-        <th class="u-inline-1fb56c0e">Không nghe</th>
-        <th class="u-inline-1fb56c0e">Lỗi</th>
-        <th class="u-inline-1fb56c0e">Tỷ lệ lỗi</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+  <h3>Số đích bất thường nổi bật</h3>
+  <div class="report-lists">
+    <section>
+      <h4>Bị gọi nhiều nhất</h4>
+      <div class="report-scroll" tabindex="0" role="region" aria-label="Bị gọi nhiều nhất, cuộn ngang để xem thêm cột">
+      <table class="overview-hotspot-table" id="topDestTable" data-csv-list="Bị gọi nhiều nhất">
+        <thead><tr>
+          <th scope="col">Số đích</th>
+          <th scope="col" class="num">Tổng cuộc</th>
+          <th scope="col" class="num">Nghe máy</th>
+          <th scope="col" class="num">Không nghe</th>
+          <th scope="col" class="num">Lỗi</th>
+          <th scope="col" class="num">Tỷ lệ lỗi</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+    </section>
+    <section>
+      <h4>Tỷ lệ lỗi cao nhất</h4>
+      <div class="report-scroll" tabindex="0" role="region" aria-label="Tỷ lệ lỗi cao nhất, cuộn ngang để xem thêm cột">
+      <table class="overview-hotspot-table" id="topDestFailTable" data-csv-list="Tỷ lệ lỗi cao nhất">
+        <thead><tr>
+          <th scope="col">Số đích</th>
+          <th scope="col" class="num">Tổng cuộc</th>
+          <th scope="col" class="num">Nghe máy</th>
+          <th scope="col" class="num">Không nghe</th>
+          <th scope="col" class="num">Lỗi</th>
+          <th scope="col" class="num">Tỷ lệ lỗi</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+    </section>
+  </div>
 </div>
 
     <!-- ===== [NEW] ADVANCED REPORTS (8 đề xuất) ===== -->
@@ -1778,19 +1795,23 @@ function plotFailStreakDistribution(rows, colors){
     const n = atLeast.get(k) - (atLeast.get(k+1)||0);
     if(n > 0){ lengths.push(k); streaks.push(n); }
   });
+  // Có chuỗi rất dài thì trục số để trống gần hết: chỉ vẽ các độ dài có xảy ra, mỗi độ dài một cột.
+  const longest = lengths[lengths.length-1], labeled = lengths.length <= 25, sparse = longest > 20 && labeled;
+  setReportSub(elId, 'Số chuỗi theo độ dài chuỗi (cuộc lỗi liên tiếp).' + (sparse ? ' Chỉ vẽ các độ dài có xảy ra.' : ''));
   const data = [{
-    x: lengths, y: streaks,
-    type: 'bar',
+    x: sparse ? lengths.map(String) : lengths, y: streaks, name:'Số chuỗi',
+    type: 'bar', width: lengths.map(()=>0.62),
+    text: streaks.map(n=> UIFormat.int(n)), textposition: labeled ? 'outside' : 'none', cliponaxis:false,
     marker:{ color: (colors && colors.Fail) || CHART_SEMANTIC.Fail },
     hovertemplate: 'Chuỗi dài %{x} cuộc lỗi liên tiếp<br>Số chuỗi: %{y}<extra></extra>'
   }];
-  const layout = {
-    title: 'Phân phối độ dài chuỗi cuộc gọi lỗi liên tiếp',
-    height: 360,
-    xaxis:{ title: 'Độ dài chuỗi (số cuộc lỗi liên tiếp)', dtick: lengths.length <= 20 ? 1 : undefined },
-    yaxis:{ title: 'Số chuỗi' }
-  };
-  Plotly.react(elId, data, layout, {responsive:true});
+  Plotly.react(elId, data, {
+    title: 'Phân phối độ dài chuỗi cuộc gọi lỗi liên tiếp', showlegend:false,
+    height: plotBaseHeight(elId, 260),
+    margin:{l:labeled ? 0 : 48,r:0,t:24,b:28},
+    xaxis:{ ...(sparse ? {type:'category'} : {range:[0.4, Math.max(8, longest)+0.6], dtick: longest <= 20 ? 1 : undefined}), showgrid:false, zeroline:false, showline:true, fixedrange:true },
+    yaxis:{ visible:!labeled, rangemode:'tozero', fixedrange:true }
+  }, QUALITY_PLOT_CONFIG);
 }
 
 // ===== 1b) Fail Streak — Timeline (max CF per account per 30-min bucket) =====
@@ -1811,29 +1832,57 @@ function plotFailStreakTimeline(rows, colors){
     }
   });
   const entries = Object.values(buckets);
-  if(!entries.length) return showNoData(elId, 'Không có dữ liệu call_fail');
+  if(!entries.length) return showNoData(elId, 'Không có chuỗi cuộc gọi lỗi liên tiếp');
 
-  const accSet = Array.from(new Set(entries.map(e=>e.acc))).sort();
-  const palette = (colors && colors.Palette) ? colors.Palette : CHART_CATEGORY_COLORS;
-  const traces = accSet.map((acc, i)=>{
+  // Mỗi tài khoản một hàng, cùng thang đo. Quá 10 tài khoản thì chỉ vẽ 10 tài khoản có chuỗi dài nhất;
+  // các tài khoản còn lại vẫn nằm trong Bảng số liệu và CSV.
+  const LANES = 10, LONG = 5;
+  const nameOf = acc=> (typeof getAccountNameForId==='function' && getAccountNameForId(acc)) || acc;
+  const accounts = Array.from(new Set(entries.map(e=>e.acc))).sort().map(acc=>{
     const pts = entries.filter(e=>e.acc===acc).sort((a,b)=>a.t-b.t);
+    return {acc, name:nameOf(acc), pts, peak:pts.reduce((m,p)=> p.cf>m.cf ? p : m)};
+  });
+  const lanes = new Set(accounts.slice().sort((a,b)=> b.peak.cf-a.peak.cf).slice(0,LANES));
+  const shown = accounts.filter(a=> lanes.has(a)), n = shown.length;
+  const DAY = 86400000, times = entries.map(e=> +e.t);
+  const first = new Date(Math.min(...times)), last = new Date(Math.max(...times));
+  first.setHours(0,0,0,0); last.setHours(24,0,0,0);
+  const days = Math.max(1, Math.round((last-first)/DAY));
+  const top = Math.max(...shown.map(a=> a.peak.cf));
+  const color = (colors && colors.Fail) || CHART_SEMANTIC.Fail, faint = withAlpha(color, 0.45);
+  const floor = i=> 1-(i+1)/n; // chân hàng thứ i, tính từ trên xuống
+  const layout = {
+    title: 'Chuỗi lỗi liên tiếp dài nhất theo tài khoản (mỗi 30 phút)', showlegend:false, barmode:'overlay', hovermode:'closest',
+    height: plotBaseHeight(elId, Math.max(260, n*36+30)),
+    xaxis:{ type:'date', range:[first, last], anchor:'free', position:0, showgrid:false, showline:false, zeroline:false, fixedrange:true,
+      tickformat: days>1 ? '%d/%m' : '%H:%M', ...(days>1 && days<=10 ? {dtick:DAY} : {nticks:8}), ...(days>1 ? {ticklabelmode:'period'} : {}) },
+    shapes:[], annotations:[]
+  };
+  const label = name=> reportTableEscape(name.length>22 ? name.slice(0,21)+'…' : name);
+  layout.margin = {l:Math.min(170, Math.max(...shown.map(a=> label(a.name).length))*6.8+14), r:4, t:8, b:28};
+  const traces = accounts.map(a=>{
+    const i = shown.indexOf(a), axis = i>0 ? `y${i+1}` : 'y';
+    if(i>=0){
+      layout[`yaxis${i>0?i+1:''}`] = {...HIDDEN_AXIS, domain:[floor(i), floor(i)+0.86/n], range:[0, top*1.05], anchor:'x'};
+      layout.shapes.push({type:'line', xref:'paper', yref:'paper', x0:0, x1:1, y0:floor(i), y1:floor(i), line:{color:uiColor('--border'), width:1}});
+      layout.annotations.push({xref:'paper', yref:'paper', x:0, y:floor(i), xanchor:'right', yanchor:'bottom', xshift:-10, showarrow:false, text:label(a.name), font:{size:12}});
+      if(a.peak.cf>=LONG){
+        const near = days*DAY/18; // khoảng bề ngang của nhãn
+        const busy = side=> a.pts.some(p=>{ const d=(p.t-a.peak.t)*side; return d>0 && d<near && p.cf>top*0.35; });
+        const right = busy(-1) && !busy(1) && last-a.peak.t>near;
+        layout.annotations.push({x:a.peak.t, y:a.peak.cf, yref:axis, xanchor:right?'left':'right', yanchor:'top', xshift:right?4:-4, yshift:4, showarrow:false, text:`<b>${a.peak.cf}</b>`, font:{size:12}});
+      }
+    }
     return {
-      x: pts.map(p=>p.t),
-      y: pts.map(p=>p.cf),
-      type:'scatter', mode:'lines+markers',
-      name: (typeof getAccountNameForId==='function') ? getAccountNameForId(acc) : acc,
-      line:{ width:2, color: categoryColor(acc, palette) },
-      marker:{ size:5 },
-      hovertemplate: '%{x|%Y-%m-%d %H:%M}<br>Chuỗi lỗi dài nhất: %{y}<extra></extra>'
+      x: a.pts.map(p=>p.t), y: a.pts.map(p=>p.cf), type:'bar', name:a.name, yaxis:axis, visible:i>=0,
+      width: a.pts.map(()=> Math.max(1800000, days*DAY/110)), // vạch 30 phút quá mảnh khi xem nhiều ngày
+      marker:{ color: a.pts.map(p=> p.cf>=LONG ? color : faint) },
+      hovertemplate: `<b>${reportTableEscape(a.name)}</b><br>%{x|%d/%m %H:%M}<br>Chuỗi lỗi dài nhất: %{y}<extra></extra>`
     };
   });
-  Plotly.react(elId, traces, {
-    title: 'Chuỗi lỗi liên tiếp dài nhất theo tài khoản (mỗi 30 phút)',
-    height: 360,
-    xaxis:{ title:'Thời gian', type:'date' },
-    yaxis:{ title:'Chuỗi lỗi dài nhất', rangemode:'tozero' },
-    legend:{ orientation:'h', y:-0.2 }
-  }, {responsive:true});
+  setReportSub(elId, 'Chuỗi dài nhất mỗi 30 phút theo tài khoản; vạch càng cao chuỗi càng dài.'
+    + (accounts.length>n ? ` Đang hiện ${n} / ${accounts.length} tài khoản có chuỗi dài nhất.` : ''));
+  Plotly.react(elId, traces, layout, QUALITY_PLOT_CONFIG);
 }
 
 // ===== 2) Hangup Cause × Telco Heatmap =====
@@ -1851,8 +1900,10 @@ function plotHangupHeatmap(rows){
     const k = cause + '||' + telco;
     map[k] = (map[k]||0) + n;
   });
-  const causes = Array.from(causeSet).sort();
-  const telcos = Array.from(telcoTotals.keys()).sort();
+  // Nguyên nhân và nhà mạng nhiều cuộc lỗi nhất đứng trước.
+  const causeTotal = c=> Array.from(telcoTotals.keys()).reduce((sum,t)=> sum + (map[c+'||'+t]||0), 0);
+  const causes = Array.from(causeSet).sort((a,b)=> causeTotal(b)-causeTotal(a) || (a<b?-1:1));
+  const telcos = Array.from(telcoTotals.keys()).sort((a,b)=> telcoTotals.get(b)-telcoTotals.get(a) || (a<b?-1:1));
   if(!causes.length || !telcos.length) return showNoData(elId, 'Không có cuộc gọi lỗi trong phạm vi lọc');
 
   // Màu = % trong số cuộc lỗi của từng nhà mạng, để so được nhà mạng lớn với nhà mạng nhỏ.
@@ -1860,23 +1911,26 @@ function plotHangupHeatmap(rows){
   const z = counts.map(row=> row.map((n,j)=> +(n / telcoTotals.get(telcos[j]) * 100).toFixed(1)));
   // Thang từ 0 tới giá trị lớn nhất (làm tròn lên 10): ô không cùng một sắc đỏ, mà 0 vẫn là nhạt nhất.
   const zTop = Math.max(10, Math.ceil(Math.max(...z.flat()) / 10) * 10);
+  const labels = causes.map(hangupLabel);
   const data = [{
-    z, x: telcos, y: causes.map(hangupLabel), customdata: counts.map((row,i)=> row.map(n=>[n, causes[i]])),
-    type: 'heatmap',
-    colorscale: CHART_SCALES.fail,
-    zmin: 0, zmax: zTop,
-    texttemplate: '%{z:.0f}%',
-    colorbar:{ title:'% lỗi', ticksuffix:'%' },
+    z, x: telcos, y: labels, customdata: counts.map((row,i)=> row.map(n=>[UIFormat.int(n), causes[i]])),
+    type: 'heatmap', name:'% số cuộc lỗi của nhà mạng',
+    colorscale: [[0,withAlpha(CHART_SEMANTIC.Fail,0.03)],[1,withAlpha(CHART_SEMANTIC.Fail,0.5)]],
+    zmin: 0, zmax: zTop, showscale:false, xgap:3, ygap:3,
+    texttemplate: '%{z:.0f}%', textfont:{color:uiColor('--text'), size:13},
     hovertemplate: 'Nhà mạng: %{x}<br>Nguyên nhân: %{y} (%{customdata[1]})<br>%{customdata[0]} cuộc · %{z}% số cuộc lỗi của nhà mạng<extra></extra>'
   }];
-  const layout = {
+  const axis = {type:'category', automargin:true, showgrid:false, zeroline:false, showline:false, fixedrange:true, tickmode:'array', ticks:''};
+  // Cột hẹp hơn tên nhà mạng thì viết nghiêng một dòng để không chồng nhau.
+  const cramped = ((plotWidthAware(elId, ()=> plotHangupHeatmap(dashState.filtered))||520)-165)/telcos.length < 76;
+  Plotly.react(elId, data, {
     title: 'Nguyên nhân lỗi × Nhà mạng (% số cuộc lỗi của từng nhà mạng)',
-    height: Math.max(400, causes.length * 22 + 120),
-    xaxis:{ title:'Nhà mạng', automargin:true },
-    yaxis:{ automargin:true },
-    margin:{ l:30, r:30, t:60, b:80 }
-  };
-  Plotly.react(elId, data, layout, {responsive:true});
+    height: plotBaseHeight(elId, causes.length*(causes.length>8 ? 40 : 44) + 48),
+    margin:{ l:8, r:0, t:44, b:0 }, plot_bgcolor:'rgba(0,0,0,0)',
+    xaxis:{ ...axis, side:'top', tickvals:telcos, tickfont:{size:12, color:uiColor('--text-2')}, tickangle:cramped ? -35 : 0,
+      ticktext:telcos.map(t=> `${cramped ? t+' ·' : wrapLabel(t,12)+'<br>'}${cramped ? ' ' : ''}${UIFormat.int(telcoTotals.get(t))} lỗi`) },
+    yaxis:{ ...axis, autorange:'reversed', tickvals:labels, ticktext:labels.map(l=> wrapLabel(l,24)+' ') }
+  }, QUALITY_PLOT_CONFIG);
 }
 
 // ===== 3a) Short Call Rate — by threshold =====
@@ -2448,34 +2502,23 @@ document.getElementById('retryExportCsv')?.addEventListener('click',exportRetryC
 // computeTopDest -> dashboard-core.js
 
 function renderTopDestTable(rows, topN=10, minCallsForFail=5){
-  const tblId = 'topDestTable';
-  const data = cubeVal('topDest', ()=>computeTopDest(rows));
-  const tbody = document.querySelector('#'+tblId+' tbody');
-  if(!tbody) return;
-  tbody.innerHTML = '';
-  if(!data.length) return;
-
+  const data = cubeVal('topDest', ()=>computeTopDest(rows)) || [];
   const byCalls = data.slice().sort((a,b)=> b.total - a.total).slice(0, topN);
-  const cand = data.filter(x=> x.total >= minCallsForFail);
-  const byFailPct = cand.slice().sort((a,b)=> b.failPct - a.failPct).slice(0, topN);
-
-  const setDN = new Set([...byCalls.map(x=>x.dn), ...byFailPct.map(x=>x.dn)]);
-  const merged = data.filter(x=> setDN.has(x.dn))
-                     .sort((a,b)=> (b.total - a.total) || (b.failPct - a.failPct));
-
-  merged.forEach(r=>{
-    const tr = document.createElement('tr');
-    const cells = [ r.dn, r.total, r.connected, r.noans, r.fail, UIFormat.pct(r.failPct,2) ];
-    cells.forEach((v, idx)=>{
-      const td = document.createElement('td');
-      td.style.border='1px solid var(--border)';
-      td.style.padding='6px';
-      td.style.textAlign = (idx>=1 ? 'right':'left');
-      td.textContent = String(v);
-      tr.appendChild(td);
-    });
-    tbody.appendChild(tr);
-  });
+  const byFail = data.filter(x=> x.total >= minCallsForFail && x.fail > 0)
+    .sort((a,b)=> (b.failPct - a.failPct) || (b.total - a.total)).slice(0, topN);
+  const fill = (id, list, empty)=>{
+    const table = document.getElementById(id);
+    if(!table) return;
+    if(!list.length) emptyTableRow(table, empty);
+    else table.tBodies[0].innerHTML = list.map(r=>`<tr><th scope="row">${reportTableEscape(r.dn)}</th>
+      <td class="num">${UIFormat.int(r.total)}</td><td class="num">${UIFormat.int(r.connected)}</td>
+      <td class="num">${UIFormat.int(r.noans)}</td><td class="num">${UIFormat.int(r.fail)}</td>
+      <td class="num cell-strong${r.failPct>=50?' tone-bad':''}" ${csvPct(r.failPct)}>${UIFormat.pct(r.failPct,1)}</td></tr>`).join('');
+    limitTableRows(table, 5, 'số đích');
+  };
+  fill('topDestTable', byCalls, 'Không có số đích trong phạm vi lọc.');
+  fill('topDestFailTable', byFail, `Không có số đích nào từ ${minCallsForFail} cuộc trở lên bị lỗi.`);
+  setReportSub('table_top_dest', `Tỷ lệ lỗi chỉ xét số đích có từ ${minCallsForFail} cuộc trở lên.`);
 }
 </script>
 
@@ -3235,6 +3278,8 @@ const adwDarkPlot=(()=>{
     return {data:nextData,layout:l};
   };
 })();
+// Đoạn chữ có kiểu riêng trong nhãn/tiêu đề Plotly (Plotly chỉ nhận kiểu qua thẻ span).
+function plotSpan(css, text){ return `<span style="${css}">${text}</span>`; }
 // Bọc Plotly.react/newPlot để mọi biểu đồ dùng chung nền, phông và lưới của theme.
 (function themePlotly(){
   if(!window.Plotly) return;
@@ -3260,7 +3305,12 @@ const adwDarkPlot=(()=>{
       const reportCard=target?.closest('.chart-report-card');
       const scope=reportCard?.dataset.reportScope||'';
       const curatedTitle=reportCard?.dataset.reportTitle||'';
-      if(scope || curatedTitle){
+      const quality=!!reportCard?.classList.contains('quality-card');
+      if(quality){
+        // Đầu thẻ là HTML (initQualityCards); giữ tiêu đề gốc để chọn đúng mục Chú giải.
+        target.__sourceTitle=typeof next.title==='string' ? next.title : next.title?.text || '';
+        next.title={text:''};
+      } else if(scope || curatedTitle){
         const title=typeof next.title==='string' ? {text:next.title} : {...(next.title||{})};
         const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
         // Curated titles are plain text; a chart's own title may already use Plotly's
@@ -3274,8 +3324,8 @@ const adwDarkPlot=(()=>{
         // ("%", "peak có thể cao hơn", "ô dưới 30 cuộc để trống"…) nên giữ lại làm dòng phụ.
         const ownLines=curatedTitle && ownTitle && ownTitle.replace(/<[^>]+>/g,'').trim()!==curatedTitle.trim()
           ? ownTitle.split('<br>').map(line=>line.replace(/<\/?b>/g,'')).filter(line=>line.trim()) : [];
-        const ownSub=ownLines.map(line=>`<br><span style="font-size:12px;font-weight:400">${line}</span>`).join('');
-        title.text=`${boldTitle}${ownSub}${scope?`<br><span style="font-size:12px;font-weight:400">${escape(scope)}</span>`:''}`;
+        const ownSub=ownLines.map(line=>'<br>'+plotSpan('font-size:12px;font-weight:400',line)).join('');
+        title.text=`${boldTitle}${ownSub}${scope?'<br>'+plotSpan('font-size:12px;font-weight:400',escape(scope)):''}`;
         next.title=title;
         // Trục đặt ở trên (side:'top') có tiêu đề riêng: chừa thêm chỗ để không đè dòng phạm vi.
         const topAxes=Object.keys(next).filter(k=>/^xaxis\d*$/.test(k) && next[k]?.side==='top').length;
@@ -3308,7 +3358,7 @@ const adwDarkPlot=(()=>{
       const legend=next.legend||{};
       const legendY=Number(legend.y);
       const titled=!!(next.title && typeof next.title==='object' && next.title.text);
-      if(legend.orientation==='h' && (Number.isNaN(legendY) || legendY>=0)){
+      if(!quality && legend.orientation==='h' && (Number.isNaN(legendY) || legendY>=0)){
         next.legend={...legend,y:1.02,yanchor:'bottom'};
         next.margin={...(next.margin||{}),t:Math.max(Number(next.margin?.t)||0,titled?(scope?110:84):48)};
       }
@@ -3456,6 +3506,7 @@ function showNoData(id,msg){
   el.classList.add('has-empty-state');
   const card=el.closest('.chart-report-card');
   if(card){
+    if(card.classList.contains('quality-card')) el.style.height=''; // bỏ chiều cao của lần vẽ trước
     card.classList.add('has-empty-state');
     const statistics=card.querySelector('.report-statistics');
     if(statistics) statistics.hidden=true;
@@ -3735,10 +3786,40 @@ function connTypeColor(ct, colors){
 // aggByPrefix -> dashboard-core.js
 
 
+// Ô nguyên nhân: tên tiếng Việt ở trên, mã + SIP ở dưới; data-csv giữ nguyên ba cột Mã / SIP / Ý nghĩa khi tải CSV.
+function hangupCauseCell(cause){
+  const info=hangupCauseInfo(cause), code=cause || '(trống)';
+  const csv=reportTableEscape(JSON.stringify([code, info?.sip || '—', info?.vi || '—']));
+  return `<th scope="row" data-csv="${csv}">${reportTableEscape(info ? hangupLabel(cause) : code)}`
+    + (info ? `<small>${reportTableEscape(code)}${info.sip ? ` · SIP ${reportTableEscape(info.sip)}` : ''}</small>` : '') + '</th>';
+}
+// Bảng dài chỉ hiện `shown` dòng đầu, nút dưới bảng mở phần còn lại. Dòng ẩn vẫn nằm trong bảng nên Tải CSV và PDF vẫn đủ.
+function limitTableRows(table, shown, noun){
+  const wrap=table.closest('.report-scroll'), rows=[...table.tBodies[0].rows];
+  let button=wrap.parentElement.querySelector(':scope > .table-rows-toggle');
+  if(!button){
+    button=document.createElement('button');
+    button.type='button';
+    button.className='flat-btn table-rows-toggle';
+    wrap.after(button);
+  }
+  const apply=open=>{
+    rows.forEach((tr,i)=>{ tr.hidden=!open && i>=shown; });
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent=open ? 'Thu gọn' : `Xem thêm ${rows.length-shown} ${noun}`;
+  };
+  button.hidden=rows.length<=shown;
+  button.onclick=()=>apply(button.getAttribute('aria-expanded')!=='true');
+  apply(false);
+}
+// Màn hình ghi một số lẻ cho dễ đọc, tệp CSV giữ hai số lẻ.
+const csvPct=value=>`data-csv="${reportTableEscape(JSON.stringify([UIFormat.pct(value,2)]))}"`;
+function emptyTableRow(table, text){
+  table.tBodies[0].innerHTML=`<tr data-empty><td colspan="${table.tHead.rows[0].cells.length}">${reportTableEscape(text)}</td></tr>`;
+}
 function renderHangupBreakdownTable(rows, limit=30){
-  const tb = document.querySelector('#hangupBreakdownTable tbody');
-  if(!tb) return;
-  tb.innerHTML = '';
+  const table = document.getElementById('hangupBreakdownTable');
+  if(!table) return;
   const map = {};
   callDistOf(rows).errorCombos.forEach(([cause, tel, prefix, conn, n])=>{
     if(conn!=='Fail') return;
@@ -3746,73 +3827,52 @@ function renderHangupBreakdownTable(rows, limit=30){
     if(!map[key]) map[key] = {cause, tel, prefix, count:0};
     map[key].count += n;
   });
-  const total = Object.values(map).reduce((s,x)=>s+x.count,0) || 1;
-  Object.values(map).sort((a,b)=>b.count-a.count).slice(0, limit).forEach(x=>{
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td class="u-inline-4d2849d1">${reportTableEscape(x.cause)}</td>
-      <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(x.cause)||{}).sip || '—')}</td>
-      <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(x.cause)||{}).vi || '—')}</td>
-      <td class="u-inline-4d2849d1">${reportTableEscape(x.tel)}</td>
-      <td class="u-inline-4d2849d1">${reportTableEscape(x.prefix)}</td>
-      <td class="u-inline-12972e58">${x.count}</td>
-      <td class="u-inline-12972e58">${UIFormat.pct((x.count/total*100),2)}</td>
-    `;
-    tb.appendChild(tr);
-  });
+  const all = Object.values(map).sort((a,b)=>b.count-a.count);
+  const total = all.reduce((s,x)=>s+x.count,0);
+  const top = all.slice(0, limit);
+  if(!top.length) emptyTableRow(table, 'Không có cuộc Lỗi trong phạm vi lọc.');
+  else table.tBodies[0].innerHTML = top.map(x=>`<tr>${hangupCauseCell(x.cause)}
+      <td>${reportTableEscape(x.tel)}</td>
+      <td>${reportTableEscape(x.prefix)}</td>
+      <td class="num"><strong>${UIFormat.int(x.count)}</strong></td>
+      <td class="num" ${csvPct(x.count/total*100)}>${UIFormat.pct(x.count/total*100,1)}</td></tr>`).join('');
+  limitTableRows(table, 6, 'tổ hợp');
+  setReportSub('table_hangup_breakdown', !top.length ? '' : all.length>limit
+    ? `${limit} tổ hợp nhiều cuộc Lỗi nhất trong ${UIFormat.int(all.length)} tổ hợp.` : 'Tổ hợp nhiều cuộc Lỗi nhất đứng đầu.');
 }
 
 /**
  * Bảng "Thống kê lý do Fail": gộp thuần theo hangup_cause cho các cuộc Fail.
  * Cột "Nhánh phân loại" tách hai đường đi trong classifyCall:
  *   - "Nguyên nhân mạng / định tuyến": hangup_cause thuộc Fail_Hangup_cause
- *   - "Suy đoán: duration = 0": không rơi vào set nào, bị xếp Fail ở nhánh cuối
+ *   - "Suy đoán: thời lượng = 0": không rơi vào set nào, bị xếp Fail ở nhánh cuối
  */
 function renderFailReasonTable(rows, limit=40){
-  const tb = document.querySelector('#failReasonTable tbody');
-  const sum = document.getElementById('failReasonSummary');
-  if(!tb) return;
-  tb.innerHTML = '';
-  if(sum) sum.textContent = '';
+  const table = document.getElementById('failReasonTable');
+  if(!table) return;
   const dist = callDistOf(rows);
   const totalCalls = dist.funnel.total, totalFail = dist.failCauses.total;
-  if(!totalCalls) return;
-  // Mỗi nguyên nhân: số cuộc, nhánh phân loại, số tài khoản và số đích riêng — đếm trong cube trên toàn bộ dòng.
-  const map = new Map(dist.failCauses.causes.map(c=>[c.cause, {label: c.cause || '(trống)', network: c.network, count: c.count, accounts: c.accounts, destinations: c.destinations}]));
-  const networkFail = dist.failCauses.causes.reduce((sum,c)=> sum + (c.network ? c.count : 0), 0);
-  const guessFail = totalFail - networkFail;
-
-  if(!totalFail){
-    if(sum) sum.textContent = 'Không có cuộc nào bị phân loại Fail trong phạm vi lọc hiện tại.';
+  if(!totalCalls || !totalFail){
+    setReportSub('table_fail_reason', '');
+    emptyTableRow(table, 'Không có cuộc Lỗi trong phạm vi lọc.');
     return;
   }
-
-  if(sum){
-    const pv = n => n.toLocaleString('vi-VN');
-    sum.textContent =
-      `Tổng Fail: ${pv(totalFail)} / ${pv(totalCalls)} lượt gọi (${UIFormat.pct((totalFail/totalCalls*100),2)}). `
-      + `Nguyên nhân mạng / định tuyến: ${pv(networkFail)} (${UIFormat.pct((networkFail/totalFail*100),2)} số Fail) • `
-      + `Suy đoán duration = 0: ${pv(guessFail)} (${UIFormat.pct((guessFail/totalFail*100),2)} số Fail).`;
-  }
-
-  Array.from(map.values())
-    .sort((a,b)=> b.count - a.count)
-    .slice(0, limit)
-    .forEach(e=>{
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td class="u-inline-4d2849d1">${reportTableEscape(e.label)}</td>
-        <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(e.label)||{}).sip || '—')}</td>
-        <td class="u-inline-4d2849d1">${reportTableEscape((hangupCauseInfo(e.label)||{}).vi || '—')}</td>
-        <td class="u-inline-4d2849d1">${e.network ? 'Nguyên nhân mạng / định tuyến' : 'Suy đoán: duration = 0'}</td>
-        <td class="u-inline-12972e58">${e.count.toLocaleString('vi-VN')}</td>
-        <td class="u-inline-12972e58">${UIFormat.pct((e.count/totalFail*100),2)}</td>
-        <td class="u-inline-12972e58">${UIFormat.pct((e.count/totalCalls*100),2)}</td>
-        <td class="u-inline-12972e58">${e.accounts.toLocaleString('vi-VN')}</td>
-        <td class="u-inline-12972e58">${e.destinations.toLocaleString('vi-VN')}</td>
-      `;
-      tb.appendChild(tr);
-    });
+  // Mỗi nguyên nhân: số cuộc, nhánh phân loại, số tài khoản và số đích riêng — đếm trong cube trên toàn bộ dòng.
+  const causes = dist.failCauses.causes.slice().sort((a,b)=> b.count - a.count);
+  const guessFail = totalFail - causes.reduce((sum,c)=> sum + (c.network ? c.count : 0), 0);
+  setReportSub('table_fail_reason', `${UIFormat.int(totalFail)} cuộc Lỗi trong ${UIFormat.int(totalCalls)} lượt gọi (${UIFormat.pct(totalFail/totalCalls*100,1)}).`
+    + (guessFail ? ` ${UIFormat.int(guessFail)} cuộc bị xếp Lỗi chỉ vì thời lượng bằng 0.` : ''));
+  table.tBodies[0].innerHTML = causes.slice(0, limit).map(c=>{
+    const share = c.count/totalFail*100;
+    return `<tr>${hangupCauseCell(c.cause)}
+      <td>${c.network ? 'Nguyên nhân mạng / định tuyến' : 'Suy đoán: thời lượng = 0'}</td>
+      <td class="num">${UIFormat.int(c.count)}</td>
+      <td class="num" ${csvPct(share)}><span class="hotspot-bar bar-fail"><span></span></span><strong>${UIFormat.pct(share,1)}</strong></td>
+      <td class="num">${UIFormat.pct(c.count/totalCalls*100,2)}</td>
+      <td class="num">${UIFormat.int(c.accounts)}</td>
+      <td class="num">${UIFormat.int(c.destinations)}</td></tr>`;
+  }).join('');
+  table.querySelectorAll('.bar-fail>span').forEach((bar,i)=>{ bar.style.width=`${(causes[i].count/totalFail*100).toFixed(1)}%`; });
 }
 
 // minutesPerDay -> dashboard-core.js
@@ -3855,6 +3915,66 @@ function plotConnDonut(counts, colors){
 //Chart tỷ lệ nghe máy theo line/prefix gọi ra
 // Đầu số bị bỏ chọn ở bộ lọc riêng của biểu đồ; đầu số mới xuất hiện mặc định được hiện.
 const stackPrefixOff = new Set();
+
+// ----- Dùng chung cho biểu đồ tab Chất lượng kết nối -----
+// Chiều cao tối thiểu của biểu đồ; markOrphanReportCards kéo các biểu đồ cùng hàng cao bằng nhau.
+function plotBaseHeight(id, height){
+  const el=document.getElementById(id), value=Math.round(height);
+  if(el){ el.dataset.plotBase=el.dataset.plotHeight=String(value); el.style.height=`${value}px`; }
+  return value;
+}
+// Nhãn của vài biểu đồ được xếp theo bề rộng lúc vẽ; normalizeChartHeight vẽ lại khi bề rộng đổi nhiều.
+function plotWidthAware(id, replot){
+  const el=document.getElementById(id);
+  if(!el) return 0;
+  el.__replot=replot;
+  return el.__layoutWidth=el.clientWidth;
+}
+function withAlpha(color, alpha){
+  const ctx=withAlpha.ctx || (withAlpha.ctx=document.createElement('canvas').getContext('2d'));
+  ctx.fillStyle=color;
+  const hex=ctx.fillStyle;
+  return hex[0]==='#' ? `rgba(${[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(',')},${alpha})` : color;
+}
+const dimText=text=>plotSpan(`color:${uiColor('--text-2')}`, text);
+const HIDDEN_AXIS={visible:false,showgrid:false,zeroline:false,fixedrange:true};
+const QUALITY_PLOT_CONFIG={responsive:true,displayModeBar:false};
+function wrapLabel(text, max){
+  const lines=[''];
+  String(text).split(' ').forEach(word=>{
+    const last=lines.length-1;
+    if(lines[last] && (lines[last]+' '+word).length>max) lines.push(word);
+    else lines[last]=lines[last] ? `${lines[last]} ${word}` : word;
+  });
+  return lines.join('<br>');
+}
+// Chú giải trạng thái dùng chung cho hai biểu đồ nhóm Kết nối.
+function renderStatusLegend(chart){
+  const host=document.getElementById('qualityStatusLegend');
+  if(!host) return;
+  host.innerHTML=chart.data.map(t=>`<span><i></i>${reportTableEscape(t.name)}</span>`).join('');
+  host.querySelectorAll('i').forEach((swatch,i)=>{ swatch.style.background=chart.data[i].marker.color; });
+}
+// Thanh ngang xếp hạng: tên bên trái, hai con số thẳng cột bên phải. items: {label,value,main,side,extra,hover}
+function plotRankedBars(id, name, title, items, color){
+  const max=Math.max(...items.map(d=>d.value), 0) || 1;
+  const mainWidth=Math.max(...items.map(d=>d.main.length))*7+10, sideWidth=Math.max(...items.map(d=>d.side.length))*6.6+10;
+  const number=(text,xshift,style)=>({xref:'paper',x:1,xanchor:'right',xshift,yanchor:'middle',showarrow:false,...style,text});
+  Plotly.react(id, [{
+    type:'bar', orientation:'h', name, x:items.map(d=>d.value), y:items.map(d=>d.label),
+    text:items.map(d=>d.extra), textposition:'none', customdata:items.map(d=>d.hover),
+    hovertemplate:'<b>%{y}</b><br>%{customdata}<extra></extra>', marker:{color}, width:items.map(()=>0.36)
+  }], {
+    title, height:plotBaseHeight(id, items.length*(items.length>10 ? 32 : 46)+8),
+    margin:{l:8,r:Math.ceil(mainWidth+sideWidth+6),t:4,b:4}, showlegend:false,
+    xaxis:{...HIDDEN_AXIS,range:[0,max]},
+    yaxis:{type:'category',autorange:'reversed',automargin:true,showgrid:false,zeroline:false,showline:false,fixedrange:true,ticks:'outside',ticklen:6,tickcolor:'rgba(0,0,0,0)'},
+    annotations:items.flatMap((d,i)=>[
+      number(`<b>${d.main}</b>`, mainWidth, {y:i}),
+      number(dimText(d.side), mainWidth+sideWidth, {y:i,font:{size:12}})
+    ])
+  }, QUALITY_PLOT_CONFIG);
+}
 const STACK_STATUS_ORDER=['Connected','Cancelled','No Answer','Non-System Failure','CID_Blocked','Fail'];
 // Thanh ngang: chiều cao theo số thanh, cộng phần tiêu đề + chú giải nhiều hàng (~190px); normalizeChartHeight đọc data-plot-height.
 function stackBarHeight(el, rows){
@@ -3870,60 +3990,41 @@ function plotStackPrefixPct(prefixAgg, colors){
   if(dd){
     const items = all.map(p=> [p, p, (prefixAgg[p].total||0).toLocaleString('vi-VN')]);
     dd.querySelector('.filter-trigger').textContent = hdSummary('Đầu số', items, stackPrefixOff);
-    hdCheckList(dd.querySelector('.dropdown-list'), items, stackPrefixOff, ()=>{ el.__replot(); renderPlotStatistics(el); });
+    hdCheckList(dd.querySelector('.dropdown-list'), items, stackPrefixOff, ()=>{ el.__replot(); renderPlotStatistics(el); resizeVisibleTabPlots('quality'); });
   }
   const prefixes = all.filter(p=> !stackPrefixOff.has(p));
   if(prefixes.length===0)
     return showNoData('chart_stack_prefix_pct', all.length ? 'Chưa chọn đầu số nào' : 'Không có dữ liệu');
 
   // Bỏ nhóm không xuất hiện để không thêm trace 0% vào chú giải.
-  const types = CONN_TYPES.filter(t=> prefixes.some(p=> (prefixAgg[p][t]||0) > 0));
+  const types = STACK_STATUS_ORDER.filter(t=> prefixes.some(p=> (prefixAgg[p][t]||0) > 0));
+  const totals = prefixes.map(p=> prefixAgg[p].total||0);
+  const share = (p,t)=> (prefixAgg[p][t]||0) / (prefixAgg[p].total||1) * 100;
+  const width = Math.min(0.86, 0.28*prefixes.length); // ít đầu số thì cột không phình hết bề ngang
+  const gap = {color:uiColor('--surface'), width:2};
 
-  // Các trace stack với % + text bên trong
-  const traces = types.map((t)=>({
-    x: prefixes,
-    y: prefixes.map(p=>{
-      const v   = prefixAgg[p][t]||0;
-      const tot = prefixAgg[p].total||1;
-      return +(v/tot*100).toFixed(2);
-    }),
-    name: statusLabel(t),
-    type: 'bar',
-    marker:{ color: connTypeColor(t, colors)},
-    text: prefixes.map(p=>{
-      const v   = prefixAgg[p][t]||0;
-      const tot = prefixAgg[p].total||1;
-      return UIFormat.pct((v/tot*100),1);
-    }),
-    textposition:'inside',
-    insidetextanchor:'middle'
+  const traces = types.map(t=>({
+    type:'bar', name:statusLabel(t), x:prefixes, y:prefixes.map(p=> +share(p,t).toFixed(2)), width,
+    marker:{ color:connTypeColor(t, colors), line:gap },
+    text:prefixes.map(p=> UIFormat.pct(share(p,t),1)),
+    // Chỉ ghi số ở hai nhóm cần so; các nhóm khác xem khi rê chuột hoặc trong Bảng số liệu.
+    textposition:['Connected','No Answer'].includes(t) ? 'inside' : 'none', insidetextanchor:'middle', textangle:0,
+    customdata:prefixes.map((p,i)=> [UIFormat.int(prefixAgg[p][t]||0), UIFormat.int(totals[i])]),
+    hovertemplate:`<b>%{x}</b><br>${statusLabel(t)}: %{text} (%{customdata[0]} / %{customdata[1]} cuộc)<extra></extra>`
   }));
+  // Tổng cuộc vẽ bằng nhãn trên đỉnh cột; chuỗi ẩn này giữ con số trong Bảng số liệu và CSV.
+  traces.push({type:'bar', name:'Tổng số cuộc', x:prefixes, y:totals, visible:false});
 
-  // Trace thêm để hiển thị tổng số ở đỉnh mỗi stack
-  const totals = prefixes.map(p => prefixAgg[p].total || 0);
-  traces.push({
-    x: prefixes,
-    y: totals.map(_=>100), // đỉnh của stack = 100%
-    type: 'scatter',
-    mode: 'text',
-    text: totals.map(t=>t.toString()),
-    textposition: 'top center',
-    showlegend: false,
-    hoverinfo: 'skip' // không hover
-  });
-
-  const layout = {
-  barmode:'stack',
-  title:'Tỷ lệ nghe máy theo đầu số (%)',
-  height:360,
-  margin:{t:80},              // tăng top margin
-  yaxis:{
-    title:'%',
-    range:[0,110]             // để text nằm trong vùng vẽ, không bị cắt
-  },
-  xaxis:{type:'category', automargin:true}
-};
-  Plotly.react('chart_stack_prefix_pct', traces, layout, {responsive:true});
+  const tight = prefixes.length > 12;
+  Plotly.react('chart_stack_prefix_pct', traces, {
+    title:'Tỷ lệ nghe máy theo đầu số (%)', barmode:'stack', showlegend:false,
+    height:plotBaseHeight('chart_stack_prefix_pct', 340),
+    margin:{l:0,r:0,t:tight ? 52 : 24,b:28},
+    xaxis:{type:'category',automargin:true,showgrid:false,showline:false,fixedrange:true},
+    yaxis:{...HIDDEN_AXIS,range:[0,100]},
+    annotations:prefixes.map((p,i)=>({x:i,y:100,yanchor:'bottom',yshift:3,showarrow:false,textangle:tight ? -90 : 0,
+      text:dimText(UIFormat.int(totals[i])),font:{size:12}}))
+  }, QUALITY_PLOT_CONFIG);
 }
 
 function plotAnswerGauge(pct, colors){
@@ -4238,25 +4339,26 @@ function plotDestTelcoShare(rows, colors){
   const bar = (name, key, total, unit, color)=> ({
     type:'bar', orientation:'h', name, y:labels, x:items.map(x=> pct(x[key], total)),
     text:items.map(x=> `${UIFormat.dec(pct(x[key], total),1)}%`), textposition:'outside', cliponaxis:false,
-    customdata:items.map(x=> [x[key], total]),
+    customdata:items.map(x=> [UIFormat.int(x[key]), UIFormat.int(total)]),
     hovertemplate:`%{y}<br>${name}: %{customdata[0]} / %{customdata[1]} ${unit} (%{x:.1f}%)<extra></extra>`,
     marker:{color}
   });
-  const c = colors || getSeriesColors();
+  const color = (colors || getSeriesColors()).MinutesBar;
   const data = [
-    bar('Số đích', 'dests', agg.total, 'số', c.MinutesBar),
-    bar('Số cuộc', 'calls', totalCalls, 'cuộc', c.MinutesLine)
+    bar('Số đích', 'dests', agg.total, 'số', withAlpha(color, 0.45)),
+    bar('Số cuộc', 'calls', totalCalls, 'cuộc', color)
   ];
-  const el = document.getElementById(elId);
-  const layout = {
-    title:`Tỷ trọng số đích và số cuộc theo nhà mạng — ${UIFormat.int(agg.total)} số đích, ${UIFormat.int(totalCalls)} cuộc`,
-    barmode:'group',
-    height: stackBarHeight(el, Math.ceil(items.length*1.5)),
-    xaxis:{range:[0,Math.min(115, Math.max(...data.flatMap(t=> t.x))*1.2+5)], ticksuffix:'%'},
-    yaxis:{type:'category', autorange:'reversed', automargin:true},
-    legend:{orientation:'h', x:0, y:1.02, yanchor:'bottom'}
-  };
-  Plotly.react(elId, data, layout, {responsive:true});
+  setReportSub(elId, `${UIFormat.int(agg.total)} số đích, ${UIFormat.int(totalCalls)} cuộc. Thanh số cuộc dài hơn thanh số đích là bị gọi lại nhiều.`);
+  Plotly.react(elId, data, {
+    title:'Tỷ trọng số đích và số cuộc theo nhà mạng',
+    barmode:'group', bargap:0.42, bargroupgap:0.12,
+    height: plotBaseHeight(elId, items.length*66+40),
+    margin:{l:Math.max(...items.map(x=>x.tel.length), 11)*7.4+12,r:48,t:32,b:4},
+    xaxis:{...HIDDEN_AXIS,range:[0,Math.max(1,...data.flatMap(t=> t.x))]},
+    yaxis:{type:'category', autorange:'reversed', automargin:false, showgrid:false, zeroline:false, showline:false, fixedrange:true, ticks:'outside', ticklen:8, tickcolor:'rgba(0,0,0,0)',
+      tickmode:'array', tickvals:labels, ticktext:items.map(x=> `<b>${reportTableEscape(x.tel)}</b><br>${dimText(`${UIFormat.dec(x.dests ? x.calls/x.dests : 0, 1)} lần/số`)}`)},
+    legend:{orientation:'h', x:0, y:1, yanchor:'bottom', xref:'container', traceorder:'normal', itemclick:false, itemdoubleclick:false}
+  }, QUALITY_PLOT_CONFIG);
 }
 
 // Tỷ trọng số đích theo nhà mạng từng ngày: cơ cấu danh sách gọi có đổi theo thời gian không.
@@ -4272,28 +4374,35 @@ function plotDestTelcoDaily(rows, colors){
   });
   const sumOf = t=> Object.values(byTel[t]).reduce((s,v)=> s+v, 0);
   const tels = Object.keys(byTel).sort((a,b)=> sumOf(b)-sumOf(a));
-  const data = tels.map(t=>{
-    const color = categoryColor(t, colors && colors.Palette);
+  // Mỗi nhà mạng một hàng cột theo ngày, cùng thang đo; ngày đầu và ngày cuối tô đậm, ghi số ở bên phải.
+  const x = dates.map(UIFormat.dateShort), n = tels.length, end = dates.length-1;
+  const color = (colors || getSeriesColors()).MinutesBar, faint = withAlpha(color, 0.45);
+  const share = tels.map(t=> dates.map(d=> dayTotal[d] ? +((byTel[t][d]||0)/dayTotal[d]*100).toFixed(2) : 0));
+  const top = Math.max(1, ...share.flat());
+  const floor = i=> 1-(i+1)/n;
+  const layout = {
+    title:'Tỷ trọng số đích theo nhà mạng mỗi ngày (%)', showlegend:false, barmode:'overlay', bargap:0.18, hovermode:'closest',
+    height: plotBaseHeight(elId, n*66+30),
+    margin:{l:Math.min(150, Math.max(...tels.map(t=>t.length))*7.6+14), r:112, t:4, b:28},
+    xaxis:{type:'category', anchor:'free', position:0, showgrid:false, showline:false, fixedrange:true, tickmode:'array', tickvals:[x[0], x[end]], tickangle:0},
+    shapes:[], annotations:[]
+  };
+  const data = tels.map((t,i)=>{
+    const axis = i>0 ? `y${i+1}` : 'y';
+    layout[`yaxis${i>0?i+1:''}`] = {...HIDDEN_AXIS, domain:[floor(i), floor(i)+0.8/n], range:[0, top], anchor:'x'};
+    layout.shapes.push({type:'line', xref:'paper', yref:'paper', x0:0, x1:1, y0:floor(i), y1:floor(i), line:{color:uiColor('--border'), width:1}});
+    const side = (text, more)=> layout.annotations.push({xref:'paper', yref:'paper', y:floor(i), yanchor:'bottom', showarrow:false, text, ...more});
+    side(`<b>${reportTableEscape(t)}</b>`, {x:0, xanchor:'right', xshift:-12});
+    side(`${dimText(`${UIFormat.dec(share[i][0],1)} →`)} <b>${UIFormat.pct(share[i][end],1)}</b>`, {x:1, xanchor:'right', xshift:112});
     return {
-      type:'scatter', mode:'lines', stackgroup:'one', name:t, x:dates.map(d=> `${d.slice(8,10)}/${d.slice(5,7)}`),
-      y:dates.map(d=> dayTotal[d] ? +((byTel[t][d]||0)/dayTotal[d]*100).toFixed(2) : 0),
-      customdata:dates.map(d=> [byTel[t][d]||0, dayTotal[d]||0]),
-      hovertemplate:`${t}: %{y:.1f}% (%{customdata[0]} / %{customdata[1]} số)<extra></extra>`,
-      line:{color, width:0.5}, fillcolor:color
+      type:'bar', name:t, x, y:share[i], yaxis:axis,
+      text:dates.map(d=> `${UIFormat.int(byTel[t][d]||0)} / ${UIFormat.int(dayTotal[d]||0)} số`), textposition:'none',
+      hovertemplate:`<b>${reportTableEscape(t)}</b> %{x}: %{y:.1f}% (%{text})<extra></extra>`,
+      marker:{color:dates.map((_,j)=> j===0 || j===end ? color : faint)}
     };
   });
-  const layout = {
-    title:'Tỷ trọng số đích theo nhà mạng mỗi ngày (%)',
-    height:380, hovermode:'x unified',
-    xaxis:{type:'category'},
-    yaxis:{range:[0,100], ticksuffix:'%'},
-    legend:{orientation:'h', x:0, y:1.02, yanchor:'bottom', traceorder:'normal'}
-  };
-  Plotly.react(elId, data, layout, {responsive:true});
+  Plotly.react(elId, data, layout, QUALITY_PLOT_CONFIG);
 }
-
-
-
 
 // ===== Avg Duration (Connected) by Prefix =====
 // Theo đầu số (bỏ Other): tổng cuộc, cuộc nghe máy, tổng giây tính cước của cuộc nghe máy — từ cube.byPrefix.
@@ -4315,27 +4424,10 @@ function plotAvgDurationByPrefix(rows, colors){
   if(!dataArr.length) return showNoData('chart_avgdur_prefix','Không có dữ liệu');
 
   dataArr.sort((a,b)=> b.avgDur - a.avgDur);
-  const maxAvg=Math.max(...dataArr.map(d=>d.avgDur),0);
-
-  const data=[{
-    x: dataArr.map(d=>d.avgDur),
-    y: dataArr.map(d=>d.prefix),
-    type:'bar',
-    orientation:'h',
-    text: dataArr.map(d=> `${d.avgDur}s (n=${d.con})`),
-    textposition:'outside',
-    cliponaxis:false,
-    marker:{color: (colors && colors.MinutesBar) ? colors.MinutesBar : undefined}
-  }];
-
-  const layout={
-    title:`Thời lượng trung bình (${statusLabel('Connected')}) theo đầu số`,
-    height: Math.max(360, dataArr.length*30),
-    xaxis:{title:'Thời lượng TB (giây)',range:[0,maxAvg ? maxAvg*1.15 : 1],automargin:true},
-    yaxis:{type:'category', automargin:true, autorange:'reversed'}
-  };
-
-  Plotly.react('chart_avgdur_prefix', data, layout, {responsive:true});
+  plotRankedBars('chart_avgdur_prefix', 'Thời lượng trung bình (giây)', `Thời lượng trung bình (${statusLabel('Connected')}) theo đầu số`,
+    dataArr.map(d=>({label:d.prefix, value:d.avgDur, main:`${UIFormat.int(d.avgDur)} giây`, side:`${UIFormat.int(d.con)} cuộc`,
+      extra:`${UIFormat.int(d.con)} cuộc nghe máy`, hover:`Trung bình ${UIFormat.dec(d.avgDur,1)} giây · ${UIFormat.int(d.con)} cuộc nghe máy`})),
+    (colors || getSeriesColors()).MinutesBar);
 }
 
 // ===== Tỷ trọng thời lượng gọi (Connected) theo Prefix =====
@@ -4348,32 +4440,12 @@ function plotDurationShareByPrefix(rows, colors){
   const totalSec = dataArr.reduce((s,d)=> s+d.sec, 0) || 1;
   dataArr.sort((a,b)=> b.sec - a.sec);
 
-  const minutes = dataArr.map(d=> +(d.sec/60).toFixed(1));
-  const pcts    = dataArr.map(d=> +(d.sec/totalSec*100).toFixed(1));
-  const pal = (colors && Array.isArray(colors.Palette) && colors.Palette.length) ? colors.Palette : CHART_CATEGORY_COLORS;
-
-  const data=[{
-    x: minutes,
-    y: dataArr.map(d=>d.prefix),
-    type:'bar',
-    orientation:'h',
-    text: dataArr.map((d,i)=> `${minutes[i].toLocaleString('vi-VN')} phút (${pcts[i]}%)`),
-    textposition:'outside',
-    cliponaxis:false,
-    customdata: dataArr.map((d,i)=> [pcts[i], d.con, +(d.sec/d.con).toFixed(1)]),
-    hovertemplate:`<b>%{y}</b><br>Thời lượng: %{x} phút (%{customdata[0]}%)<br>Số cuộc ${statusLabel('Connected')}: %{customdata[1]}<br>Trung bình/cuộc: %{customdata[2]} giây<extra></extra>`,
-    marker:{color: dataArr.map(d=> categoryColor(d.prefix, pal))}
-  }];
-
-  const layout={
-    title:`Tỷ trọng thời lượng gọi theo đầu số — Tổng ${(totalSec/60).toFixed(1)} phút (${statusLabel('Connected')})`,
-    height: Math.max(360, dataArr.length*34),
-    margin:{r:120},
-    xaxis:{title:'Phút gọi', rangemode:'tozero'},
-    yaxis:{type:'category', automargin:true, autorange:'reversed'}
-  };
-
-  Plotly.react(elId, data, layout, {responsive:true});
+  setReportSub(elId, `Tổng ${UIFormat.int(totalSec/60)} phút của cuộc nghe máy.`);
+  plotRankedBars(elId, 'Thời lượng (phút)', `Tỷ trọng thời lượng gọi theo đầu số (${statusLabel('Connected')})`, dataArr.map(d=>{
+    const share = UIFormat.pct(d.sec/totalSec*100, 1);
+    return {label:d.prefix, value:+(d.sec/60).toFixed(1), main:`${UIFormat.int(d.sec/60)} phút`, side:share, extra:share,
+      hover:`${UIFormat.int(d.sec/60)} phút (${share})<br>${UIFormat.int(d.con)} cuộc nghe máy, trung bình ${UIFormat.dec(d.sec/d.con,1)} giây`};
+  }), (colors || getSeriesColors()).MinutesBar);
 }
 
 // ===== Correlation: Avg Duration vs Connect Rate by Prefix =====
@@ -4389,40 +4461,63 @@ function plotAvgDurationVsConnectRate(rows, colors){
 
   if(!arr.length) return showNoData('chart_avgdur_vs_rate','Không có dữ liệu');
 
-  const palette = (colors && colors.Palette) ? colors.Palette : baseScheme('default');
-  const traces = [];
-  // Bóng theo diện tích, chặn 8–40 px so với đầu số lớn nhất (sqrt(n) thô có thể rộng hơn 200 px).
+  const id = 'chart_avgdur_vs_rate', width = plotWidthAware(id, ()=> plotAvgDurationVsConnectRate(dashState.filtered, colors));
+  // Bóng theo diện tích, chặn 8–32 px so với đầu số lớn nhất. Vẽ bóng lớn trước để bóng nhỏ không bị che.
   const maxTotal = Math.max(1, ...arr.map(d=> d.total||0));
-  arr.forEach((d,i)=>{
-    traces.push({
-      x:[d.rate],
-      y:[d.avgDur],
-      type:'scatter',
-      mode:'markers', // no text on points
-      name: d.prefix,
-      hovertemplate:
-        '<b>'+d.prefix+'</b><br>'+
-        'Tỷ lệ nghe máy: %{x:.1f}%<br>'+
-        'Thời lượng TB: %{y:.1f}s<br>'+
-        'Số cuộc: '+d.total+'<extra></extra>',
-      marker:{
-        size: 8 + 32*Math.sqrt((d.total||0)/maxTotal),
-        color: categoryColor(d.prefix, palette),
-        line: {width: 0.5}
-      }
-    });
-  });
-
-  const layout = {
-    title:`Tương quan: Thời lượng trung bình (${statusLabel('Connected')}) và tỷ lệ nghe máy theo đầu số`,
-    height:420,
-    xaxis:{title:'Tỷ lệ nghe máy (%)', range:[0,100]},
-    yaxis:{title:'Thời lượng TB (giây)'},
-    legend:{orientation:'h', y:-0.2},
-    hovermode:'closest'
+  arr.sort((a,b)=> (b.total||0)-(a.total||0)).forEach(d=>{ d.size = 8 + 24*Math.sqrt((d.total||0)/maxTotal); });
+  const all = Object.values(cubeVal('byPrefix', ()=>aggByPrefix(rows||[])) || {});
+  const calls = all.reduce((s,d)=> s+(d.total||0), 0);
+  const average = calls ? +(all.reduce((s,d)=> s+(d.Connected||0), 0)/calls*100).toFixed(1) : 0;
+  const span = (values, least, cap, after)=>{
+    const lo = Math.min(...values), hi = Math.max(...values), pad = Math.max(least, (hi-lo)*0.16);
+    return [Math.max(0, lo-pad), Math.min(cap, hi+pad*after)];
   };
+  // Chừa thêm bên phải để tên đầu số đứng cạnh bóng.
+  const xRange = span([...arr.map(d=>d.rate), average], 2, 100, 2.4), yRange = span(arr.map(d=>d.avgDur), 10, Infinity, 1);
+  const margin = {l:38, r:6, t:6, b:44}, height = plotBaseHeight(id, 300);
 
-  Plotly.react('chart_avgdur_vs_rate', traces, layout, {responsive:true});
+  // Tên đầu số đặt cạnh bóng ở chỗ còn trống; không còn chỗ thì để rê chuột xem.
+  const W = Math.max(200, (width||340)-margin.l-margin.r), H = height-margin.t-margin.b;
+  const px = v=> (v-xRange[0])/(xRange[1]-xRange[0])*W, py = v=> H-(v-yRange[0])/(yRange[1]-yRange[0])*H;
+  const dots = arr.map(d=> ({x:px(d.rate), y:py(d.avgDur), r:d.size/2}));
+  const averageLeft = px(average) > W-90;
+  const taken = [averageLeft ? [px(average)-88,H-20,px(average),H] : [px(average),H-20,px(average)+88,H], [px(average)-2,0,px(average)+2,H]];
+  const hits = (a,b)=> a[0]<b[2] && a[2]>b[0] && a[1]<b[3] && a[3]>b[1];
+  const names = [];
+  arr.forEach((d,i)=>{
+    const {x,y,r} = dots[i], w = d.prefix.length*7.4+4, h = 16;
+    const spots = [
+      {box:[x+r+4,y-h/2,x+r+4+w,y+h/2], xanchor:'left', yanchor:'middle', xshift:r+4},
+      {box:[x-r-4-w,y-h/2,x-r-4,y+h/2], xanchor:'right', yanchor:'middle', xshift:-r-4},
+      {box:[x-w/2,y-r-3-h,x+w/2,y-r-3], xanchor:'center', yanchor:'bottom', yshift:r+1},
+      {box:[x-w/2,y+r+3,x+w/2,y+r+3+h], xanchor:'center', yanchor:'top', yshift:-r-1}
+    ];
+    const spot = spots.find(({box})=> box[0]>=0 && box[1]>=0 && box[2]<=W && box[3]<=H
+      && !taken.some(t=> hits(box,t)) && !dots.some((o,j)=> j!==i && hits(box,[o.x-o.r,o.y-o.r,o.x+o.r,o.y+o.r])));
+    if(!spot) return;
+    taken.push(spot.box);
+    const {box, ...place} = spot;
+    names.push({x:d.rate, y:d.avgDur, showarrow:false, text:reportTableEscape(d.prefix), font:{size:12}, ...place});
+  });
+  setReportSub(id, 'Góc trên bên phải là tốt nhất. Chấm càng to càng nhiều cuộc.'
+    + (names.length<arr.length ? ' Rê chuột vào chấm để xem tên đầu số.' : ''));
+
+  const color = (colors || getSeriesColors()).MinutesBar;
+  const traces = arr.map(d=>({
+    x:[d.rate], y:[d.avgDur], type:'scatter', mode:'markers', name:d.prefix, text:[`${UIFormat.int(d.total)} cuộc`],
+    hovertemplate:`<b>${reportTableEscape(d.prefix)}</b><br>Tỷ lệ nghe máy: %{x:.1f}%<br>Thời lượng trung bình: %{y:.1f} giây<br>Số cuộc: ${UIFormat.int(d.total)}<extra></extra>`,
+    marker:{ size:d.size, color:withAlpha(color,0.7), opacity:1, line:{width:2, color:uiColor('--surface')} }
+  }));
+  const axis = {showline:false, zeroline:false, fixedrange:true, nticks:5, tickfont:{size:12, color:uiColor('--text-2')}};
+  Plotly.react(id, traces, {
+    title:`Tương quan: Thời lượng trung bình (${statusLabel('Connected')}) và tỷ lệ nghe máy theo đầu số`,
+    height, margin, showlegend:false, hovermode:'closest',
+    xaxis:{...axis, range:xRange, ticksuffix:'%', showgrid:false, showline:true, title:{text:'Tỷ lệ nghe máy (trục dọc: giây mỗi cuộc)', font:{size:12, color:uiColor('--text-2')}, standoff:8}},
+    yaxis:{...axis, range:yRange, automargin:false},
+    shapes:[{type:'line', xref:'x', yref:'paper', x0:average, x1:average, y0:0, y1:1, layer:'below', line:{color:CHART_SEMANTIC.Reference, width:1, dash:'dash'}}],
+    annotations:[...names, {x:average, xanchor:averageLeft ? 'right' : 'left', xshift:averageLeft ? -5 : 5, yref:'paper', y:0, yanchor:'bottom', showarrow:false,
+      text:dimText(`Chung ${UIFormat.pct(average,1)}`), font:{size:12}}]
+  }, QUALITY_PLOT_CONFIG);
 }
 
 // ===== Telco Connected/No Answer/Fail stacked percent =====
@@ -4442,39 +4537,34 @@ function plotTelcoConnStacked(rows, colors){
   // Màu theo bảng màu trạng thái đang chọn; thứ tự đoạn thanh = thứ tự chú giải (Nghe máy trước).
   const shown = STACK_STATUS_ORDER.filter(ct=> sorted.some(d=> (d.counts[ct]||0) > 0));
   const traces = shown.map(ct=>({
-    y: tel, orientation:'h',
+    y: tel, orientation:'h', width:0.32,
     x: sorted.map(d=> d.total>0 ? +((d.counts[ct]||0)/d.total*100).toFixed(2) : 0),
     type:'bar',
     name: statusLabel(ct),
-    hovertemplate: 'Nhà mạng: %{y}<br>'+statusLabel(ct)+': %{x:.2f}% (%{customdata[0]}/%{customdata[1]})<extra></extra>',
-    customdata: sorted.map(d=> [d.counts[ct]||0, d.total]),
-    marker:{ color: connTypeColor(ct, colors) }
+    hovertemplate: '<b>%{y}</b><br>'+statusLabel(ct)+': %{x:.1f}% (%{text})<extra></extra>',
+    text: sorted.map(d=> `${UIFormat.int(d.counts[ct]||0)} / ${UIFormat.int(d.total)} cuộc`), textposition:'none',
+    marker:{ color: connTypeColor(ct, colors), line:{color:uiColor('--surface'), width:2} }
   }));
-  // Cột nhỏ bên phải: tỷ trọng số đích theo nhà mạng, lớn nhất ở đáy; phần nhỏ chỉ hiện khi rê chuột.
-  const destTraces = share.total ? share.data.map(x=>{
-    const pct = +(x.count/share.total*100).toFixed(1);
-    return {
-      x:['Số đích'], y:[pct], xaxis:'x2', yaxis:'y2', type:'bar', name:x.tel, showlegend:false,
-      text:[pct>=8 ? `${x.tel}<br>${UIFormat.dec(pct,1)}%` : ''], textposition:'inside', insidetextanchor:'middle',
-      customdata:[[x.count, share.total]],
-      hovertemplate:`${x.tel}: %{customdata[0]} / %{customdata[1]} số đích (%{y:.1f}%)<extra></extra>`,
-      marker:{ color: categoryColor(x.tel, colors && colors.Palette) }
-    };
-  }) : [];
-
-  const layout = {
-    title:'Trạng thái cuộc gọi theo nhà mạng (%)',
-    barmode:'stack',
-    height: stackBarHeight(document.getElementById(elId), tel.length),
-    xaxis:{range:[0,100], ticksuffix:'%', domain: destTraces.length ? [0,0.8] : [0,1]},
-    yaxis:{type:'category', autorange:'reversed', automargin:true},
-    xaxis2:{domain:[0.86,1], anchor:'y2', type:'category', fixedrange:true},
-    yaxis2:{anchor:'x2', range:[0,100], showticklabels:false, showgrid:false, zeroline:false, fixedrange:true},
-    legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom',traceorder:'normal'}
+  const narrow = (plotWidthAware(elId, ()=> plotTelcoConnStacked(dashState.filtered, colors))||600) < 380;
+  const detail = d=>{
+    const dests = destOf[d.tel];
+    return `${UIFormat.int(d.total)} cuộc` + (dests ? `, ${UIFormat.int(dests)} số đích`
+      + (narrow || !share.total ? '' : ` (${UIFormat.pct(dests/share.total*100,1)})`) : '');
   };
-  traces.push(...destTraces);
-
-  Plotly.react(elId, traces, layout, {responsive:true});
+  // Nhãn nằm ngay trên thanh: tên, số cuộc và số đích bên trái; tỷ lệ nghe máy bên phải.
+  const above = (i, side, text)=> ({xref:'paper', x:side==='left'?0:1, xanchor:side, y:i-0.16, yanchor:'bottom', yshift:3, showarrow:false, text});
+  Plotly.react(elId, traces, {
+    title:'Trạng thái cuộc gọi theo nhà mạng (%)', barmode:'stack', showlegend:false,
+    height: plotBaseHeight(elId, tel.length*66+8),
+    margin:{l:0,r:0,t:4,b:4},
+    xaxis:{...HIDDEN_AXIS,range:[0,100]},
+    yaxis:{...HIDDEN_AXIS,type:'category',range:[tel.length-0.7,-0.6]},
+    annotations:sorted.flatMap((d,i)=>[
+      above(i,'left',`<b>${reportTableEscape(d.tel)}</b> ${dimText(detail(d))}`),
+      above(i,'right',`<b>${UIFormat.pct(rate(d)*100,1)}</b>`)
+    ])
+  }, QUALITY_PLOT_CONFIG);
+  renderStatusLegend(document.getElementById(elId));
 }
 
 // ---------- Utils: Deduplicate by UUID ----------
@@ -4911,9 +5001,14 @@ function reportCardCsv(card){
   const chart=card.querySelector('.js-plotly-plot[id^="chart_"]');
   const rows=chart ? collectPlotStatistics(chart) : [];
   if(rows.length) return csvFromRows(['Chuỗi số liệu','Danh mục / Thời điểm','Giá trị','Thông tin thêm'], rows.map(r=>r.slice(0,4).map(reportTableValue)));
+  // data-csv: ô gộp nhiều cột trên màn hình nhưng tách riêng trong tệp; data-csv-list: thẻ có nhiều danh sách cùng cột.
+  const line=tr=>[...tr.cells].flatMap(c=>c.dataset.csv ? JSON.parse(c.dataset.csv) : [c.textContent.replace(/\s+/g,' ').trim()]);
+  const body=table=>[...table.rows].slice(1).filter(tr=>!tr.hasAttribute('data-empty')).map(line);
+  const lists=[...card.querySelectorAll('table[data-csv-list]')];
+  if(lists.length) return csvFromRows(['Danh sách', ...line(lists[0].rows[0])], lists.flatMap(t=>body(t).map(row=>[t.dataset.csvList, ...row])));
   const table=card.querySelector('table');
   if(!table) return '';
-  return [...table.rows].map(tr=>[...tr.cells].map(c=>csvCell(c.textContent.replace(/\s+/g,' ').trim())).join(',')).join('\n');
+  return [...table.rows].filter(tr=>!tr.hasAttribute('data-empty')).map(tr=>line(tr).map(csvCell).join(',')).join('\n');
 }
 document.addEventListener('click', e=>{
   const button=e.target.closest('.report-csv-btn');
@@ -4937,7 +5032,7 @@ function glossaryCardTitle(cardId){
   const el=document.getElementById(cardId);
   const card=el && (el.closest('.card') || el);
   const chart=card && (card.matches('[id^="chart_"]') ? card : card.querySelector('[id^="chart_"]'));
-  const plotTitle=chart && chart.layout && chart.layout.title;
+  const plotTitle=chart && (chart.__sourceTitle || chart.layout && chart.layout.title);
   return [REPORT_CARD_TITLES[cardId], REPORT_FINDER_TITLES[cardId],
     typeof plotTitle==='string' ? plotTitle : plotTitle && plotTitle.text,
     card && card.querySelector('h3')?.textContent]
@@ -5077,6 +5172,7 @@ function initCollapsibleTableCards(){
   const cards=Array.from(document.querySelectorAll('#reportGrid > .card[data-tab]'));
   cards.forEach(card=>{
     if(!card.id || card.classList.contains('chart-report-card') || card.querySelector(':scope > .table-card-details')) return;
+    if(card.dataset.tab==='quality') return; // tab Chất lượng kết nối hiện bảng ngay (initQualityCards)
     if(!card.querySelector('table')) return;
     const title=Array.from(card.children).find(child=>child.matches('h3'));
     if(!title) return;
@@ -5327,16 +5423,16 @@ const REPORT_HOW_TO_READ={
   chart_minutes_day:'Mỗi cột là tổng phút gọi của một ngày, chia theo chiều gọi; ngày tụt hẳn so với các ngày bên cạnh cần kiểm tra.',
   chart_minutes_account:'Thanh càng dài, tài khoản dùng càng nhiều phút; tài khoản nhiều nhất ở trên cùng.',
   chart_stack_prefix_pct:'Mỗi cột là một đầu số chia theo nhóm trạng thái (%); số trên đỉnh cột là tổng cuộc.',
-  chart_telco_conn_stacked:'Mỗi thanh là một nhà mạng chia theo nhóm trạng thái (%), sắp từ nghe máy cao xuống thấp; phần "Nghe máy" đứng đầu thanh. Nhãn kèm số đích riêng biệt; cột nhỏ bên phải là tỷ trọng số đích theo nhà mạng.',
+  chart_telco_conn_stacked:'Mỗi thanh là một nhà mạng chia theo nhóm trạng thái (%), sắp từ nghe máy cao xuống thấp; số bên phải là tỷ lệ nghe máy. Dòng trên thanh ghi số cuộc, số đích riêng biệt và tỷ trọng số đích của nhà mạng đó.',
   chart_hangup_heatmap:'Hàng là nguyên nhân lỗi, cột là nhà mạng; số trong ô là % số cuộc lỗi của nhà mạng đó, ô càng đậm thì nguyên nhân càng chiếm nhiều.',
-  table_fail_reason:'Mỗi dòng là một nguyên nhân lỗi kỹ thuật kèm số cuộc; cột "Nhánh phân loại" cho biết vì sao cuộc bị tính là Lỗi.',
+  table_fail_reason:'Mỗi dòng là một nguyên nhân lỗi kỹ thuật kèm số cuộc. Cột "Nhánh phân loại" cho biết cuộc bị tính là Lỗi vì nguyên nhân mạng / định tuyến, hay chỉ suy đoán từ thời lượng bằng 0 khi không có thông tin nào khác. Số SIP tra theo bảng mã FreeSWITCH, không phải mã nhà mạng trả về.',
   table_hangup_breakdown:'Mỗi dòng là một tổ hợp nguyên nhân, nhà mạng và đầu số kèm số cuộc; đọc từ dòng nhiều cuộc nhất.',
   chart_fail_streak_dist:'Trục ngang là độ dài chuỗi lỗi liên tiếp, cột là số chuỗi; chuỗi dài cho thấy số gọi ra bị chặn hoặc tuyến lỗi kéo dài.',
-  chart_fail_streak_timeline:'Mỗi điểm là một chuỗi cuộc lỗi liên tiếp theo thời gian; nhiều điểm dồn vào một lúc là dấu hiệu sự cố tuyến.',
+  chart_fail_streak_timeline:'Mỗi hàng là một tài khoản, mỗi vạch là chuỗi cuộc lỗi liên tiếp dài nhất trong 30 phút; vạch càng cao chuỗi càng dài. Nhiều hàng cùng có vạch cao một lúc là dấu hiệu sự cố tuyến.',
   table_top_dest:'Hai danh sách: số đích bị gọi nhiều nhất và số đích có tỷ lệ lỗi cao nhất (đủ số cuộc tối thiểu).',
   chart_dest_telco_share:'Mỗi nhà mạng hai thanh: tỷ trọng số đích riêng biệt và tỷ trọng số cuộc. Thanh số cuộc dài hơn thanh số đích nghĩa là số của nhà mạng đó bị gọi lại nhiều lần; nhãn ghi số lần gọi trung bình mỗi số.',
-  chart_dest_telco_daily:'Mỗi ngày cộng đủ 100%: phần màu là tỷ trọng số đích riêng biệt của một nhà mạng trong ngày đó. Phần màu đổi độ dày là danh sách gọi đổi cơ cấu.',
-  chart_avgdur_prefix:'Thanh là thời lượng tính cước trung bình của cuộc nghe máy theo đầu số; n là số cuộc nghe máy.',
+  chart_dest_telco_daily:'Mỗi hàng là một nhà mạng, mỗi cột là tỷ trọng số đích riêng biệt trong một ngày; các nhà mạng cùng ngày cộng đủ 100%. Số bên phải là tỷ trọng ngày đầu và ngày cuối: lệch nhiều là danh sách gọi đã đổi cơ cấu.',
+  chart_avgdur_prefix:'Thanh là thời lượng tính cước trung bình của cuộc nghe máy theo đầu số; bên phải là số giây và số cuộc nghe máy.',
   chart_dur_share_prefix:'Thanh là tổng phút của từng đầu số, kèm tỷ trọng trên tổng phút.',
   chart_avgdur_vs_rate:'Mỗi điểm là một đầu số: càng sang phải tỷ lệ nghe máy càng cao, càng lên cao thời lượng trung bình càng dài; góc trên bên phải là tốt nhất.',
   report_chart_asr_time:'Hai đường là tỷ lệ nghe máy và tỷ lệ nghe máy khi đổ chuông theo thời gian, ô nhỏ bên dưới là % gọi lại; hai ô số phía trên là kỳ mới nhất và mức đổi so với kỳ trước.',
@@ -5460,6 +5556,106 @@ function applyReportHowTo(){
 }
 applyReportHowTo();
 
+/* Thẻ của tab Chất lượng kết nối: câu hỏi, một câu phụ và nút "…" chứa Cách đọc, bảng số liệu, tải CSV/PNG, Chú giải.
+   Phạm vi dữ liệu ghi một lần ở đầu tab (syncQualityHead); riêng thẻ tính trên mẫu vẫn ghi rõ ở đầu thẻ. */
+const QUALITY_CARD_SUBS={
+  chart_stack_prefix_pct:'Số trên đỉnh cột là tổng cuộc.',
+  chart_telco_conn_stacked:'Sắp từ nghe máy cao xuống thấp; số bên phải là tỷ lệ nghe máy.',
+  chart_hangup_heatmap:'Mỗi cột cộng đủ 100% số cuộc lỗi của nhà mạng đó. Ô càng đậm, nguyên nhân càng chiếm nhiều.',
+  chart_dest_telco_daily:'Tỷ trọng số đích mỗi ngày; các nhà mạng cùng ngày cộng đủ 100%. Bên phải: ngày đầu → ngày cuối.',
+  chart_avgdur_prefix:'Thời lượng trung bình và số cuộc nghe máy.'
+};
+function setReportSub(id, text){
+  const line=document.getElementById(id)?.closest('.card')?.querySelector('.report-sub');
+  if(line){ line.textContent=text; line.hidden=!text; }
+}
+function initQualityCards(){
+  document.querySelectorAll('#reportGrid > .card[data-tab="quality"]').forEach(card=>{
+    const chart=card.querySelector(':scope > [id^="chart_"]'), id=chart ? chart.id : card.id;
+    const plainTitle=card.querySelector(':scope > h3');
+    const title=reportTableEscape(REPORT_CARD_TITLES[id] || plainTitle?.textContent || '');
+    card.classList.add('quality-card');
+    const heading=document.createElement('div');
+    heading.className='quality-heading';
+    heading.innerHTML=`<div><h3>${title}</h3><p class="report-sub"></p><p class="report-sample" hidden></p></div>
+      <div class="quality-heading-actions"><button type="button" class="card-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cardMenu_${id}" aria-label="Cách đọc, số liệu và tải về: ${title}"></button></div>`;
+    const menu=document.createElement('div');
+    menu.className='card-menu';
+    menu.id=`cardMenu_${id}`;
+    menu.hidden=true;
+    menu.setAttribute('role','dialog');
+    menu.setAttribute('aria-label',title);
+    const items=document.createElement('div');
+    items.className='card-menu-items';
+    items.innerHTML=(chart ? '<button type="button" class="flat-btn" data-card-stats>Xem bảng số liệu</button>' : '')
+      +'<button type="button" class="flat-btn report-csv-btn">Tải CSV</button>'
+      +(chart ? '<button type="button" class="flat-btn" data-card-png>Tải ảnh PNG</button>' : '');
+    items.append(card.querySelector('.glossary-link') || glossaryButton(id));
+    menu.append(card.querySelector('.report-howto'), items);
+    card.querySelectorAll(':scope > .report-foot, .report-stat-actions').forEach(el=>el.remove());
+    const filter=card.querySelector(':scope > .chart-view-switch');
+    if(filter) heading.querySelector('.quality-heading-actions').prepend(filter);
+    plainTitle?.remove();
+    card.prepend(heading, menu);
+    setReportSub(id, QUALITY_CARD_SUBS[id]||'');
+  });
+}
+initQualityCards();
+// Mở/đóng nút "…": bấm ngoài, chọn một mục hoặc Esc thì đóng. Nghe ở pha bắt để tiêu điểm về nút "…" trước khi mục đã chọn chạy.
+function closeCardMenu(focusButton){
+  const menu=document.querySelector('.card-menu:not([hidden])');
+  if(!menu) return;
+  const button=document.querySelector(`[aria-controls="${menu.id}"]`);
+  menu.hidden=true;
+  button.setAttribute('aria-expanded','false');
+  if(focusButton) button.focus();
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('.card-menu-btn'), inMenu=event.target.closest('.card-menu');
+  if(inMenu){
+    const item=event.target.closest('button');
+    if(!item) return;
+    const card=item.closest('.card');
+    closeCardMenu(true);
+    if(item.hasAttribute('data-card-stats')){
+      const details=card.querySelector(':scope > .report-statistics');
+      details.open=!details.open;
+      if(details.open) details.querySelector('summary').focus();
+    }
+    if(item.hasAttribute('data-card-png')){
+      const chart=card.querySelector(':scope > .js-plotly-plot');
+      if(chart?._fullData?.length) downloadReportPng(chart).catch(e=>toast('Không tạo được ảnh: '+e.message, true));
+      else toast('Chưa có biểu đồ để tải.', true);
+    }
+    return;
+  }
+  const menu=button && document.getElementById(button.getAttribute('aria-controls'));
+  const show=!!menu && menu.hidden;
+  closeCardMenu(false);
+  if(!show) return;
+  const details=button.closest('.card').querySelector(':scope > .report-statistics');
+  const stats=menu.querySelector('[data-card-stats]');
+  if(stats){ stats.disabled=details.hidden; stats.textContent=details.open ? 'Ẩn bảng số liệu' : 'Xem bảng số liệu'; }
+  menu.hidden=false;
+  button.setAttribute('aria-expanded','true');
+},true);
+document.addEventListener('keydown',event=>{ if(event.key==='Escape') closeCardMenu(true); });
+
+// Ảnh PNG 1280×720. Thẻ tab Chất lượng ghi tiêu đề, phạm vi và chú giải bằng HTML nên phải vẽ lại chúng vào ảnh.
+function downloadReportPng(chart){
+  const options={format:'png',width:1280,height:720,filename:chart.id}, card=chart.closest('.quality-card');
+  if(!card) return Plotly.downloadImage(chart,options);
+  const {width,height,...layout}=chart.layout, m=layout.margin||{};
+  const lines=[card.querySelector('.report-sub').textContent,card.dataset.reportScope].filter(Boolean);
+  const title=`<b>${reportTableEscape(card.querySelector('h3').textContent)}</b>`+lines.map(line=>'<br>'+plotSpan('font-size:13px',reportTableEscape(line))).join('');
+  const statusLegend=['chart_stack_prefix_pct','chart_telco_conn_stacked'].includes(chart.id);
+  return Plotly.downloadImage({data:chart.data,layout:{...layout,autosize:false,paper_bgcolor:uiColor('--surface'),
+    title:{text:title,x:0,xref:'container',xanchor:'left',y:1,yref:'container',yanchor:'top',pad:{l:28,t:24},font:{size:18,color:uiColor('--text')}},
+    margin:{l:(m.l||0)+28,r:(m.r||0)+28,t:(m.t||0)+110,b:(m.b||0)+(statusLegend?64:28)},
+    ...(statusLegend ? {showlegend:true,legend:{...layout.legend,orientation:'h',x:0,y:0,yref:'container',yanchor:'bottom',traceorder:'normal'}} : {})
+  }},options);
+}
+
 const REPORT_FINDER_TITLES={
   table_hangup_breakdown:'Nguyên nhân lỗi (Fail) theo nhà mạng và đầu số',chart_fail_streak_dist:'Phân bố chuỗi cuộc gọi lỗi',
   chart_fail_streak_timeline:'Chuỗi cuộc gọi lỗi theo thời gian',table_top_dest:'Số đích gọi nhiều nhất',
@@ -5508,14 +5704,14 @@ const REPORT_LAYOUT={
   overview:{ primary:3, order:[
     'overviewHighlights','chart_minutes_day','chart_minutes_account','chart_conn_donut','chart_answer_gauge','chart_direction_split'
   ]},
-  quality:{ primary:4, order:[
-    // xem nhanh: kết nối + tại sao hỏng
-    'chart_stack_prefix_pct','chart_telco_conn_stacked','chart_hangup_heatmap','table_fail_reason',
-    // chẩn đoán fail
-    'table_hangup_breakdown','chart_fail_streak_dist','chart_fail_streak_timeline',
-    // nhắm số đích
+  quality:{ primary:13, order:[
+    // kết nối
+    'chart_stack_prefix_pct','chart_telco_conn_stacked',
+    // nguyên nhân lỗi
+    'chart_hangup_heatmap','table_hangup_breakdown','table_fail_reason','chart_fail_streak_dist','chart_fail_streak_timeline',
+    // số đích
     'table_top_dest','chart_dest_telco_share','chart_dest_telco_daily',
-    // kinh tế thời lượng gọi
+    // thời lượng
     'chart_avgdur_prefix','chart_dur_share_prefix','chart_avgdur_vs_rate'
   ]},
   time:{ primary:4,
@@ -5742,6 +5938,14 @@ function syncReportCardScopes(rows, fullTotal){
     card.dataset.reportScope=sampled ? sampleScope : scope;
     const title=REPORT_CARD_TITLES[card.id] || (chart && REPORT_CARD_TITLES[chart.id]);
     if(title) card.dataset.reportTitle=title;
+    if(card.dataset.tab==='quality'){ // phạm vi ghi ở đầu tab
+      const note=card.querySelector('.report-sample');
+      if(note){
+        note.hidden=!sampled || total<=shown;
+        note.textContent=`Tính trên mẫu ${UIFormat.int(shown)} / ${UIFormat.int(total)} cuộc gọi.`;
+      }
+      return;
+    }
     if(chart || card.id==='overviewHighlights') return; // overviewScope đã ghi phạm vi trong đầu card
 
     let subtitle=card.querySelector('.report-scope-subtitle');
@@ -5758,6 +5962,7 @@ function syncReportCardScopes(rows, fullTotal){
       if(heading) heading.textContent=title;
     }
   });
+  if(currentTab==='quality') syncQualityHead();
 }
 
 function applyPreferredReportOrder(){
@@ -5809,7 +6014,7 @@ function applyDashboardV2Layout(){
   document.querySelectorAll('#reportGrid > .card[data-tab]').forEach(card=>{
     card.classList.remove('layout-wide','layout-narrow','layout-full');
   });
-  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','report_cid_errors','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
+  ['report_chart_asr_time','chart_golden_hours_rate','panel_alerts','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','report_cid_errors','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
    'panel_billing_config','panel_billing_kpi','chart_billing_by_period','chart_billing_by_telco','table_billing_by_period','table_billing_by_account'].forEach(id=>{
     const card=resolveReportCard(id); if(card) card.classList.add('layout-full');
   });
@@ -5900,6 +6105,11 @@ function updateCidGroupHeaders(tabName){
 }
 
 const ADVANCED_TIER_GROUPS=[
+  {id:'advancedGroupQuality',tab:'quality',label:'Chất lượng kết nối',sub:'',color:uiColor('--accent'),anchor:'chart_stack_prefix_pct',cards:REPORT_LAYOUT.quality.order},
+  {id:'advancedGroupQConnect',tab:'quality',label:'Kết nối',sub:'Bao nhiêu cuộc được nghe máy, theo đầu số gọi ra và nhà mạng của khách.',color:uiColor('--accent'),anchor:'chart_stack_prefix_pct',cards:['chart_stack_prefix_pct','chart_telco_conn_stacked']},
+  {id:'advancedGroupQCause',tab:'quality',label:'Nguyên nhân lỗi',sub:'Lỗi do đâu, nằm ở nhà mạng và đầu số nào, có dồn thành chuỗi không.',color:uiColor('--accent'),anchor:'chart_hangup_heatmap',cards:['chart_hangup_heatmap','table_hangup_breakdown','table_fail_reason','chart_fail_streak_dist','chart_fail_streak_timeline']},
+  {id:'advancedGroupQDest',tab:'quality',label:'Số đích',sub:'Danh sách gọi có số cần loại bỏ, bị gọi lặp hoặc đổi cơ cấu không.',color:uiColor('--accent'),anchor:'table_top_dest',cards:['table_top_dest','chart_dest_telco_share','chart_dest_telco_daily']},
+  {id:'advancedGroupQDuration',tab:'quality',label:'Thời lượng',sub:'Đầu số nào cho cuộc nói chuyện dài và nhiều phút.',color:uiColor('--accent'),anchor:'chart_avgdur_prefix',cards:['chart_avgdur_prefix','chart_dur_share_prefix','chart_avgdur_vs_rate']},
   {id:'advancedGroupOverview',tab:'advanced',label:'Cần xử lý',color:uiColor('--accent'),anchor:'panel_alerts',cards:['panel_alerts']},
   {id:'advancedGroupAccount',tab:'advanced',label:'Hiệu suất tài khoản',color:uiColor('--st-connected'),anchor:'chart_agent_perf',cards:['chart_agent_perf','table_agent_perf']},
   {id:'advancedGroupDetail',tab:'advanced',label:'Tra cứu cuộc gọi',color:uiColor('--text-3'),anchor:'table_card',cards:['table_card']},
@@ -5916,10 +6126,27 @@ function createAdvancedGroupHeaders(){
     h.className='card full cid-tier-header advanced-tier-header';
     h.setAttribute('data-tab',g.tab);
     h.style.setProperty('--cid-tier-color',g.color);
-    h.innerHTML=`<h3>${g.label}</h3>`;
+    h.innerHTML=`<h3>${g.label}</h3>`+(g.sub===undefined ? '' : `<p class="tier-sub">${g.sub}</p>`);
+    if(g.id==='advancedGroupQuality') h.insertAdjacentHTML('beforeend','<nav class="tier-nav" aria-label="Nhóm báo cáo trong tab"></nav>');
+    if(g.id==='advancedGroupQConnect') h.insertAdjacentHTML('beforeend','<div class="status-legend" id="qualityStatusLegend"></div>');
     grid.appendChild(h);
   });
 }
+// Đầu tab Chất lượng kết nối: phạm vi đang xem (ghi một lần cho cả tab) và lối tắt tới từng nhóm kèm số báo cáo đang hiện.
+function syncQualityHead(){
+  const head=document.getElementById('advancedGroupQuality');
+  if(!head) return;
+  const shown=id=>{ const card=resolveReportCard(id); return !!card && getComputedStyle(card).display!=='none'; };
+  const groups=ADVANCED_TIER_GROUPS.filter(g=>g.tab==='quality' && g.id!==head.id)
+    .map(g=>({id:g.id, label:g.label, count:g.cards.filter(shown).length})).filter(g=>g.count);
+  const scope=resolveReportCard('chart_stack_prefix_pct')?.dataset.reportScope||'';
+  head.querySelector('.tier-sub').textContent=[scope, `${groups.reduce((n,g)=>n+g.count,0)} báo cáo`].filter(Boolean).join(' · ');
+  head.querySelector('.tier-nav').innerHTML=groups.map(g=>`<button type="button" data-tier-target="${g.id}">${g.label} <span>${g.count}</span></button>`).join('');
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-tier-target]');
+  if(button) document.getElementById(button.dataset.tierTarget)?.scrollIntoView({behavior:'smooth',block:'start'});
+});
 function positionAdvancedGroupHeaders(){
   createAdvancedGroupHeaders();
   ADVANCED_TIER_GROUPS.forEach(g=>{
@@ -5938,6 +6165,7 @@ function updateAdvancedGroupHeaders(tabName){
     });
     header.style.display=tabName===g.tab && hasVisibleCard ? '' : 'none';
   });
+  if(tabName==='quality') syncQualityHead();
 }
 
 function applyProgressiveDisclosure(){
@@ -6074,16 +6302,28 @@ function showTab(tabName){
   resizeVisibleTabPlots(tabName);
 }
 
-// Thẻ nửa rộng không có thẻ ghép cùng hàng thì kéo đủ hàng, tránh để trống nửa hàng.
+// Xếp thẻ đang hiện thành từng hàng 12 cột. Hàng không đủ thẻ thì kéo đủ rộng, tránh để trống một phần hàng.
+// Tab Chất lượng kết nối: thẻ cùng hàng nối liền thành một khung (CSS row-start/mid/end) và biểu đồ cùng hàng cao bằng nhau.
 function markOrphanReportCards(tabName){
   const cards=Array.from(document.querySelectorAll(`#reportGrid > .card[data-tab="${tabName}"]`));
-  cards.forEach(card=>card.classList.remove('layout-orphan'));
-  let pending=null;
+  cards.forEach(card=>card.classList.remove('layout-orphan','row-start','row-mid','row-end'));
+  let row=[], used=0;
+  const flush=()=>{
+    if(used<12) row.forEach(card=>card.classList.add('layout-orphan'));
+    else if(tabName==='quality' && row.length>1) row.forEach((card,i)=>card.classList.add(i===0 ? 'row-start' : i===row.length-1 ? 'row-end' : 'row-mid'));
+    const plots=row.map(card=>card.querySelector(':scope > [data-plot-base]:not(.has-empty-state)')).filter(Boolean);
+    const height=used<12 ? 0 : Math.max(0,...plots.map(plot=>Number(plot.dataset.plotBase)));
+    // Kéo tối đa 1,5 lần: biểu đồ chỉ có một, hai thanh mà cao bằng thẻ bên cạnh thì thanh phình quá dày.
+    plots.forEach(plot=>{ const base=Number(plot.dataset.plotBase); plot.dataset.plotHeight=String(Math.round(Math.min(height || base, base*1.5))); });
+    row=[]; used=0;
+  };
   cards.filter(card=>!card.hidden && card.style.display!=='none' && getComputedStyle(card).display!=='none').forEach(card=>{
-    if(getComputedStyle(card).gridColumnStart!=='span 6'){ pending?.classList.add('layout-orphan'); pending=null; return; }
-    pending=pending ? null : card;
+    const span=Number((/^span (\d+)$/.exec(getComputedStyle(card).gridColumnStart)||[])[1]) || 12;
+    if(used+span>12) flush();
+    row.push(card); used+=span;
+    if(used===12) flush();
   });
-  pending?.classList.add('layout-orphan');
+  if(row.length) flush();
 }
 
 function resizeVisibleTabPlots(tabName){
@@ -6190,6 +6430,11 @@ function normalizeChartHeight(plot){
   if(plot.id==='chart_gateway_hangup_cause_pie'){
     fitGatewayHangupCauseCard(plot);
     return;
+  }
+  if(plot.__layoutWidth && plot.clientWidth && Math.abs(plot.clientWidth-plot.__layoutWidth)>60){
+    const height=plot.dataset.plotHeight;
+    plot.__replot();
+    plot.dataset.plotHeight=height;
   }
   const card=plot.closest('.chart-report-card');
   // data-plot-height: biểu đồ tự quyết chiều cao theo số hàng (vd. CCU theo nhà mạng).
@@ -9278,6 +9523,7 @@ async function ensureTabRendered(tabName, force=false){
 
   if(window.Plotly && Plotly.Plots){
     requestAnimationFrame(()=>{
+      markOrphanReportCards(currentTab); // chiều cao biểu đồ cùng hàng chỉ biết sau khi vẽ
       document.querySelectorAll('.card[data-tab]').forEach(card=>{
         if(card.style.display==='none') return;
         const plot = card.querySelector('.js-plotly-plot');
@@ -9319,15 +9565,16 @@ function loadGridOrder(){
   }catch(e){}
 }
 
-function migrateBillingReportOrder(){
-  const key='billing-report-order-v2';
+// Xếp lại một tab theo REPORT_LAYOUT đúng một lần (bố cục tab đổi), không đụng thứ tự người dùng đã kéo ở tab khác.
+function migrateTabReportOrder(tab, key){
   try{ if(localStorage.getItem(key)==='1') return; }catch(e){}
-  const cards=REPORT_LAYOUT.billing.order.map(resolveReportCard).filter(Boolean);
-  const anchor=document.createComment('billing order');
+  const cards=REPORT_LAYOUT[tab].order.map(resolveReportCard).filter(Boolean);
+  const anchor=document.createComment(`${tab} order`);
   cards[0].before(anchor);
   cards.forEach(card=>anchor.before(card));
   anchor.remove();
   positionReportToggles();
+  positionAdvancedGroupHeaders();
   saveGridOrder();
   try{ localStorage.setItem(key,'1'); }catch(e){}
 }
@@ -9397,7 +9644,8 @@ function moveCallerParticipationToDeepReports(){
     saveGridOrder();
   });
   loadGridOrder();
-  migrateBillingReportOrder();
+  migrateTabReportOrder('billing','billing-report-order-v2');
+  migrateTabReportOrder('quality','quality-report-order-v1');
   moveCallerParticipationToDeepReports();
 })();
 
@@ -11200,7 +11448,7 @@ document.getElementById('exportPNG').addEventListener('click', async ()=>{
     const el = document.getElementById(id);
     if(!el) continue;
     try{
-      await Plotly.downloadImage(el, {format:'png', width: 1280, height: 720, filename: id});
+      await downloadReportPng(el);
     }catch(e){ console.warn('Export error', id, e); }
   }
 });
@@ -13044,6 +13292,7 @@ document.getElementById('exportPDF').addEventListener('click', async ()=>{
   const detailsState=details.map(el=>el.open);
   const tableDetails=Array.from(document.querySelectorAll('.table-card-details'));
   const tableDetailsState=tableDetails.map(el=>el.open);
+  let pdfHidden=[]; // Cách đọc trong nút "…" và các dòng bảng đang thu gọn: bản in hiện hết
   button.disabled=true;
   button.textContent='Đang chuẩn bị...';
 
@@ -13060,8 +13309,10 @@ document.getElementById('exportPDF').addEventListener('click', async ()=>{
     document.body.classList.add('pdf-export-mode');
     // showTab ẩn thẻ tab khác bằng style inline (thắng CSS in): đặt lại để mọi tab cần in đều hiện.
     applyPdfCardVisibility(printTabs);
+    pdfHidden=[...document.querySelectorAll('.quality-card :is(.card-menu,tbody tr)[hidden]')];
     details.forEach(el=>{ el.open=true; });
     tableDetails.forEach(el=>{ el.open=true; });
+    pdfHidden.forEach(el=>{ el.hidden=false; });
 
     const header=document.createElement('div');
     header.className='pdf-report-header';
@@ -13107,6 +13358,7 @@ document.getElementById('exportPDF').addEventListener('click', async ()=>{
       sectionTitles.forEach(el=>el.remove());
       details.forEach((el,i)=>{ el.open=detailsState[i]; });
       tableDetails.forEach((el,i)=>{ el.open=tableDetailsState[i]; });
+      pdfHidden.forEach(el=>{ el.hidden=true; });
       document.title=originalTitle;
       showTab(originalTab);
       button.disabled=false;
@@ -13124,6 +13376,7 @@ document.getElementById('exportPDF').addEventListener('click', async ()=>{
     document.body.classList.remove('pdf-export-mode');
     details.forEach((el,i)=>{ el.open=detailsState[i]; });
     tableDetails.forEach((el,i)=>{ el.open=tableDetailsState[i]; });
+    pdfHidden.forEach(el=>{ el.hidden=true; });
     document.title=originalTitle;
     showTab(originalTab);
     button.disabled=false;
