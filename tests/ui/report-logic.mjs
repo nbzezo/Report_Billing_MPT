@@ -58,8 +58,9 @@ try {
     const golden = Array.from({ length:40 }, (_, i) => ({ date:'2026-09-07', hour:'09', connType: i < 20 ? 'Connected' : 'No Answer', billsec: i < 20 ? 30 : 0 }))
       .concat([{ date:'2026-09-07', hour:'10', connType:'Connected', billsec:30 }]);
     plotGoldenHoursRate(golden);
-    const z = document.getElementById('chart_golden_hours_rate').data[0].z;
-    out.golden = [z[1][9], z[1][10]];   // 2026-09-07 là thứ Hai
+    const monday = trace => trace.z[trace.y.indexOf('T2')];   // 2026-09-07 là thứ Hai
+    const rate = monday(document.getElementById('chart_golden_hours_rate').data[0]);
+    out.golden = [rate[9], rate[10]];
     // Đợt D: trục giờ chỉ trải trên giờ có ô đủ mẫu (ở đây chỉ 9h).
     out.goldenRange = document.getElementById('chart_golden_hours_rate').layout.xaxis.range;
     // Đợt D: kiểm tra "Ổn" gom vào một dòng thu gọn, cảnh báo thật đứng trước.
@@ -67,13 +68,13 @@ try {
     alertBox.innerHTML = alertItemsHtml([{ level:'green', title:'g1', desc:'' }, { level:'red', title:'r1', desc:'' }, { level:'green', title:'g2', desc:'' }]);
     out.alerts = [...alertBox.children].map(c => c.tagName + ':' + (c.querySelector('summary')?.textContent.trim() || c.textContent.includes('r1')));
 
-    // Heatmap thời gian: chia cho số ngày có dữ liệu của mỗi Thứ (2 thứ Hai), không theo lịch.
-    plotTimeHeatmap([
+    // Bảng số cuộc nghe máy theo Thứ × Giờ: chia cho số ngày có dữ liệu của mỗi Thứ (2 thứ Hai), không theo lịch; vẫn vẽ khi chưa ô nào đủ mẫu.
+    plotGoldenHoursRate([
       { date:'2026-09-07', hour:'09', connType:'Connected', billsec:30 },
       { date:'2026-09-14', hour:'09', connType:'Connected', billsec:30 },
       { date:'2026-09-14', hour:'09', connType:'Connected', billsec:30 },
     ]);
-    out.heat = document.getElementById('chart_time_heatmap').data[0].z[1][9];
+    out.heat = monday(document.getElementById('chart_golden_hours_rate').data[1])[9];
     if (savedCube !== undefined) dashState.cube = savedCube;
 
     // Bảng cước: mỗi nhóm có dòng tổng riêng.
@@ -144,6 +145,50 @@ try {
   check('lối tắt và phạm vi đầu tab', quality.nav.join() === 'Kết nối 2,Nguyên nhân lỗi 5,Số đích 3,Thời lượng 3' && /tài khoản.*13 báo cáo/.test(quality.scope), quality);
   check('thẻ cùng hàng nối liền', quality.gaps.length === 5 && quality.gaps.every(gap => gap === 0), quality.gaps);
 
+  // Tab Theo thời gian: năm chủ đề, đủ 26 báo cáo của bản cũ (ba cặp trùng nội dung nằm chung thẻ), mỗi chủ đề có con số chính và câu kết luận.
+  const time = await page.evaluate(async () => {
+    const before = ['report_chart_asr_time', 'chart_caller_participation_heatmap', 'chart_compare_timeline', 'chart_time_heatmap', 'chart_concurrent_calls', 'chart_concurrent_by_telco',
+      'chart_ccu_by_telco', 'table_ccu_by_telco', 'chart_duration_hist', 'chart_answer_delay_telco', 'table_hangup_duration', 'chart_golden_hours_rate', 'chart_top_time_slots', 'chart_call_funnel',
+      'chart_line_health_trend', 'table_line_anomalies', 'chart_callback_dist', 'chart_attempt_outcome', 'panel_wasted_retry', 'report_cid_errors', 'table_caller_first_attempt', 'table_callback_top',
+      'chart_short_call_rate', 'chart_short_call_by_account', 'chart_billsec_duration_gap', 'report_retry_pattern'];
+    showTab('time'); await ensureTabRendered('time', true); // vẽ lại từ dữ liệu thật, chờ đủ năm chủ đề
+    const shown = () => [...document.querySelectorAll('#reportGrid > .card[data-tab="time"]')].filter(c => c.getClientRects().length);
+    const themes = [];
+    for (const button of [...document.querySelectorAll('[data-time-nav]')]) {
+      button.click();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const cards = shown().filter(c => c.classList.contains('quality-card')), heads = shown().filter(c => c.classList.contains('time-theme-header'));
+      themes.push({ id: button.dataset.timeNav, current: [...document.querySelectorAll('[data-time-nav][aria-current]')].map(b => b.dataset.timeNav).join(),
+        value: button.querySelector('strong').textContent, headline: heads.length === 1 ? heads[0].querySelector('h3').textContent : `${heads.length} đầu chủ đề`, cards: cards.map(c => c.id),
+        noMenu: cards.filter(c => !c.querySelector(':scope > .card-menu .report-csv-btn') || !c.querySelector('.card-menu .report-howto')).map(c => c.id),
+        noData: cards.filter(c => reportCardCsv(c).split('\n').length < 2).map(c => c.id),
+        gaps: cards.filter(c => c.classList.contains('row-end')).map(c => Math.round(c.getBoundingClientRect().left - c.previousElementSibling.getBoundingClientRect().right)) });
+    }
+    const cards = new Set(themes.flatMap(theme => theme.cards));
+    const lost = before.filter(id => !cards.has(resolveReportCard(id)?.id));
+    // Ô tìm báo cáo mở đúng chủ đề chứa thẻ, kể cả báo cáo đã gộp.
+    const input = document.getElementById('reportFinderInput');
+    input.value = REPORT_CARD_TITLES.chart_time_heatmap; input.dispatchEvent(new Event('input'));
+    document.querySelector('.report-finder-result').click();
+    const found = { theme: timeTheme, visible: resolveReportCard('chart_time_heatmap').getClientRects().length > 0, saved: localStorage.getItem('time-theme') };
+    const day = document.getElementById('chart_asr_time').data[1].y.at(-1);
+    const trend = { figure: document.querySelector('#asrTimeFigures .conn strong').textContent, chart: UIFormat.pct(day), nav: themes[0].value };
+    // Nền tối: số trong ô heatmap phải giữ đúng màu chữ đã chọn theo nền ô (đậm trên ô sáng, sáng trên ô đậm).
+    window.mptApplyAppearance('dark'); setTimeTheme('hours'); showTab('time'); await ensureTabRendered('time', true);
+    const inks = new Set(document.getElementById('chart_golden_hours_rate').data.slice(2).flatMap(trace => trace.textfont.color));
+    const cellInk = { used: [...inks], allowed: [uiColor('--text'), uiColor('--surface')] };
+    window.mptApplyAppearance('light'); setTimeTheme('trend'); showTab('time'); await ensureTabRendered('time', true);
+    return { themes, lost, total: cards.size, found, trend, cellInk };
+  });
+  check('tab Theo thời gian đủ 26 báo cáo cũ trong năm chủ đề', time.themes.length === 5 && time.total === 23 && !time.lost.length && time.themes.every(t => t.current === t.id), time);
+  check('mỗi chủ đề có con số chính và câu kết luận', time.themes.every(t => /\d/.test(t.value) && /[.]$/.test(t.headline)), time.themes);
+  check('thẻ tab Theo thời gian có nút "…", hàng nối liền', time.themes.every(t => !t.noMenu.length && t.gaps.every(gap => gap === 0)), time.themes);
+  // Dữ liệu mẫu không có số đích gọi lặp và không có cuộc Lỗi, nên đúng ba thẻ này được phép trống.
+  check('nút Tải CSV của mọi thẻ Theo thời gian đều có số liệu', time.themes.flatMap(t => t.noData).join() === 'report_retry_pattern,table_callback_top,table_hangup_duration', time.themes.map(t => t.noData));
+  check('tìm báo cáo đã gộp mở đúng chủ đề', time.found.theme === 'hours' && time.found.visible && time.found.saved === 'hours', time.found);
+  check('số trong ô heatmap đọc được ở nền tối', time.cellInk.used.length > 0 && time.cellInk.used.every(color => time.cellInk.allowed.includes(color)), time.cellInk);
+  check('con số đầu tab khớp biểu đồ', time.trend.figure === time.trend.chart && time.trend.nav === time.trend.chart, time.trend);
+
   // Giai đoạn 3: mỗi card đọc độc lập — có Cách đọc, nút Chú giải, Tải CSV ở bảng số liệu; tiêu đề không còn mã/thuật ngữ nội bộ.
   // Mã đầu số gốc (_092, vbn_vt…) được phép: người dùng muốn giữ mã như bản cũ (08/12).
   const st = await page.evaluate(() => {
@@ -181,11 +226,13 @@ try {
   // Giai đoạn 4: chế độ khách hàng chỉ còn khoảng 30 card, không card nội bộ/trùng nào lọt ra, kể cả qua ô tìm báo cáo.
   const cv = await page.evaluate(async () => {
     const tabs = ['overview', 'quality', 'time', 'advanced', 'diag', 'cid', 'billing'];
-    const visible = () => tabs.flatMap(t => {
+    // Tab Theo thời gian mỗi lúc hiện một chủ đề: đếm lần lượt cả năm.
+    const visible = () => tabs.flatMap(t => (t === 'time' ? TIME_THEMES.map(theme => theme.id) : [null]).flatMap(theme => {
+      if (theme) setTimeTheme(theme);
       tabReportExpanded[t] = true; showTab(t);
       return [...document.querySelectorAll(`#reportGrid > .card[data-tab="${t}"]:not(.report-more-toggle):not(.cid-tier-header):not(.cid-summary-panel)`)]
         .filter(c => c.style.display !== 'none' && !/^(advancedGroup|diagGroup|cidGroup)/.test(c.id));
-    });
+    }));
     const full = visible().length;
     document.querySelector('[data-menu="customer-view"]').click();
     const cards = visible();

@@ -40,14 +40,6 @@
   --chart-deep-8:#334155;
   --chart-deep-9:#57534E;
   --chart-deep-10:#3730a3;
-  --chart-volume-0:#F1F4F9;
-  --chart-volume-1:#C9D7EA;
-  --chart-volume-2:#4779ad;
-  --chart-volume-3:#1E3A64;
-  --chart-fail-0:#FBEDEB;
-  --chart-fail-1:#b42318;
-  --chart-connect-0:#F1F7F2;
-  --chart-connect-1:#1B5E20;
   --chart-rank-1:#315f91;
   --chart-rank-2:#4779ad;
   --chart-rank-3:#6f9bc5;
@@ -59,6 +51,17 @@
   --chart-p50:#8baecd;
   --chart-p90:#4e79a7;
   --chart-p95:#315f91;
+  /* Tab Theo thời gian: thang đậm nhạt (tỷ lệ), thang xám (khối lượng), màu nhà mạng, tám màu đường; đã kiểm phân biệt màu ở nền sáng và nền tối. */
+  --seq-0:#EEF4FC;--seq-1:#D3E4F8;--seq-2:#A9CBF1;--seq-3:#6FA6E3;--seq-4:#2F78CB;--seq-5:#0F4E9A;
+  --seqn-0:#F3F3F6;--seqn-1:#E1E2E8;--seqn-2:#C6C8D1;--seqn-3:#A0A3AF;--seqn-4:#737784;--seqn-5:#4B4F5C;
+  --vol:#4779AD;--vol-soft:#B9CCE0;--line-muted:#A9A9B0;--warn-bg:#FFF4E5;
+  --telco-1:#2F6FB5;--telco-2:#E07B39;--telco-3:#14998A;--telco-4:#8A6FD1;--telco-other:#8E8E93;
+  --line-1:#257DE0;--line-2:#F47230;--line-3:#00B894;--line-4:#F2A600;--line-5:#EE7FAC;--line-6:#008A17;--line-7:#6A4CE2;--line-8:#EC4647;
+  --mac-dark-seq-0:#2B3340;--mac-dark-seq-1:#263F5F;--mac-dark-seq-2:#22507F;--mac-dark-seq-3:#1F65A6;--mac-dark-seq-4:#2F83D6;--mac-dark-seq-5:#8CC0FA;
+  --mac-dark-seqn-0:#313134;--mac-dark-seqn-1:#3E3F44;--mac-dark-seqn-2:#54565D;--mac-dark-seqn-3:#71747D;--mac-dark-seqn-4:#989BA6;--mac-dark-seqn-5:#C9CBD4;
+  --mac-dark-vol:#5F93CC;--mac-dark-vol-soft:#3F5673;--mac-dark-line-muted:#77777D;--mac-dark-warn-bg:rgba(255,159,10,.14);
+  --mac-dark-telco-1:#5B9BF0;--mac-dark-telco-2:#D97F3F;--mac-dark-telco-3:#20A893;--mac-dark-telco-4:#A08BE6;--mac-dark-telco-other:#98989D;
+  --mac-dark-line-1:#338CED;--mac-dark-line-2:#E76624;--mac-dark-line-3:#00A888;--mac-dark-line-4:#D28E05;--mac-dark-line-5:#E24D8B;--mac-dark-line-6:#0AAC23;--mac-dark-line-7:#9887EF;--mac-dark-line-8:#EB6263;
   /* MAC-07: print/PDF paper and toast look the same in both appearances. */
   --paper-bg:#fff;
   --paper-text:#0f1720;
@@ -129,9 +132,6 @@
   --mac-dark-st-cidblocked-fg:#FF8FA6;
   --mac-dark-st-nonsystem:#AC8E68;
   --mac-dark-st-nonsystem-fg:#D2B48C;
-  --mac-dark-scale-volume-1:#1F3A5F;
-  --mac-dark-scale-volume-2:#3A78C2;
-  --mac-dark-scale-volume-3:#8EC5FF;
 }
 :root{--comparison-previous:#636b75;--comparison-current:#0068c9}
 :root[data-appearance="dark"]{--comparison-previous:#b7bec8;--comparison-current:#49b6ff}
@@ -268,67 +268,7 @@
   .table-card-details > summary:hover{color:var(--accent-text)}
   .table-card-details > summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   .table-card-body{padding-top:6px}
-  .asr-time-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 14px 0}
-  .asr-time-toolbar .report-heading{font-size:13px;font-weight:800;color:var(--text-2);margin-right:auto}
-  .asr-time-title{margin-right:auto;min-width:260px}
-  .asr-time-title .report-heading{margin:0}
-  .asr-time-subtitle{margin-top:3px;font-size:12px;color:var(--text-2)}
-  .asr-time-kpis{display:grid;grid-template-columns:repeat(2,minmax(190px,1fr));gap:10px;padding:12px 16px 0}
-  .asr-time-kpi{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
-  .asr-time-kpi-label{font-size:12px;font-weight:800;color:var(--text-2);text-transform:uppercase;letter-spacing:.035em}
-  .asr-time-kpi-value{margin-top:2px;font-size:20px;line-height:1;font-weight:850;color:var(--text);font-variant-numeric:tabular-nums}
-  .asr-time-kpi-delta{font-size:12px;font-weight:800;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .asr-time-kpi-delta.up{color:var(--st-connected-fg)}.asr-time-kpi-delta.down{color:var(--st-fail-fg)}
-  .retry-report-card{padding:0;overflow:hidden}
-  .retry-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:16px 16px 0}
-  .retry-title{font-size:16px;font-weight:850;color:var(--text)}
-  .retry-subtitle{margin-top:4px;font-size:12px;color:var(--text-2)}
-  .retry-controls{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-  .retry-controls label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:800;color:var(--text-2);text-transform:uppercase;letter-spacing:.03em}
-  .retry-controls select{min-width:92px;padding:6px 8px;font-size:12px;text-transform:none}
-  .retry-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:12px 16px 0}
-  .retry-kpi{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
-  .retry-kpi-label{font-size:12px;font-weight:800;color:var(--text-2);text-transform:uppercase;letter-spacing:.035em}
-  .retry-kpi-value{margin-top:4px;font-size:20px;line-height:1;font-weight:850;color:var(--text);font-variant-numeric:tabular-nums}
-  .retry-kpi-note{margin-top:4px;font-size:12px;color:var(--text-2)}
   .chart-view-switch{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;font-size:12px;color:var(--text-2)}
-  .retry-verdict{margin:12px 16px 0;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:13px;font-weight:700;color:var(--text)}
-  .retry-verdict.bad{background:var(--st-noanswer-bg);color:var(--st-noanswer-fg)}
-  .retry-verdict.good{color:var(--st-connected-fg)}
-  .retry-howto{margin-top:12px}
-  .retry-howto ul{margin:4px 0 0;padding-left:18px;font-size:12px;line-height:1.55;color:var(--text-2)}
-  .retry-section-heading{padding:12px 16px 0;font-size:13px;font-weight:850;color:var(--text)}
-  .retry-chart-note{padding:3px 12px 0;font-size:12px;line-height:1.45;color:var(--text-2)}
-  #retryRankingNote{padding:3px 16px 0}
-  .retry-chart-main{height:400px;min-height:400px}
-  .retry-analysis-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 16px 14px}
-  .retry-analysis-panel{min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
-  .retry-analysis-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px 0;font-size:12px;font-weight:850;color:var(--text-2)}
-  .retry-analysis-heading select{padding:4px 7px;font-size:12px}
-  .retry-analysis-chart{height:310px;min-height:310px}
-  .retry-alerts{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 14px}
-  .retry-alert{padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--st-noanswer-bg);color:var(--st-noanswer-fg);font-size:12px;font-weight:700}
-  .retry-alert.good{border-color:var(--border);background:var(--surface);color:var(--st-connected-fg)}
-  .retry-details{border-top:1px solid var(--line);padding:0 16px 12px}
-  .retry-details > summary{cursor:pointer;padding:11px 0 5px;font-size:12px;font-weight:800;color:var(--text-2);list-style:none}
-  .retry-details > summary::-webkit-details-marker{display:none}
-  .retry-details > summary::before{content:"▸";display:inline-block;margin-right:6px;transition:transform .15s}
-  .retry-details[open] > summary::before{transform:rotate(90deg)}
-  .retry-table-scroll{overflow:auto;max-height:420px;margin-top:6px;border:1px solid var(--line);border-radius:7px}
-  .retry-table{width:100%;border-collapse:collapse;font-size:12px;background:var(--card)}
-  .retry-table th,.retry-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-  .retry-table th{position:sticky;top:0;z-index:1;background:var(--surface);color:var(--text-2);font-weight:800}
-  .retry-table td.num,.retry-table th.num{text-align:right;font-variant-numeric:tabular-nums}
-  @media(max-width:1100px){
-    .retry-header{flex-direction:column}
-    .retry-controls{justify-content:flex-start}
-    .retry-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-  }
-  @media(max-width:760px){
-    .retry-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .retry-analysis-grid{grid-template-columns:1fr}
-    .retry-controls label,.retry-controls select{width:100%}
-  }
   .pdf-report-header,.pdf-section-title{display:none}
   body.pdf-export-mode{background:var(--paper-bg);color:var(--paper-text)}
   body.pdf-export-mode .top,body.pdf-export-mode #tabsBar,
@@ -356,13 +296,9 @@
     body.pdf-export-mode .chart-report-card{break-inside:auto;page-break-inside:auto}
     body.pdf-export-mode .chart-report-card > [id^="chart_"]{break-inside:avoid;page-break-inside:avoid}
     body.pdf-export-mode .report-statistics{break-inside:auto;page-break-inside:auto}
-    body.pdf-export-mode .retry-analysis-grid{display:block}
-    body.pdf-export-mode .retry-analysis-panel{margin:0 0 10px;break-inside:avoid}
     body.pdf-export-mode .report-stat-scroll{max-height:none;overflow:visible}
-    body.pdf-export-mode .retry-table-scroll{max-height:none;overflow:visible}
     body.pdf-export-mode .report-stat-table th{position:static;background:var(--paper-head-bg);color:var(--paper-text)}
     body.pdf-export-mode button,body.pdf-export-mode #dataTableControls,body.pdf-export-mode #table_card > div:last-child{display:none}
-    body.pdf-export-mode .asr-time-toolbar label{display:none}
     body.pdf-export-mode .report-statistics summary::before{display:none}
     body.pdf-export-mode .table-card-details > summary::after{display:none}
     body.pdf-export-mode table{page-break-inside:auto}
@@ -391,9 +327,6 @@
 
     /* Lớp Dashboard V2.0 cũ đã thay bằng lớp Yaru/Adwaita ở cuối <head>. */
     body.pdf-export-mode .report-more-toggle{display:none}
-    @media(max-width:760px){
-      .asr-time-kpis{grid-template-columns:1fr}
-    }
 
     /* ==========================================
        [SECTION] TAB CƯỚC PHÍ — dùng lại đúng vocabulary sẵn có
@@ -1665,7 +1598,6 @@ body.adw:not(.dark) #reportGrid table thead th{
 body.adw:not(.dark) table td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text)}
 body.adw:not(.dark) table tbody tr:hover{background:var(--hover)}
 body.adw:not(.dark) .report-stat-scroll,
-body.adw:not(.dark) .retry-table-scroll,
 body.adw:not(.dark) .drilldown-table-wrap,
 body.adw:not(.dark) .risk-table-wrap{border-color:var(--border);border-radius:6px}
 
@@ -1732,8 +1664,6 @@ body.adw #settingsAppearanceContent .color-controls input[type=color]{width:32px
 body.adw #settingsAppearance .settings-local-actions{margin-top:18px;padding-top:16px}
 body.adw #settingsAppearance .settings-local-actions .primary-btn{min-width:120px}
 body.adw .report-statistics summary,
-body.adw .asr-time-toolbar .report-heading,
-body.adw #asrTimeSubtitle,
 body.adw #panel_billing_config .control-title{color:var(--text)}
 body.adw .settings-saved-status{color:var(--text-2)}
 body.adw .mpt-source-status.ready{color:var(--success)}
@@ -2137,89 +2067,6 @@ body.adw #reportGrid>.chart-report-card.has-empty-state>[id^="chart_"]{
   body.adw #reportGrid>.chart-report-card>[id^="chart_"]{border-radius:7px}
 }
 
-/* These two dense time reports need their own readable heading and full-width
-   plot area. Scroll wide data tables inside their details, not on the card. */
-body.adw #reportGrid>#report_chart_caller_participation_heatmap,
-body.adw #reportGrid>#report_chart_concurrent_by_telco{
-  grid-column:1/-1;
-  width:100%;
-  min-width:0;
-  box-sizing:border-box;
-  overflow-x:visible;
-}
-body.adw #reportGrid>#report_chart_caller_participation_heatmap>.report-chart-heading,
-body.adw #reportGrid>#report_chart_concurrent_by_telco>.report-chart-heading{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  gap:4px 16px;
-  align-items:center;
-  min-width:0;
-  padding:0 48px 14px 0;
-}
-body.adw .report-chart-heading .report-chart-title{
-  grid-column:1;
-  color:var(--text);
-  font-size:16px;
-  font-weight:650;
-  line-height:1.35;
-  overflow-wrap:anywhere;
-}
-body.adw .report-chart-heading .report-chart-scope{
-  grid-column:1;
-  color:var(--text-2);
-  font-size:13px;
-  line-height:1.4;
-}
-body.adw .report-chart-heading .report-chart-controls{
-  grid-column:2;
-  grid-row:1/3;
-}
-body.adw .report-chart-heading .report-chart-controls label{
-  display:grid;
-  gap:5px;
-  color:var(--text-2);
-  font-size:12px;
-}
-body.adw .report-chart-heading .report-chart-controls select{
-  min-width:165px;
-  height:36px;
-}
-body.adw #reportGrid>#report_chart_caller_participation_heatmap>[id^="chart_"],
-body.adw #reportGrid>#report_chart_concurrent_by_telco>[id^="chart_"]{
-  width:100%;
-  min-width:0;
-  box-sizing:border-box;
-}
-/* Chiều cao do plotConcurrentByTelco đặt theo số nhà mạng đang hiện. */
-body.adw #reportGrid>#report_chart_concurrent_by_telco>#chart_concurrent_by_telco{height:auto;min-height:0}
-body.adw #reportGrid>#report_chart_concurrent_by_telco>.concur-telco-expand{
-  display:block;
-  margin:6px auto 0;
-  color:var(--accent);
-  font-weight:600;
-}
-body.adw #reportGrid>#report_chart_concurrent_by_telco>.concur-telco-expand[hidden]{display:none}
-body.adw #reportGrid>#report_chart_caller_participation_heatmap .modebar,
-body.adw #reportGrid>#report_chart_concurrent_by_telco .modebar{
-  top:8px!important;
-}
-body.adw #reportGrid>#report_chart_caller_participation_heatmap>.report-statistics .report-stat-scroll,
-body.adw #reportGrid>#report_chart_concurrent_by_telco>.report-statistics .report-stat-scroll{
-  max-width:100%;
-  overflow-x:auto;
-}
-@media(max-width:700px){
-  body.adw #reportGrid>#report_chart_concurrent_by_telco>.report-chart-heading{
-    grid-template-columns:1fr;
-  }
-  body.adw .report-chart-heading .report-chart-controls{
-    grid-column:1;
-    grid-row:auto;
-    margin-top:8px;
-  }
-  body.adw .report-chart-heading .report-chart-controls select{width:100%;min-width:0}
-}
-
 /* A complete, searchable index keeps the deeper reports discoverable. */
 body.adw .report-finder{
   position:relative;
@@ -2395,10 +2242,6 @@ body.adw .ask-bubble.in-header{position:static;flex:none;width:40px;height:40px;
 body.adw .ask-bubble.in-header:hover{background:var(--hover);border-color:var(--border);box-shadow:none;transform:none}
 body.adw .ask-bubble.in-header[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent)}
 body.adw .ask-bubble.in-header svg{width:20px;height:20px}
-/* One card-title style: HTML headings match the bold 16px Plotly titles. */
-body.adw .asr-time-toolbar .report-heading,
-body.adw .report-chart-heading .report-chart-title{font-size:16px;font-weight:700;line-height:1.35;letter-spacing:0;color:var(--text)}
-body.adw #asrTimeSubtitle{color:var(--text-2);font-size:12px}
 /* Tổng Quan: tóm tắt mới nằm trước các biểu đồ hiện có. */
 body.adw .overview-highlights{padding:18px 20px}
 body.adw .overview-highlights-head,body.adw .overview-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -2511,6 +2354,12 @@ html[data-appearance=dark] body.adw:not(.dark){
   --st-fail:var(--mac-dark-st-fail);--st-fail-bg:rgba(255,69,58,.16);--st-fail-fg:var(--mac-dark-st-fail-fg);
   --st-cidblocked:var(--mac-dark-st-cidblocked);--st-cidblocked-bg:rgba(180,40,74,.22);--st-cidblocked-fg:var(--mac-dark-st-cidblocked-fg);
   --st-nonsystem:var(--mac-dark-st-nonsystem);--st-nonsystem-bg:rgba(172,142,104,.18);--st-nonsystem-fg:var(--mac-dark-st-nonsystem-fg);
+  --seq-0:var(--mac-dark-seq-0);--seq-1:var(--mac-dark-seq-1);--seq-2:var(--mac-dark-seq-2);--seq-3:var(--mac-dark-seq-3);--seq-4:var(--mac-dark-seq-4);--seq-5:var(--mac-dark-seq-5);
+  --seqn-0:var(--mac-dark-seqn-0);--seqn-1:var(--mac-dark-seqn-1);--seqn-2:var(--mac-dark-seqn-2);--seqn-3:var(--mac-dark-seqn-3);--seqn-4:var(--mac-dark-seqn-4);--seqn-5:var(--mac-dark-seqn-5);
+  --chart-p50:var(--mac-dark-vol-soft);--chart-p90:var(--mac-dark-seq-4);--chart-p95:var(--mac-dark-seq-5);
+  --vol:var(--mac-dark-vol);--vol-soft:var(--mac-dark-vol-soft);--line-muted:var(--mac-dark-line-muted);--warn-bg:var(--mac-dark-warn-bg);
+  --telco-1:var(--mac-dark-telco-1);--telco-2:var(--mac-dark-telco-2);--telco-3:var(--mac-dark-telco-3);--telco-4:var(--mac-dark-telco-4);--telco-other:var(--mac-dark-telco-other);
+  --line-1:var(--mac-dark-line-1);--line-2:var(--mac-dark-line-2);--line-3:var(--mac-dark-line-3);--line-4:var(--mac-dark-line-4);--line-5:var(--mac-dark-line-5);--line-6:var(--mac-dark-line-6);--line-7:var(--mac-dark-line-7);--line-8:var(--mac-dark-line-8);
 }
 html[data-appearance=dark] body.adw .alert-item{background:var(--surface-2);border-color:var(--border)}
 html[data-appearance=dark] body.adw .badge{border-color:var(--border)}
@@ -2560,7 +2409,7 @@ body.adw .sidebar-conn .compact-profile{display:grid;gap:4px}
 body.adw .sidebar-conn .compact-profile span{padding-left:8px;font-size:12px;font-weight:600;color:var(--text-2)}
 body.adw:not(.dark) .sidebar-conn select{width:100%;max-width:none;height:28px;min-height:28px;padding:0 8px;line-height:26px}
 /* macOS uses sentence case; uppercase also hurts Vietnamese diacritics. */
-body.adw :is(.hb-title,.kpi-group-title,.mpt-source-block-title,.control-title,.asr-time-kpi-label,.retry-kpi-label,.retry-controls label,.cid-window-control,.cid-insight-kicker,.adw-group-title),
+body.adw :is(.hb-title,.kpi-group-title,.mpt-source-block-title,.control-title,.cid-window-control,.cid-insight-kicker,.adw-group-title),
 body.adw #settingsAIContent .mpt-source-block-title{text-transform:none;letter-spacing:0}
 /* Narrow windows: subtitle and freshness label give way first, then the search box. */
 @media(max-width:1439px){body.adw:not(.dark) .hb-subtitle{display:none}}
@@ -2641,13 +2490,6 @@ body.adw #settingsAppearanceContent .tools-control>:is(.control-title,.tool-row)
 body.adw:not(.dark) #settingsAppearanceContent .color-controls.legend-row{margin:0;padding:0;border:0}
 body.adw #settingsAppearance .settings-local-actions{margin-top:8px;padding-top:0;border-top:0}
 body.adw:not(.dark) #settingsAppearanceContent>.control-row select{height:28px;min-height:28px;padding-block:0}
-/* ASR trend KPI tiles: semantic colors so they work in both appearances. */
-body.adw:not(.dark) .asr-time-kpi{border:.5px solid var(--border);border-radius:10px;background:var(--surface-2)}
-body.adw:not(.dark) .asr-time-kpi-label{color:var(--text-2);font-weight:600}
-body.adw:not(.dark) .asr-time-kpi-value{color:var(--text);font-weight:700}
-body.adw:not(.dark) .asr-time-kpi-delta{color:var(--text-2);font-weight:600}
-body.adw:not(.dark) .asr-time-kpi-delta.up{color:var(--success)}
-body.adw:not(.dark) .asr-time-kpi-delta.down{color:var(--error)}
 /* Section titles are read-only (the catalog selects the section), so no disclosure chevrons. */
 body.adw .settings-section:is(#settingsConnection,#settingsMapping)>summary::before{display:none}
 body.adw .settings-section:is(#settingsConnection,#settingsMapping) .settings-section-description{padding-left:0}
@@ -2661,28 +2503,12 @@ body.adw .cell-strong{font-weight:700}
 body.adw .cid-stat-value{font-size:20px;font-weight:700}
 body.adw .cid-sample-warning{margin-bottom:8px;padding:8px 10px;border-left:3px solid var(--brand);background:color-mix(in srgb,var(--brand) 6%,transparent);font-size:12px}
 
-/* Phân bổ duration theo hangup_cause (thẻ #table_hangup_duration, tab Vận hành) */
-#table_hangup_duration .hd-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:10px 0 6px}
-#table_hangup_duration .hd-filters .dropdown-list{min-width:300px;max-width:calc(100vw - 32px);max-height:360px}
-#table_hangup_duration .hd-filters .dropdown[data-hd="cause"] .dropdown-list{left:auto;right:0}
+/* Danh sách chọn nhiều của #table_hangup_duration và #stackPrefixFilter */
 #table_hangup_duration .hd-item,#stackPrefixFilter .hd-item{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer}
 #table_hangup_duration .hd-item:hover,#stackPrefixFilter .hd-item:hover{background:var(--hover)}
 #stackPrefixFilter .dropdown-list{left:auto;right:0;min-width:220px;max-height:320px}
 #table_hangup_duration .hd-group{font-weight:600;margin-top:6px;border-top:1px solid var(--border);padding-top:6px}
 #table_hangup_duration .hd-sub{padding-left:22px}
-#table_hangup_duration .hd-pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
-#table_hangup_duration .hd-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 4px 2px 10px;border-radius:999px;background:var(--hover);border:1px solid var(--border)}
-#table_hangup_duration .hd-pill button{border:0;background:transparent;padding:0 6px;cursor:pointer;color:var(--dim);font-size:14px;line-height:1}
-#table_hangup_duration .hd-sw{width:10px;height:10px;border-radius:2px;display:inline-block}
-#table_hangup_duration .hd-chart{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px}
-#table_hangup_duration .hd-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
-#table_hangup_duration .hd-count{margin-left:auto;font-size:12px}
-#table_hangup_duration .hd-tag{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--hover);color:var(--dim)}
-#table_hangup_duration .hd-tag.fail{background:var(--st-fail-bg,var(--hover));color:var(--st-fail-fg,var(--error))}
-#table_hangup_duration .hd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
-#table_hangup_duration .hd-stats div{background:var(--hover);border-radius:8px;padding:6px 10px}
-#table_hangup_duration .hd-stats span{display:block;font-size:11px;color:var(--dim)}
-#table_hangup_duration .hd-stats b{font-weight:600}
 /* Thẻ "Khoá / Reactive nhiều nhất" ở tab Vòng đời CID */
 .cid-breakdown-filters{margin:10px 0}
 .cid-breakdown-headline{margin:8px 0 12px;line-height:1.7}
@@ -2801,27 +2627,6 @@ body.adw .cid-prefix-settings-table [data-cid-group-prefixes]{min-width:220px}
 
 #operations_panel .ops-form-error a{color:var(--text);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:4px 0}
 
-/* CID error report: aligned filters and explicit multi-series selection. */
-#report_cid_errors .cid-error-controls{margin:16px 0;padding:16px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
-#report_cid_errors .cid-error-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(140px,.7fr) minmax(200px,1.5fr);gap:16px}
-#report_cid_errors .cid-error-period{display:grid;grid-template-columns:minmax(180px,1fr) minmax(140px,.7fr) minmax(140px,.7fr) max-content;gap:16px;align-items:end;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
-#report_cid_errors .cid-error-controls label{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:12px;color:var(--text-2)}
-#report_cid_errors .cid-error-controls :is(input,select,button){box-sizing:border-box;width:100%;height:40px;min-height:40px;max-height:40px;margin:0;font:inherit;border-radius:6px}
-#report_cid_errors .cid-error-controls :is(input,select){padding:8px 12px;color:var(--text);background:var(--surface);border:1px solid var(--border)}
-#report_cid_errors #cidErrorPeriodStatus{margin:12px 0 0;line-height:1.6;font-size:12px}
-#report_cid_errors .cid-error-lines{margin:20px 0 8px}
-#report_cid_errors .cid-error-lines-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-#report_cid_errors .cid-error-lines-heading button{background:transparent;color:var(--accent-text);border:1px solid var(--border);border-radius:6px;padding:7px 12px;min-height:36px;margin-left:6px;cursor:pointer}
-#report_cid_errors .cid-error-chips{display:flex;flex-wrap:wrap;gap:8px}
-#report_cid_errors .cid-error-chips label{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer}
-#report_cid_errors .cid-error-chips label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
-#report_cid_errors .cid-error-chips input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--accent)}
-#report_cid_errors :is(input,select,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#report_cid_errors #cidErrorSeriesNote{font-size:12px;margin:10px 0}
-#report_cid_errors #cidErrorChart{min-width:0;width:100%}
-@media(max-width:800px){#report_cid_errors .cid-error-toolbar,#report_cid_errors .cid-error-period{grid-template-columns:repeat(2,minmax(0,1fr))}#report_cid_errors .cid-error-search{grid-column:1/-1}}
-@media(max-width:480px){#report_cid_errors .cid-error-toolbar,#report_cid_errors .cid-error-period{grid-template-columns:minmax(0,1fr)}#report_cid_errors .cid-error-controls{padding:12px}#report_cid_errors .cid-error-lines-heading{align-items:flex-start}#report_cid_errors .cid-error-controls :is(input,select,button){height:44px;min-height:44px;max-height:44px}}
-
 /* ==========================================================================
    Tab Chất lượng kết nối: 13 báo cáo trong 4 nhóm. Thẻ cùng hàng nối liền thành một khung,
    đầu thẻ là câu hỏi + một câu phụ, phần phụ trợ nằm trong nút "…" (initQualityCards).
@@ -2906,3 +2711,198 @@ body.adw .tier-nav button:hover{background:var(--surface-2)}
 body.adw.pdf-export-mode #reportGrid .card-menu{position:static;width:auto;padding:0;margin-top:4px;box-shadow:none;background:transparent}
 body.adw.pdf-export-mode:not(.dark) #reportGrid>.card :is(.card-menu-items,.quality-heading-actions,.table-rows-toggle),body.adw.pdf-export-mode:not(.dark) #reportGrid>.card.advanced-tier-header>.tier-nav{display:none}
 body.adw.pdf-export-mode:not(.dark) #reportGrid>.card.quality-card{display:block;margin:0 0 14px;border:1px solid var(--border);border-radius:12px}
+
+/* ==========================================================================
+   Tab Theo thời gian: năm chủ đề, dải chọn kèm con số chính ở đầu tab, mỗi chủ đề một câu kết luận.
+   Thẻ dùng chung kiểu .quality-card (initQualityCards); dưới đây chỉ là phần riêng của tab.
+   ========================================================================== */
+@container report-layout (min-width:934px){
+  body.adw #reportGrid>.card.quality-card:is(#report_chart_golden_hours_rate,#report_chart_duration_hist):not(.layout-orphan){grid-column:span 8}
+  body.adw #reportGrid>.card.quality-card:is(#report_chart_top_time_slots,#report_chart_call_funnel):not(.layout-orphan){grid-column:span 4}
+  body.adw #reportGrid>.card.quality-card:is(#report_chart_attempt_outcome,#report_chart_short_call_by_account,#report_chart_billsec_duration_gap):not(.layout-orphan){grid-column:span 7}
+  body.adw #reportGrid>.card.quality-card:is(#report_chart_callback_dist,#report_chart_short_call_rate,#report_chart_answer_delay_telco):not(.layout-orphan){grid-column:span 5}
+}
+/* Biểu đồ co lại chậm hơn khung khi thu nhỏ cửa sổ: cắt phần thừa để trang không tràn ngang trong lúc chờ. */
+body.adw #reportGrid>.card.quality-card[data-tab="time"] .js-plotly-plot[id]{overflow-x:clip}
+body.adw:not(.dark) #reportGrid>.card#advancedGroupTime{margin:0;overflow:visible}
+body.adw:not(.dark) #reportGrid>.card#advancedGroupTime>.time-nav{display:grid}
+body.adw:not(.dark) #reportGrid>.card.time-theme-header>.time-controls{display:flex}
+body.adw:not(.dark) #reportGrid>.card#advancedGroupTime h3{font-size:24px}
+.time-nav{position:relative;grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:14px;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+body.adw:not(.dark) .time-nav button{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;min-width:0;height:auto;min-height:0;padding:13px 16px 15px;border:0;border-left:1px solid var(--divider);border-radius:0;background:transparent;box-shadow:none;color:var(--text);text-align:left;white-space:normal}
+body.adw:not(.dark) .time-nav button:first-child{border-left:0}
+body.adw:not(.dark) .time-nav button:hover{background:var(--surface-2)}
+body.adw:not(.dark) .time-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+body.adw:not(.dark) .time-nav button[aria-current]{background:var(--accent-soft)}
+.time-nav button[aria-current]::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:var(--accent)}
+.time-nav span{font-size:13px;font-weight:600}
+.time-nav button[aria-current] span{color:var(--on-accent-soft,var(--accent-text))}
+.time-nav strong{margin-top:5px;font-size:22px;font-weight:600;line-height:1.25;letter-spacing:-.015em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.time-nav small{margin-top:1px;font-size:12px;font-weight:400;line-height:1.4;color:var(--text-2)}
+/* Câu kết luận của chủ đề đang mở, bộ chọn dùng chung nằm bên phải. */
+body.adw:not(.dark) #reportGrid>.card.time-theme-header:has(.tier-sub){margin:18px 0 2px}
+body.adw:not(.dark) #reportGrid>.card.time-theme-header h3{max-width:46em;font-size:22px;line-height:1.32;letter-spacing:-.012em;text-wrap:balance}
+body.adw:not(.dark) #reportGrid>.card.time-theme-header>.tier-sub{max-width:110ch;margin-top:3px}
+body.adw:not(.dark) #reportGrid>.card.time-theme-header>.tier-sub[hidden]{display:none}
+.time-theme-header>.time-controls{grid-column:2;grid-row:1/3;align-self:end;justify-content:flex-end}
+.time-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.time-controls label,.time-inline{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+.quality-heading-actions .chart-view-switch{flex-wrap:wrap;font-size:12px}
+.quality-heading-actions .chart-view-switch label{display:inline-flex;align-items:center;gap:8px}
+.quality-heading-actions .chart-view-switch label[hidden]{display:none}
+.quality-heading-actions .chart-view-switch select{max-width:220px}
+/* Hai bộ chọn trong thẻ nửa hàng: xuống dòng dưới tiêu đề, nút "…" vẫn ở góc phải. */
+#report_chart_concurrent_by_telco>.quality-heading{flex-wrap:wrap}
+#report_chart_concurrent_by_telco>.quality-heading>div:first-child{flex:1 1 0}
+#report_chart_concurrent_by_telco .quality-heading-actions{display:contents}
+#report_chart_concurrent_by_telco .chart-view-switch{order:3;flex-basis:100%;justify-content:flex-start}
+#report_chart_concurrent_by_telco .card-menu-btn{margin:-5px -8px 0 0}
+
+body.adw:not(.dark) #reportGrid>.card[data-tab="time"] :is(.chart-view-switch,.time-controls,.time-inline,.hd-filters) :is(select:not(.adw-segmented-source),input[type="date"]){width:auto;height:32px;min-height:32px;padding:0 10px;font-size:12px;line-height:30px}
+
+.time-note{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--text-2)}
+.time-note:empty{display:none}
+.time-subhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
+body.adw #reportGrid .quality-card :is(.time-subhead,.time-grid) h4{margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--text)}
+.time-grid+.time-subhead,#cidErrorBody>.time-subhead{margin-top:22px;padding-top:18px;border-top:1px solid var(--divider)}
+/* Ba con số trên biểu đồ xu hướng cũng là chú giải màu của ba đường. */
+.time-figures{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 40px;margin-top:16px}
+.time-figure{display:grid;grid-template-columns:16px auto;gap:0 9px}
+.time-figure>i{height:3px;margin-top:8px;border-radius:2px;background:var(--chart-series-violet)}
+.time-figure>div>span{font-size:13px;color:var(--text-2)}
+.time-figure p{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;margin:0;font-size:12px}
+.time-figure strong{font-size:22px;font-weight:600;line-height:1.3;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.time-figure p span{font-weight:600}
+.time-figure small{font-size:12px;color:var(--text-2)}
+.time-figures>.time-note{flex-basis:100%;margin:0}
+
+/* Bảng: thanh trong ô, vạch mốc, thanh chênh lệch hai phía. */
+body.adw:not(.dark) #reportGrid .report-scroll table.time-table{min-width:460px;width:100%}
+body.adw #reportGrid :is(#lineAnomTable,#ccuByTelcoTable,#retryDataTable){min-width:860px}
+body.adw:not(.dark) #reportGrid .time-table tbody th{background:transparent;font-weight:600;text-align:left;white-space:nowrap;color:inherit}
+body.adw:not(.dark) #reportGrid .time-table td.num{font-variant-numeric:tabular-nums}
+.time-bar,.time-diff{display:grid;grid-template-columns:minmax(48px,1fr) auto;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.time-bar strong{min-width:48px;font-weight:600;text-align:right}
+.time-diff>span:last-child{min-width:74px;text-align:right}
+.time-bar-track{position:relative;display:block;height:8px}
+.time-bar-track i{position:absolute;inset:0 auto 0 0;border-radius:0 3px 3px 0;background:var(--vol)}
+.time-bar.bad i,.time-diff.down i{background:var(--st-fail)}
+.time-bar.good i,.time-diff.up i{background:var(--st-connected)}
+.time-bar-track em{position:absolute;top:-3px;width:2px;height:14px;background:var(--text)}
+.time-diff i{border-radius:0}
+.time-diff .time-bar-track::before{content:"";position:absolute;top:-4px;bottom:-4px;left:50%;width:1px;background:var(--border)}
+.tone-dim .time-bar i{opacity:.45}
+.time-tag{display:inline-block;padding:2px 8px;border-radius:5px;background:var(--st-fail-bg);color:var(--st-fail-fg);font-size:12px;font-weight:600;white-space:nowrap}
+.time-spark{display:block}
+.time-spark polyline{fill:none;stroke:var(--vol);stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+.time-spark circle{fill:var(--vol)}
+.time-swatch{display:inline-block;width:14px;height:4px;margin-right:8px;border-radius:2px;background:var(--border);vertical-align:middle}
+.time-total :is(th,td){font-weight:600}
+
+/* Gọi lại */
+.time-alerts{display:grid;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.time-alerts:empty{display:none}
+.time-alerts li{display:flex;gap:10px;padding:10px 14px;border-radius:8px;background:var(--warn-bg);font-size:13px;line-height:1.5;color:var(--text)}
+.time-alerts svg{flex:none;margin-top:2px;color:var(--st-noanswer-fg)}
+.time-alerts li.good{background:var(--surface-2)}
+.time-alerts li.good svg{color:var(--st-connected-fg)}
+.time-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px 0;margin:18px 0 0}
+.time-kpis>div{padding:0 16px;border-left:1px solid var(--divider)}
+.time-kpis>div:first-child{padding-left:0;border-left:0}
+.time-kpis dt{font-size:12px;line-height:1.4;color:var(--text-2)}
+.time-kpis dd{margin:0;font-size:12px;line-height:1.4;color:var(--text-2)}
+.time-kpis dt+dd{font-size:22px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--text);font-variant-numeric:tabular-nums}
+.time-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:20px;font-size:12px;color:var(--text-2)}
+.time-legend[hidden]{display:none}
+.time-legend span{display:inline-flex;align-items:center;gap:7px}
+.time-legend i{width:11px;height:11px;border-radius:3px}
+.time-legend i.line{width:16px;height:0;border-radius:0;border-top:2.5px solid}
+.time-legend i.dash{width:16px;height:0;border-radius:0;border-top:2px dashed var(--text-2)}
+.time-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 40px;margin-top:16px}
+.time-grid section{min-width:0}
+.time-grid .time-note{margin-top:2px}
+.time-grid [id^="chart_"]{min-width:0;margin-top:8px}
+.time-method{margin-top:14px;font-size:13px}
+.time-method>summary{width:fit-content;padding:6px 0;color:var(--accent-text);cursor:pointer}
+.time-method ul{display:grid;gap:4px;max-width:100ch;margin:4px 0 0;padding-left:18px;line-height:1.55;color:var(--text-2)}
+.time-waste{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;margin-top:12px}
+.time-waste strong{font-size:26px;font-weight:600;letter-spacing:-.015em}
+.time-waste p{margin:0;font-size:13px;color:var(--text-2)}
+
+/* Thời lượng theo nguyên nhân kết thúc: ba biểu đồ nhỏ một hàng. */
+#table_hangup_duration .hd-filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:16px 0 0}
+#table_hangup_duration .hd-filters>label{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+#table_hangup_duration .hd-filters .dropdown-list{min-width:300px;max-width:calc(100vw - 32px);max-height:360px}
+#table_hangup_duration .hd-pills{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 18px}
+#table_hangup_duration .hd-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 11px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-size:12px}
+#table_hangup_duration .hd-pill button{min-width:24px;min-height:24px;border:0;background:transparent;padding:0;cursor:pointer;color:var(--text-2);font-size:14px;line-height:1}
+#table_hangup_duration .hd-sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+#table_hangup_duration .hd-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 32px}
+#table_hangup_duration .hd-chart{min-width:0}
+#table_hangup_duration .hd-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:13px}
+#table_hangup_duration .hd-head .muted{font-size:12px;overflow-wrap:anywhere}
+#table_hangup_duration .hd-count{flex-basis:100%;font-size:12px}
+#table_hangup_duration .hd-tag{padding:1px 7px;border-radius:5px;background:var(--surface-2);color:var(--text-2);font-size:12px}
+#table_hangup_duration .hd-tag.fail{background:var(--st-fail-bg);color:var(--st-fail-fg)}
+#table_hangup_duration .hd-stats{display:grid;gap:1px;margin:6px 0 4px;font-size:12px}
+#table_hangup_duration .hd-stats div{display:flex;gap:6px}
+#table_hangup_duration .hd-stats span{color:var(--text-2)}
+#table_hangup_duration .hd-stats b{font-weight:600}
+
+/* Tỷ lệ lỗi CID: bộ lọc một hàng, bảng bên dưới vừa là số liệu vừa là chú giải để chọn đường. */
+#report_cid_errors .cid-error-controls{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr)) repeat(2,minmax(130px,.8fr)) max-content minmax(160px,1.1fr);gap:12px;align-items:end;margin-top:16px}
+#report_cid_errors .cid-error-controls label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;color:var(--text-2)}
+#report_cid_errors .cid-error-controls :is(input,select,button){box-sizing:border-box;width:100%;height:40px;min-height:40px;max-height:40px;margin:0;font:inherit;font-size:13px;border-radius:7px}
+#report_cid_errors .cid-error-controls :is(input,select){padding:8px 12px;color:var(--text);background:var(--surface);border:1px solid var(--border)}
+#report_cid_errors .cid-error-controls button{padding:0 18px}
+#report_cid_errors :is(input,select,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#report_cid_errors #cidErrorChart{min-width:0;width:100%;margin-top:14px}
+#report_cid_errors .report-scroll{max-height:440px;overflow:auto}
+#report_cid_errors .report-scroll table{min-width:820px}
+#report_cid_errors .report-scroll thead th{position:sticky;top:0;z-index:1;background:var(--surface)}
+#cidErrorSeries label{display:inline-flex;align-items:center;gap:9px;color:var(--text);cursor:pointer}
+#cidErrorSeries input{flex:none;width:16px;height:16px;min-height:0;margin:0;accent-color:var(--accent)}
+#cidErrorSeries .time-swatch{margin:0}
+#cidErrorSeries .off label{font-weight:400}
+
+@container report-layout (max-width:1100px){
+  #report_cid_errors .cid-error-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #table_hangup_duration .hd-charts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container report-layout (max-width:933px){
+  .time-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .time-kpis>div:nth-child(3n+1){padding-left:0;border-left:0}
+  .time-grid{grid-template-columns:minmax(0,1fr)}
+}
+@container report-layout (max-width:700px){
+  .time-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .time-kpis>div:nth-child(n){padding:0 12px;border-left:1px solid var(--divider)}
+  .time-kpis>div:nth-child(odd){padding-left:0;border-left:0}
+  #table_hangup_duration .hd-charts{grid-template-columns:minmax(0,1fr)}
+  #report_cid_errors .cid-error-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #report_cid_errors .cid-error-search{grid-column:1/-1}
+  /* Đủ năm chủ đề nhìn thấy cùng lúc thì hơn: dải cuộn ngang, mục kế tiếp hở một phần. */
+  .time-nav{grid-template-columns:repeat(5,158px);overflow-x:auto}
+  body.adw:not(.dark) #reportGrid>.card.time-theme-header h3{font-size:19px}
+  .card[data-tab="time"]>.quality-heading{flex-wrap:wrap}
+  .card[data-tab="time"]>.quality-heading>div:first-child{flex:1 1 0}
+  .card[data-tab="time"]>.quality-heading>.quality-heading-actions{display:contents}
+  .card[data-tab="time"]>.quality-heading .chart-view-switch{order:3;flex-basis:100%;justify-content:flex-start}
+  .card[data-tab="time"]>.quality-heading .card-menu-btn{margin:-5px -8px 0 0}
+  .time-theme-header>.time-controls{justify-content:flex-start}
+}
+@media(max-width:900px){
+  .time-theme-header>.time-controls{grid-column:1;grid-row:auto;justify-content:flex-start;margin-top:8px}
+}
+/* PDF in đủ năm chủ đề, mỗi chủ đề mở đầu bằng câu kết luận; bộ chọn không in. */
+/* Bản in: lưới rộng đúng vùng in của A4 ngang (281mm trừ lề khung nội dung) để biểu đồ vẽ vừa trang, không bị cắt mép phải.
+   Dải đầu tab thành bảng tóm tắt, bỏ dấu mục đang mở. */
+body.adw.pdf-export-mode #reportGrid{max-width:264mm}
+body.adw.pdf-export-mode #reportGrid>.quality-card .report-stat-table :is(th,td){padding-inline:6px;white-space:normal}
+body.adw.pdf-export-mode:not(.dark) .time-nav button[aria-current]{background:none}
+body.adw.pdf-export-mode .time-nav button[aria-current]::after{display:none}
+body.adw.pdf-export-mode .time-nav button[aria-current] span{color:inherit}
+body.adw.pdf-export-mode:not(.dark) #reportGrid>.card :is(.time-controls,.time-inline,.cid-error-controls,.hd-filters,.time-method>summary){display:none}
+body.adw.pdf-export-mode #reportGrid .report-scroll{max-height:none;overflow:visible}
+body.adw.pdf-export-mode .time-grid{display:block}
+body.adw.pdf-export-mode .time-grid section{margin-bottom:12px;break-inside:avoid}

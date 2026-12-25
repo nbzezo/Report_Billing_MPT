@@ -1010,7 +1010,12 @@ class CuratedReportDefaultsTests(unittest.TestCase):
 
     def test_default_report_sets_stay_within_six_cards(self):
         # Tab Chất lượng kết nối hiện đủ 13 báo cáo, chia 4 nhóm có lối tắt ở đầu tab.
-        for token in ("quality:{ primary:13", "time:{ primary:4", "advanced:{ primary:4", "diag:{ primary:4",
+        # Tab Theo thời gian có 23 thẻ chia năm chủ đề, mỗi lúc hiện một chủ đề (tối đa 7 thẻ).
+        themes = re.findall(r"\{id:'\w+',label:'[^']+',cards:\[([^\]]+)\]\}", self.HTML)
+        sizes = [len(re.findall(r"'[^']+'", cards)) for cards in themes]
+        self.assertEqual((len(sizes), sum(sizes)), (5, 23))
+        self.assertLessEqual(max(sizes), 7)
+        for token in ("quality:{ primary:13", "time:{ primary:23", "advanced:{ primary:4", "diag:{ primary:4",
                       "cid:{ primary:6", "billing:{ primary:4"):
             self.assertIn(token, self.HTML)
         self.assertIn("Hiển thị thêm ${secondary} báo cáo", self.HTML)
