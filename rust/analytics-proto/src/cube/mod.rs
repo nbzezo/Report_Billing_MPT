@@ -358,6 +358,9 @@ pub fn build(t: &Table, p: &Map<String, Value>, minutes_override: Option<Value>)
     let want_report = sections
         .as_ref()
         .is_some_and(|list| list.iter().any(|x| x == "report"));
+    if want_time || want_report {
+        out.insert("cidErrorCells".into(), report::cid_error_cells(t, rows));
+    }
     let billing_cfg = p
         .get("billing")
         .filter(|v| js::truthy(Some(v)))

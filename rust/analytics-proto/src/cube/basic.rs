@@ -685,6 +685,19 @@ mod cid_tests {
                 .iter()
                 .any(|v| v["cid"] == "0581234567" && v["telco"] == "VT" && v["calls"] == 2)
         );
+        for &r in &rows { table.conn[r as usize] = Conn::Connected; }
+        table.conn[0] = Conn::Fail;
+        table.conn[1] = Conn::CidBlocked;
+        let errors = super::super::report::cid_error_cells(&table, &rows);
+        let error_cells = errors.as_array().unwrap();
+        assert_eq!(error_cells.len(), 2);
+        assert_eq!(error_cells[0]["cid"], "0581234567");
+        assert_eq!(error_cells[0]["total"], 3);
+        assert_eq!(error_cells[0]["fail"], 1);
+        assert_eq!(error_cells[0]["blocked"], 1);
+        let report_params = json!({"sections":["report"]});
+        let report_cube = super::super::build(&table, report_params.as_object().unwrap(), None);
+        assert_eq!(report_cube["cidErrorCells"], errors);
         let params = json!({"sections":["cid"],"startDate":"2026-12-01","endDate":"2026-12-01"});
         let cube = super::super::build(&table, params.as_object().unwrap(), None);
         assert_eq!(cube["cidDailyCalls"], calls);

@@ -51,6 +51,8 @@ Trong tab **Cước phí**, nhập đơn giá rồi bấm **Tính cước** (ho�
 
 Trong **Cài đặt → Nhóm đầu số CID**, có thể thêm, đổi tên, xoá nhóm và khai báo các đầu số CID ba chữ số. Một đầu số chỉ thuộc một nhóm; số chưa được khai báo vào `(chưa phân nhóm)`. Cấu hình lưu trên trình duyệt hiện tại. Trong từng báo cáo Vòng đời CID, chọn **Lọc theo → Đầu số CID / Nhóm đầu số CID**, rồi chọn giá trị cần xem. Nhà mạng đích vẫn là bộ lọc độc lập. Phần đề xuất và tương quan dùng thống kê cuộc gọi đầy đủ theo cùng cách nhóm.
 
+Trong **Theo thời gian → Tỷ lệ lỗi theo nhóm / đầu số CID**, mặc định xem **Nhóm đầu số CID**, có thể chuyển sang **Đầu số CID**; không có báo cáo từng số CID. Chọn **Kỳ xem** (bộ lọc chung, 7/30 ngày gần nhất, tháng này, tháng trước hoặc khoảng ngày tùy chọn), rồi bấm **Xem báo cáo**. Kỳ riêng giữ bộ lọc tài khoản và giờ gọi; dữ liệu nhập file chỉ truy vấn trong file đã nhập. Có thể xem biểu đồ ngày/giờ, tìm đầu số/tên nhóm và xem chênh lệch hai mốc gần nhất có cuộc gọi. Dữ liệu tính trên toàn bộ cuộc gọi đã lọc, không dùng mẫu xem trước. **Báo cáo vận hành** hiển thị nhóm và đầu số CID theo hai kỳ đã chọn trong báo cáo vận hành. Tỷ lệ lỗi chỉ gồm trạng thái Lỗi; CID bị khóa đếm riêng. Tỷ lệ nhóm là tổng cuộc lỗi / tổng cuộc gọi.
+
 ## Hieu nang
 
 - Từ 10/12/2026 các phần của báo cáo tính song song trên nhiều nhân CPU; chế độ máy chủ giữ nhiều phạm vi dữ liệu trong RAM để nhiều người xem cùng lúc không phải chờ nhau (ADR-025). GPU không dùng cho tính toán, chỉ dùng được qua AI chạy cục bộ: [`docs/hardware-gpu-evaluation.md`](docs/hardware-gpu-evaluation.md).

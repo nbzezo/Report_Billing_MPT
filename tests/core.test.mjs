@@ -2683,3 +2683,24 @@ test('CID telco filter — log codes and destination carrier names use the same 
   }
   assert.notEqual(core.telcoBlockCode('MB'),core.telcoBlockCode('VN'));
 });
+
+
+test('CID error cells: normalized CID, weighted groups, separate blocks and hourly/day buckets',()=>{
+  const rows=[
+    ...Array.from({length:9},()=>({caller_id_number:'84901234567',date:'2026-12-01',hour:'08',connType:'Connected'})),
+    {caller_id_number:'0901234567',date:'2026-12-01',hour:'09',connType:'Fail'},
+    {caller_id_number:'0931234567',date:'2026-12-02',hour:'08',connType:'CID_Blocked'},
+    {caller_id_number:'',date:'2026-12-02',hour:'08',connType:'Fail'}
+  ];
+  const cells=core.computeCidErrorCells(rows);
+  assert.equal(cells.length,3);
+  const cids=core.summarizeCidErrors(cells);
+  assert.equal(cids[0].total,10);assert.equal(cids[0].rate,10);
+  assert.equal(cids[0].buckets.length,1);
+  assert.equal(core.summarizeCidErrors(cells,'cid',null,'hour')[0].buckets.length,2);
+  const groups=core.summarizeCidErrors(cells,'group',[{name:'test',prefixes:['090','093']}]);
+  assert.equal(groups.length,1);assert.equal(groups[0].total,11);
+  assert.equal(groups[0].rate,100/11);assert.equal(groups[0].blocked,1);
+  assert.equal(groups[0].buckets[1].rate,0);
+  assert.deepEqual(core.summarizeCidErrors([]),[]);
+});

@@ -133,6 +133,10 @@
   --mac-dark-scale-volume-2:#3A78C2;
   --mac-dark-scale-volume-3:#8EC5FF;
 }
+:root{--comparison-previous:#636b75;--comparison-current:#0068c9}
+:root[data-appearance="dark"]{--comparison-previous:#b7bec8;--comparison-current:#49b6ff}
+/* Màu cố định khi in báo cáo vận hành */
+:root{--print-surface:#fff;--print-surface-2:#f3f4f6;--print-text:#171717;--print-text-2:#444;--print-text-3:#555;--print-border:#bbb;--print-accent:#005bac;--print-comparison-previous:#59636e;--print-comparison-current:#005bac}
 /* /UX-30: centralized legacy and chart color tokens. */
     body{font-family:Inter,Segoe UI,system-ui,Arial,sans-serif;background:var(--bg);margin:0;color:var(--ink)}
     h1{margin:0;font-size:20px;line-height:1.15}
@@ -2766,3 +2770,54 @@ body.adw .cid-prefix-settings-table th,body.adw .cid-prefix-settings-table td{pa
 body.adw .cid-prefix-settings-table input{box-sizing:border-box;width:100%;height:36px;min-height:36px}
 body.adw .cid-prefix-settings-table [data-cid-group-name]{min-width:120px}
 body.adw .cid-prefix-settings-table [data-cid-group-prefixes]{min-width:220px}
+
+/* Báo cáo được tạo theo yêu cầu, xem lại trước khi xuất. */
+.ops-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.ops-controls label{display:flex;flex-direction:column;gap:5px}#opsPreview{width:100%;height:75vh;min-height:480px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+
+/* Các điều khiển báo cáo dùng chung chiều cao, kể cả input ngày trên Windows. */
+#operations_panel .ops-controls{display:grid;grid-template-columns:minmax(260px,1fr);gap:16px;align-items:end}
+#operations_panel .ops-controls>label{max-width:520px}
+#operations_panel .ops-controls label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;line-height:20px}
+#operations_panel .ops-controls :is(input,select,button){box-sizing:border-box;height:40px;min-height:40px;max-height:40px;margin:0;font:inherit;line-height:20px;padding:9px 12px;border-radius:6px}
+#operations_panel .ops-controls :is(input,select){width:100%;min-width:0}
+#operations_panel .ops-custom-periods{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:12px;border:1px solid var(--border);border-radius:8px;margin:0;padding:12px;min-width:0}
+#operations_panel .ops-custom-periods[hidden]{display:none}
+#operations_panel .ops-actions{grid-template-columns:minmax(210px,320px) max-content max-content;justify-content:start}
+.ops-period-summary{padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;font-size:13px;line-height:1.6}
+@media(max-width:1000px){#operations_panel .ops-custom-periods{grid-template-columns:repeat(2,minmax(140px,1fr))}}
+@media(max-width:600px){#operations_panel .ops-actions,#operations_panel .ops-custom-periods{grid-template-columns:1fr}#operations_panel .ops-controls>label{max-width:none}}
+
+/* Thao tác và phản hồi của báo cáo vận hành. */
+#operations_panel{min-width:0}
+#operations_panel .ops-controls{grid-template-columns:minmax(0,1fr)}
+#operations_panel .ops-actions{grid-template-columns:minmax(180px,320px) repeat(3,max-content);gap:12px}
+#operations_panel :is(button,select,input):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#operations_panel [aria-invalid=true]{border:2px solid var(--error)}
+#operations_panel .ops-form-error{padding:12px 16px;border:1px solid var(--error);border-left-width:4px;border-radius:6px;color:var(--text);background:var(--surface-2);line-height:1.6}
+#opsReviewStatus{color:var(--text-2);line-height:1.6;overflow-wrap:anywhere}
+#opsPreview{box-sizing:border-box;max-width:100%}
+@media(max-width:1100px){#operations_panel .ops-actions{grid-template-columns:repeat(3,minmax(0,1fr))}#operations_panel .ops-actions>label{grid-column:1/-1;max-width:none}}
+@media(max-width:600px){#operations_panel .ops-actions{grid-template-columns:1fr}#operations_panel .ops-controls :is(input,select,button){height:44px;min-height:44px;max-height:none}#opsPreview{height:75vh;min-height:360px}}
+
+#operations_panel .ops-form-error a{color:var(--text);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:4px 0}
+
+/* CID error report: aligned filters and explicit multi-series selection. */
+#report_cid_errors .cid-error-controls{margin:16px 0;padding:16px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
+#report_cid_errors .cid-error-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(140px,.7fr) minmax(200px,1.5fr);gap:16px}
+#report_cid_errors .cid-error-period{display:grid;grid-template-columns:minmax(180px,1fr) minmax(140px,.7fr) minmax(140px,.7fr) max-content;gap:16px;align-items:end;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+#report_cid_errors .cid-error-controls label{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:12px;color:var(--text-2)}
+#report_cid_errors .cid-error-controls :is(input,select,button){box-sizing:border-box;width:100%;height:40px;min-height:40px;max-height:40px;margin:0;font:inherit;border-radius:6px}
+#report_cid_errors .cid-error-controls :is(input,select){padding:8px 12px;color:var(--text);background:var(--surface);border:1px solid var(--border)}
+#report_cid_errors #cidErrorPeriodStatus{margin:12px 0 0;line-height:1.6;font-size:12px}
+#report_cid_errors .cid-error-lines{margin:20px 0 8px}
+#report_cid_errors .cid-error-lines-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#report_cid_errors .cid-error-lines-heading button{background:transparent;color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:7px 12px;min-height:36px;margin-left:6px;cursor:pointer}
+#report_cid_errors .cid-error-chips{display:flex;flex-wrap:wrap;gap:8px}
+#report_cid_errors .cid-error-chips label{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;min-height:36px;box-sizing:border-box;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer}
+#report_cid_errors .cid-error-chips label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+#report_cid_errors .cid-error-chips input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--accent)}
+#report_cid_errors :is(input,select,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#report_cid_errors #cidErrorSeriesNote{font-size:12px;margin:10px 0}
+#report_cid_errors #cidErrorChart{min-width:0;width:100%}
+@media(max-width:800px){#report_cid_errors .cid-error-toolbar,#report_cid_errors .cid-error-period{grid-template-columns:repeat(2,minmax(0,1fr))}#report_cid_errors .cid-error-search{grid-column:1/-1}}
+@media(max-width:480px){#report_cid_errors .cid-error-toolbar,#report_cid_errors .cid-error-period{grid-template-columns:minmax(0,1fr)}#report_cid_errors .cid-error-controls{padding:12px}#report_cid_errors .cid-error-lines-heading{align-items:flex-start}#report_cid_errors .cid-error-controls :is(input,select,button){height:44px;min-height:44px;max-height:44px}}

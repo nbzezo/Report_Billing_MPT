@@ -121,7 +121,7 @@ class CubeRenderPipelineTests(unittest.TestCase):
         self.assertIn("dashState.cube = cached.cube || null;", self.HTML)
 
     def test_compute_cube_helper_prefers_worker_then_falls_back(self):
-        self.assertIn("async function computeCubeFor(params){", self.HTML)
+        self.assertIn("async function computeCubeFor(params,{strictServer=false}={}){", self.HTML)
         self.assertIn("dashWorker.cube(params)", self.HTML)
         self.assertIn("buildCube(enriched, params)", self.HTML)  # nhánh fallback main-thread
         self.assertIn("function cubeVal(path, fallbackFn){", self.HTML)

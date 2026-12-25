@@ -21,7 +21,7 @@
     window.mptApplyAppearance(saved);
   })();
   </script>
-  
+
 
 <!-- ==========================================
      [SECTION] CSV UTILITIES (splitCSVRespectQuotes, parseCSVRobust)
@@ -105,7 +105,7 @@ if(!window.Plotly){
   };
 }
 </script>
-  
+
 <!-- ==========================================
      [SECTION] CORE STYLES (Layout, Cards, Dropdown, Dark Mode, Tabs, DnD)
      ========================================== -->
@@ -258,7 +258,7 @@ function updateRN_CF_KPIs(rows){
           <div class="adw-menu-sep"></div>
           <button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="png">Xuất PNG từng biểu đồ</button>
           <button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="pdf">Xuất PDF toàn báo cáo</button>
-          <button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="ops-report">Xuất báo cáo vận hành</button><button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="glossary">Chú giải chỉ số</button><button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="customer-view">Xem như khách hàng</button>
+          <button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="ops-report">Báo cáo vận hành</button><button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="glossary">Chú giải chỉ số</button><button type="button" class="adw-menu-item btn-ico" role="menuitem" data-menu="customer-view">Xem như khách hàng</button>
         </div>
       </div>
     </div>
@@ -520,7 +520,7 @@ function updateRN_CF_KPIs(rows){
           <progress class="u-inline-54f91ac4" id="uploadProgress" value="0" max="100"></progress>
           <span id="uploadStatus" class="muted" role="status" aria-live="polite"></span>
         </div>
-      
+
     </div>
   </dialog>
   <dialog id="dataFreshnessDialog" class="adw-dialog">
@@ -613,7 +613,7 @@ function updateRN_CF_KPIs(rows){
           <label>Bảng màu biểu đồ <select id="colorScheme"><option value="default">Mặc định</option><option value="bright">Tươi</option><option value="pastel">Pastel</option><option value="dark">Đậm</option></select></label>
           <label><input type="checkbox" id="useCustomColors"/> Dùng màu tùy chỉnh</label>
         </div>
-      
+
 <div class="control-group tools-control"><div class="control-title">Màu sắc &amp; giao diện</div><div class="control-row tool-row"><button id="exportPNG" class="icon-btn" title="Xuất từng biểu đồ thành PNG">↓ PNG</button><button id="exportPDF" class="icon-btn primary-btn" title="Xuất toàn bộ báo cáo thành PDF">↓ PDF</button><button id="resetLayout" class="icon-btn" title="Đưa bố cục biểu đồ về mặc định">↺ Reset</button></div><div class="control-row color-controls legend-row">
           <label>Fail <input type="color" id="c_fail" value="#c0392b" disabled/></label>
           <label>Không nghe <input type="color" id="c_noans" value="#d97706" disabled/></label>
@@ -692,6 +692,7 @@ function updateRN_CF_KPIs(rows){
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="advanced"><svg class="tab-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="5.4" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Tài khoản</span></button>
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="billing"><svg class="tab-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="4.2" width="12" height="7.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Cước phí</span></button>
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="cid"><svg class="tab-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.4 4.5h11.2M2.4 8h7.2M2.4 11.5h9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="13" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Vòng đời CID</span></button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="operations"><span>Báo cáo vận hành</span></button>
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="diag"><svg class="tab-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1.8 8.6h2.9l1.7-4.4 3 7.6 1.8-3.2h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gateway, RN &amp; dữ liệu</span></button>
     <button class="tab-btn" role="tab" aria-selected="false" data-tab="settings"><svg class="tab-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6.6 2.4h2.8l.4 1.5c.4.2.8.4 1.1.7l1.5-.5 1.4 2.4-1.1 1.1c.1.4.1.9 0 1.3l1.1 1.1-1.4 2.4-1.5-.5c-.3.3-.7.5-1.1.7l-.4 1.5H6.6l-.4-1.5c-.4-.2-.8-.4-1.1-.7l-1.5.5-1.4-2.4 1.1-1.1c-.1-.4-.1-.9 0-1.3L2.2 6.5l1.4-2.4 1.5.5c.3-.3.7-.5 1.1-.7z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8.2" r="2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><span>Cài đặt</span></button>
     <span class="muted adw-sidebar-note">Mẹo: kéo thả thẻ biểu đồ để sắp xếp, tự động lưu</span>
@@ -703,6 +704,42 @@ function updateRN_CF_KPIs(rows){
     <div id="reportFinderResults" class="report-finder-results" hidden></div>
   </section>
 <div id="reportGrid" class="grid report-grid">
+    <section id="operations_panel" class="card full" data-tab="operations">
+      <h2>Báo cáo vận hành và biến động giữa hai kỳ</h2>
+      <p class="report-howto"><b>Cách đọc:</b> Chọn cách so sánh, bấm Tạo báo cáo để xem lại. Chỉ khi bấm Xuất HTML hệ thống mới tải tệp. <button type="button" class="flat-btn glossary-link" data-glossary-card="overviewHighlights">Chú giải</button></p>
+      <div class="ops-controls">
+        <label>So sánh <select id="opsComparison">
+          <option value="previous">Khoảng đang lọc / khoảng liền trước</option>
+          <option value="today">Hôm nay / hôm qua (cùng giờ)</option>
+          <option value="weekday">Hôm nay / cùng thứ tuần trước</option>
+          <option value="week">Tuần này / tuần trước (đến cùng thứ)</option>
+          <option value="lastWeek">Hai tuần hoàn tất gần nhất</option>
+          <option value="month">Tháng này / tháng trước (đến cùng ngày)</option>
+          <option value="lastMonth">Hai tháng hoàn tất gần nhất</option>
+          <option value="7">7 ngày hoàn tất / 7 ngày trước</option>
+          <option value="30">30 ngày hoàn tất / 30 ngày trước</option>
+          <option value="year">Khoảng đang lọc / cùng kỳ năm trước</option>
+          <option value="custom">Hai khoảng tùy chọn</option>
+        </select></label>
+        <fieldset id="opsCustomPeriods" class="ops-custom-periods" hidden>
+          <legend>Hai khoảng tùy chọn</legend>
+          <label>Kỳ này: từ <input type="date" id="opsCurrentStart"></label>
+          <label>Kỳ này: đến <input type="date" id="opsCurrentEnd"></label>
+          <label>Kỳ trước: từ <input type="date" id="opsPreviousStart"></label>
+          <label>Kỳ trước: đến <input type="date" id="opsPreviousEnd"></label>
+        </fieldset>
+      </div>
+      <p id="opsPeriodSummary" class="ops-period-summary" role="status" aria-live="polite">Chọn kỳ để xem phạm vi so sánh.</p>
+      <div class="ops-controls ops-actions">
+        <label>Nhận xét <select id="opsMode"><option value="rule">Tự động theo quy tắc</option><option value="ai">Phân tích bằng AI</option></select></label>
+        <button type="button" class="primary-btn" id="opsGenerate">Tạo báo cáo</button>
+        <button type="button" id="opsDownload" disabled>Xuất HTML đã xem</button>
+        <button type="button" id="opsPrint" disabled>In / Lưu PDF</button>
+      </div>
+      <p id="opsFormError" class="ops-form-error" role="alert" tabindex="-1" hidden></p>
+      <p id="opsReviewStatus" role="status" aria-live="polite" aria-atomic="true">Chưa tạo báo cáo. Kỳ này lấy từ bộ lọc; các lựa chọn ngày/tuần/tháng tự xác định hai kỳ.</p>
+      <iframe id="opsPreview" title="Xem lại báo cáo vận hành" sandbox="allow-same-origin allow-modals" hidden></iframe>
+    </section>
     <section id="settings_panel" class="card settings-card full" data-tab="settings">
       <div class="settings-header"><h2 class="settings-title">Cài đặt</h2><p class="settings-intro">Cấu hình kết nối, ánh xạ, phân tích, hiển thị và AI tại đây.</p></div>
       <div class="settings-layout">
@@ -884,7 +921,7 @@ function updateRN_CF_KPIs(rows){
     <tbody></tbody>
   </table>
 </div>
-    
+
     <!-- ===== [NEW] ADVANCED REPORTS (8 đề xuất) ===== -->
     <div id="chart_golden_hours_rate" class="card large" data-tab="time" draggable="true"></div>
     <div id="chart_top_time_slots" class="card small" data-tab="time" draggable="true"></div>
@@ -1052,6 +1089,31 @@ function updateRN_CF_KPIs(rows){
       <div id="wastedRetryBody"></div>
     </div>
 
+    <div id="report_cid_errors" class="card full" data-tab="time" draggable="true">
+      <h3>Tỷ lệ lỗi theo nhóm / đầu số CID</h3>
+      <div class="muted">Lỗi / tổng cuộc gọi trên toàn bộ dữ liệu đã lọc. CID bị khóa tính riêng. Chênh lệch giữa các mốc dùng điểm phần trăm.</div>
+      <div class="cid-error-controls">
+        <div class="cid-error-toolbar">
+          <label>Xem theo<select id="cidErrorMode"><option value="group">Nhóm đầu số CID</option><option value="prefix">Đầu số CID</option></select></label>
+          <label>Chia thời gian<select id="cidErrorGrain"><option value="day">Theo ngày</option><option value="hour">Theo giờ</option></select></label>
+          <label class="cid-error-search">Tìm nhanh<input id="cidErrorSearch" type="search" placeholder="Tìm đầu số hoặc tên nhóm…"></label>
+        </div>
+        <div class="cid-error-period">
+          <label>Kỳ xem<select id="cidErrorPeriod"><option value="scope">Theo bộ lọc chung</option><option value="7">7 ngày gần nhất</option><option value="30">30 ngày gần nhất</option><option value="month">Tháng này</option><option value="lastMonth">Tháng trước</option><option value="custom">Khoảng ngày tùy chọn</option></select></label>
+          <label>Từ ngày<input id="cidErrorFrom" type="date"></label>
+          <label>Đến ngày<input id="cidErrorTo" type="date"></label>
+          <button type="button" id="cidErrorApply" class="primary-btn">Xem báo cáo</button>
+        </div>
+        <p id="cidErrorPeriodStatus" class="muted" role="status" aria-live="polite"></p>
+      </div>
+      <section class="cid-error-lines" aria-labelledby="cidErrorSeriesTitle">
+        <div class="cid-error-lines-heading"><strong id="cidErrorSeriesTitle">Lọc đường biểu đồ theo nhóm đầu số CID</strong><div><button type="button" id="cidErrorSelectAll">Chọn tất cả</button><button type="button" id="cidErrorSelectNone">Bỏ chọn</button></div></div>
+        <div id="cidErrorSeries" class="cid-error-chips"></div>
+        <p id="cidErrorSeriesNote" class="muted" role="status"></p>
+      </section>
+      <div id="cidErrorChart"></div><div id="cidErrorBody" class="table-wrap"></div>
+    </div>
+
     <div id="table_caller_first_attempt" class="card full" data-tab="time" draggable="true">
       <h3 class="u-inline-02aaf7e0">Kết nối lần đầu theo số gọi ra (CID)</h3>
       <div class="muted">So CID công bằng: “Nghe máy lần đầu” chỉ tính lần gọi đầu tiên trong ngày tới mỗi số đích, nên CID dùng nhiều để gọi lại không bị kéo thấp.</div>
@@ -1107,7 +1169,7 @@ function updateRN_CF_KPIs(rows){
     <div id="report_rn_cf_by_account" class="card full" data-tab="diag" draggable="true">
       <h3 class="u-inline-d60e50b0">Khoảng dùng lại số gọi ra và chuỗi lỗi theo tài khoản (nhỏ nhất / lớn nhất)</h3>
       <div class="muted u-inline-4e420aff">
-        Khoảng dùng lại: số cuộc kể từ lần gần nhất tài khoản dùng cùng số gọi ra. • Chuỗi lỗi: số cuộc Lỗi liên tiếp. 
+        Khoảng dùng lại: số cuộc kể từ lần gần nhất tài khoản dùng cùng số gọi ra. • Chuỗi lỗi: số cuộc Lỗi liên tiếp.
         Khoảng nhỏ nhất tính từ 1 (bỏ lần đầu một số xuất hiện). • Chuỗi lỗi nhỏ nhất chỉ tính chuỗi dài hơn 0.
       </div>
       <div class="u-inline-9d6820f7">
@@ -1684,7 +1746,7 @@ function updateRN_CF_KPIs(rows){
     </div>
   </div>
 
- 
+
 <!-- ==========================================
      [SECTION] DATA HELPERS (mapping, enrich, filter, aggregate)
      ========================================== -->
@@ -2914,7 +2976,7 @@ function initAdwChrome(){
       const action=item.dataset.menu;
       if(action==='settings') showTab('settings');
       else if(action==='view-db') runUnifiedReport('view');
-      else if(action==='ops-report') adwOpenDialog('opsReportDialog');
+      else if(action==='ops-report') showTab('operations');
       else if(action==='glossary') openGlossary();
       else if(action==='customer-view') setCustomerView(!customerView);
       else if(action==='force-update'){
@@ -3670,7 +3732,7 @@ function connTypeColor(ct, colors){
 
 // aggByPrefix -> dashboard-core.js
 
-	
+
 function renderHangupBreakdownTable(rows, limit=30){
   const tb = document.querySelector('#hangupBreakdownTable tbody');
   if(!tb) return;
@@ -4158,7 +4220,7 @@ function plotDurationHistogram(rows, colors){
   const over = dist.billsecOver ? `<br><span style="font-size:12px">${UIFormat.int(dist.billsecOver)} cuộc dài hơn ${CALL_DIST_MAX_SEC} giây không vẽ</span>` : '';
   const layout={ title:{text:`Phân bố thời lượng tính cước (giây)${over}`}, height:360, bargap:0, xaxis:{ title:'Giây', range:[0,CALL_DIST_MAX_SEC] }, yaxis:{title:'Số cuộc gọi'} };
   Plotly.react(elId, data, layout, {responsive:true});
-} 
+}
 
 // aggDestTelcoShare -> dashboard-core.js
 function plotDestTelcoShare(rows, colors){
@@ -5075,7 +5137,7 @@ function cubeVal(path, fallbackFn){
 }
 
 // Cube cho bộ lọc hiện tại — worker nếu có, không thì dựng ngay trên main thread.
-async function computeCubeFor(params){
+async function computeCubeFor(params,{strictServer=false}={}){
   const preloadKey=JSON.stringify(params||{});
   if(preloadedServerCube && preloadedServerCube.key===preloadKey){
     const cube=preloadedServerCube.cube;
@@ -5103,10 +5165,12 @@ async function computeCubeFor(params){
         const body=await res.json();
         if(body && body.cube) return body.cube;
       }else{
-        console.warn('report-cube backend lỗi:', res.status, await res.text());
+        const detail=await res.text();
+        if(strictServer) throw new Error('Không tải được dữ liệu báo cáo từ máy chủ: '+res.status);
+        console.warn('report-cube backend lỗi:', res.status, detail);
       }
     }
-  }catch(e){ console.warn('report-cube backend lỗi, fallback worker:', e && e.message); }
+  }catch(e){ if(strictServer) throw e; console.warn('report-cube backend lỗi, fallback worker:', e && e.message); }
   try{
     if(dashWorker.available()){
       const res = await dashWorker.cube(params);
@@ -5118,7 +5182,7 @@ async function computeCubeFor(params){
 }
 
 async function ensureCubeSection(section){
-  if(!serverBackedReport || !dashState.cubeParams) return;
+  if(!dashState.cubeParams) return;
   if(!['quality','time','advanced'].includes(section)) return;
   if(dashState.cubeSections.has(section)) return;
   const params={...dashState.cubeParams,sections:[section]};
@@ -5453,7 +5517,7 @@ const REPORT_LAYOUT={
     'chart_avgdur_prefix','chart_dur_share_prefix','chart_avgdur_vs_rate'
   ]},
   time:{ primary:4,
-    primaryIds:['report_chart_asr_time','chart_golden_hours_rate','chart_concurrent_calls','chart_call_funnel'],
+    primaryIds:['report_chart_asr_time','report_cid_errors','chart_golden_hours_rate','chart_concurrent_calls'],
     order:[
     // xem nhanh vận hành
     'report_chart_asr_time','chart_golden_hours_rate',
@@ -5464,7 +5528,7 @@ const REPORT_LAYOUT={
     'chart_concurrent_by_telco','chart_ccu_by_telco','table_ccu_by_telco','chart_answer_delay_telco',
     // hành vi gọi lại
     'chart_retry_pattern','chart_callback_dist','table_callback_top',
-    'chart_attempt_outcome','panel_wasted_retry','table_caller_first_attempt',
+    'chart_attempt_outcome','panel_wasted_retry','report_cid_errors','table_caller_first_attempt',
     // cuộc ngắn
     'chart_short_call_rate','chart_short_call_by_account','chart_billsec_duration_gap','chart_duration_hist',
     // sức khỏe đầu số
@@ -5511,7 +5575,7 @@ const INTERNAL_REPORTS=new Set([
   // Vận hành: giữ 1 card đồng thời, khung giờ vàng, 1 định nghĩa gọi lại, 1 phân bố thời lượng
   'chart_line_health_trend','chart_top_time_slots','chart_time_heatmap',
   'chart_concurrent_by_telco','chart_ccu_by_telco','table_ccu_by_telco','chart_answer_delay_telco',
-  'chart_callback_dist','table_callback_top','chart_attempt_outcome','table_caller_first_attempt',
+  'chart_callback_dist','table_callback_top','chart_attempt_outcome','report_cid_errors','table_caller_first_attempt',
   'chart_short_call_rate','chart_short_call_by_account','chart_billsec_duration_gap',
   'table_line_anomalies','chart_caller_participation_heatmap','table_hangup_duration',
   // Dữ liệu & Tài khoản: Gateway, RN/CF, chất lượng dữ liệu; bảng tài khoản trùng biểu đồ
@@ -5530,6 +5594,10 @@ try{ customerView=localStorage.getItem('report-view')==='customer'; }catch(e){}
 function isInternalReportCard(card){ return !!card && card.classList.contains('internal-report'); }
 function setCustomerView(on, redraw=true){
   customerView=!!on;
+  if(redraw && typeof opsReportSnapshot!=='undefined' && opsReportSnapshot){
+    opsReportSnapshot=null; document.getElementById('opsPreview').srcdoc=''; document.getElementById('opsPreview').hidden=true; document.getElementById('opsDownload').disabled=true; document.getElementById('opsPrint').disabled=true;
+    document.getElementById('opsReviewStatus').textContent='Chế độ xem đã đổi. Hãy tạo lại báo cáo.';
+  }
   if(redraw){ try{ localStorage.setItem('report-view', customerView?'customer':'full'); }catch(e){} }
   document.body.classList.toggle('customer-view', customerView);
   const item=document.querySelector('[data-menu="customer-view"]');
@@ -5739,7 +5807,7 @@ function applyDashboardV2Layout(){
   document.querySelectorAll('#reportGrid > .card[data-tab]').forEach(card=>{
     card.classList.remove('layout-wide','layout-narrow','layout-full');
   });
-  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
+  ['report_chart_asr_time','chart_golden_hours_rate','chart_hangup_heatmap','panel_alerts','table_hangup_breakdown','table_fail_reason','table_top_dest','table_ccu_by_telco','table_callback_top','report_cid_errors','table_caller_first_attempt','table_line_anomalies','table_agent_perf','table_gateway_fail','chart_gateway_fail_origin','chart_gateway_call_distribution','table_gateway_minutes','chart_gateway_hangup_cause_pie','table_gateway_hangup_cause','table_gateway_by_account','table_gateway_block_reconcile','chart_gateway_fail_timeline','table_data_quality','report_rn_cf_by_account','report_rn_detail','table_card','chart_cid_recovery_survival','table_cid_reblock','chart_cid_inventory_trend','table_cid_action_queue','table_cid_comparison',
    'panel_billing_config','panel_billing_kpi','chart_billing_by_period','chart_billing_by_telco','table_billing_by_period','table_billing_by_account'].forEach(id=>{
     const card=resolveReportCard(id); if(card) card.classList.add('layout-full');
   });
@@ -5972,6 +6040,11 @@ function showTab(tabName){
   requestAnimationFrame(adwSyncChromeHeight);
 
   const tabHint=document.querySelector('#tabsBar > .muted');
+  if(tabName==='operations'){
+    opsUpdatePeriodSummary();
+    if(tabHint) tabHint.textContent='Tạo báo cáo → xem lại → xuất HTML';
+    return;
+  }
   if(tabName==='settings'){
     if(tabHint) tabHint.textContent='Cấu hình dùng lâu dài của dashboard';
     renderGatewayMapPanel();
@@ -6664,6 +6737,7 @@ function renderTimeTab(filtered, colors){
     ()=> safePlot('chart_attempt_outcome', ()=> plotAttemptOutcome(filtered, colors)),
     ()=> renderWastedRetryPanel(filtered),
     ()=> renderCallerFirstAttemptTable(filtered, 50),
+    ()=> renderCidErrors(),
   ]);
 }
 
@@ -6677,6 +6751,120 @@ function updateGatewayGroupVisibility(){
   if(hasMap||empty.dataset.ready==='1') return;
   empty.dataset.ready='1';
   renderEmptyState(empty,{icon:'↔',title:'Cần gán Gateway cho tài khoản',description:'Các báo cáo sức khỏe Gateway sẽ hiện sau khi gán tuyến (routing) cho tài khoản và đồng bộ danh sách CID.',actions:[{label:'Gán Gateway',variant:'primary',onClick:()=>showSettingsSection('settingsGateway')}]});
+}
+
+function cidErrorTableHtml(rows,previousCells,mode,grain){
+  const old=previousCells?new Map(summarizeCidErrors(previousCells,mode,cidPrefixGroups,grain).map(r=>[r.key,r])):null;
+  const signed=v=>(v>0?'+':'')+UIFormat.dec(v,2)+' điểm %';
+  const data=rows.map(r=>{
+    const prev=old?.get(r.key),last=r.buckets.at(-1),before=r.buckets.at(-2);
+    return {...r,previous:old?(prev?UIFormat.pct(prev.rate):'Không phát sinh kỳ trước'):'Chưa có kỳ so sánh',
+      change:prev?signed(r.rate-prev.rate):'—',
+      recent:before?`${before.time} → ${last.time}: ${signed(last.rate-before.rate)}`:'Chưa đủ hai mốc có cuộc gọi'};
+  });
+  return opsReportTable([['Đầu số / nhóm CID',r=>r.key],['Cuộc gọi',r=>UIFormat.int(r.total),1],['Lỗi',r=>UIFormat.int(r.fail),1],
+    ['Tỷ lệ lỗi',r=>UIFormat.pct(r.rate),1],['CID bị khóa',r=>UIFormat.int(r.blocked),1],
+    ['Kỳ trước',r=>r.previous],['Thay đổi kỳ',r=>r.change],['Thay đổi hai mốc gần nhất có cuộc gọi',r=>r.recent]],data);
+}
+let cidErrorPeriodSnapshot=null, cidErrorRequest=0;
+const cidErrorLineSelections={};
+function cidErrorSourceKey(){return JSON.stringify([dashState.filterKey,dashState.cubeParams,lastReportDataUrl]);}
+function cidErrorPeriodDates(preset){
+  const base=dashState.cubeParams||{}, today=localISODate(new Date());
+  if(preset==='scope') return [base.startDate||'',base.endDate||''];
+  const date=new Date(today+'T00:00:00Z'), iso=d=>d.toISOString().slice(0,10);
+  if(preset==='month') return [today.slice(0,7)+'-01',today];
+  if(preset==='lastMonth'){
+    date.setUTCDate(0);const end=iso(date);date.setUTCDate(1);return [iso(date),end];
+  }
+  date.setUTCDate(date.getUTCDate()-(Number(preset)-1));return [iso(date),today];
+}
+function syncCidErrorPeriod(){
+  const period=document.getElementById('cidErrorPeriod'),from=document.getElementById('cidErrorFrom'),to=document.getElementById('cidErrorTo');
+  if(period.value!=='custom') [from.value,to.value]=cidErrorPeriodDates(period.value);
+  from.disabled=to.disabled=period.value!=='custom';
+}
+async function applyCidErrorPeriod(){
+  const from=document.getElementById('cidErrorFrom'),to=document.getElementById('cidErrorTo'),status=document.getElementById('cidErrorPeriodStatus');
+  if(!from.value||!to.value||from.value>to.value){status.textContent='Chọn đủ ngày bắt đầu và kết thúc; ngày bắt đầu không được sau ngày kết thúc.';(from.value?to:from).focus();return;}
+  const id=++cidErrorRequest,key=cidErrorSourceKey(),button=document.getElementById('cidErrorApply');
+  const params={...(dashState.cubeParams||{}),startDate:from.value,endDate:to.value,sections:['report']};
+  button.disabled=true;status.textContent='Đang tải toàn bộ cuộc gọi trong kỳ đã chọn…';
+  try{
+    const cube=await computeCubeFor(params,{strictServer:true});
+    if(id!==cidErrorRequest||key!==cidErrorSourceKey())return;
+    if(!Array.isArray(cube?.cidErrorCells))throw new Error('Không nhận được thống kê đầy đủ.');
+    cidErrorPeriodSnapshot={key,cells:cube.cidErrorCells,from:params.startDate,to:params.endDate};
+    renderCidErrors();
+  }catch(e){if(id===cidErrorRequest){status.textContent='Không tải được kỳ đã chọn. Kết quả đang hiển thị được giữ nguyên. '+(e.message||e);}}
+  finally{if(id===cidErrorRequest)button.disabled=false;}
+}
+function renderCidErrors(){
+  const body=document.getElementById('cidErrorBody'); if(!body) return;
+  const snapshot=cidErrorPeriodSnapshot?.key===cidErrorSourceKey()?cidErrorPeriodSnapshot:null;
+  if(!snapshot) syncCidErrorPeriod();
+  const cells=snapshot?snapshot.cells:dashState.cube?.cidErrorCells;
+  const base=dashState.cubeParams||{};
+  document.getElementById('cidErrorPeriodStatus').textContent=`Đang xem: ${snapshot?.from||base.startDate||'—'} → ${snapshot?.to||base.endDate||'—'} · giữ bộ lọc tài khoản và giờ gọi hiện tại.${serverBackedReport?'':' Dữ liệu trong file đã nhập.'}`;
+  const draftFrom=document.getElementById('cidErrorFrom').value,draftTo=document.getElementById('cidErrorTo').value;
+  if(draftFrom!==(snapshot?.from||base.startDate)||draftTo!==(snapshot?.to||base.endDate))document.getElementById('cidErrorPeriodStatus').textContent+=' Khoảng ngày mới chưa áp dụng — bấm Xem báo cáo.';
+  if(!cells){body.textContent='Chưa có dữ liệu đầy đủ cho báo cáo tỷ lệ lỗi CID. Hãy tải lại phạm vi xem.';return;}
+  const mode=document.getElementById('cidErrorMode').value,grain=document.getElementById('cidErrorGrain').value;
+  const search=document.getElementById('cidErrorSearch').value.trim().toLowerCase();
+  const all=summarizeCidErrors(cells,mode,cidPrefixGroups,grain).filter(r=>r.key.toLowerCase().includes(search));
+  const rows=all.slice(0,100),picker=document.getElementById('cidErrorSeries');
+  const selection=cidErrorLineSelections[mode]||(cidErrorLineSelections[mode]=new Set(rows.slice(0,5).map(r=>r.key)));
+  document.getElementById('cidErrorSeriesTitle').textContent=mode==='prefix'?'Lọc đường biểu đồ theo đầu số CID':'Lọc đường biểu đồ theo nhóm đầu số CID';
+  picker.replaceChildren(...rows.map(r=>{
+    const label=document.createElement('label'),input=document.createElement('input'),text=document.createElement('span');
+    input.type='checkbox';input.value=r.key;input.checked=selection.has(r.key);
+    text.textContent=r.key;label.append(input,text);return label;
+  }));
+  const selected=rows.filter(r=>selection.has(r.key));
+  document.getElementById('cidErrorSeriesNote').textContent=`Đang hiển thị ${selected.length}/${rows.length} ${mode==='prefix'?'đầu số':'nhóm'}. Chọn nhiều mục để so sánh trên cùng biểu đồ.`;
+  const times=[...new Set(cells.map(c=>c.day+(grain==='hour'?' '+c.hour+':00':'')))].sort();
+  const traces=selected.map(r=>{
+    const buckets=new Map(r.buckets.map(b=>[b.time,b]));
+    return {x:times,y:times.map(t=>buckets.get(t)?.rate??null),type:'scatter',mode:'lines+markers',connectgaps:false,
+      name:r.key,customdata:times.map(t=>{const b=buckets.get(t);return b?`${b.fail}/${b.total} cuộc`:'Không có cuộc gọi';}),
+      hovertemplate:'%{fullData.name}<br>%{x}<br>%{y:.2f}% · %{customdata}<extra></extra>'};
+  });
+  Plotly.react('cidErrorChart',traces,
+    {height:360,showlegend:true,legend:{orientation:'h',y:-0.22},
+     paper_bgcolor:uiColor('--surface'),plot_bgcolor:uiColor('--surface'),font:{color:uiColor('--text')},
+     colorway:getSeriesColors(),yaxis:{title:'Tỷ lệ lỗi (%)',range:[0,100],gridcolor:uiColor('--border')},
+     xaxis:{type:'category',title:grain==='hour'?'Ngày / giờ':'Ngày',gridcolor:uiColor('--border'),tickmode:'array',tickvals:times.filter((_,i)=>i%Math.max(1,Math.ceil(times.length/8))===0),ticktext:times.filter((_,i)=>i%Math.max(1,Math.ceil(times.length/8))===0).map(t=>UIFormat.date(t.slice(0,10))+(grain==='hour'?' '+t.slice(11):''))},
+     annotations:traces.length?[]:[{text:rows.length?'Chọn đầu số / nhóm ở phía trên để xem biểu đồ':'Không có đầu số / nhóm phù hợp',xref:'paper',yref:'paper',x:0.5,y:0.5,showarrow:false}],
+     margin:{t:20,b:80,l:60,r:20}}, {responsive:true,displayModeBar:false});
+  body.innerHTML=`<p class="muted">${rows.length}/${all.length} đầu số / nhóm, sắp theo số cuộc giảm dần. Dùng tìm kiếm để thu hẹp. Mốc không có cuộc gọi không tính là 0%.</p>`+cidErrorTableHtml(rows,null,mode,grain);
+}
+document.addEventListener('change',ev=>{if(['cidErrorMode','cidErrorGrain'].includes(ev.target.id))renderCidErrors();
+  if(ev.target.closest('#cidErrorSeries')&&ev.target.type==='checkbox'){const selected=cidErrorLineSelections[document.getElementById('cidErrorMode').value];if(ev.target.checked)selected.add(ev.target.value);else selected.delete(ev.target.value);renderCidErrors();}});
+document.addEventListener('input',ev=>{if(ev.target.id==='cidErrorSearch')renderCidErrors();});
+document.addEventListener('change',ev=>{
+  if(ev.target.id==='cidErrorPeriod')syncCidErrorPeriod();
+  if(['cidErrorPeriod','cidErrorFrom','cidErrorTo'].includes(ev.target.id))document.getElementById('cidErrorPeriodStatus').textContent='Khoảng ngày đã đổi. Bấm Xem báo cáo để áp dụng; kết quả cũ vẫn giữ nguyên.';
+});
+document.getElementById('cidErrorSelectAll').addEventListener('click',()=>{
+  const mode=document.getElementById('cidErrorMode').value;
+  cidErrorLineSelections[mode]=new Set([...document.querySelectorAll('#cidErrorSeries input')].map(i=>i.value));renderCidErrors();
+});
+document.getElementById('cidErrorSelectNone').addEventListener('click',()=>{
+  cidErrorLineSelections[document.getElementById('cidErrorMode').value]=new Set();renderCidErrors();
+});
+document.getElementById('cidErrorApply').addEventListener('click',applyCidErrorPeriod);
+function opsCidErrorsHtml(cube,previous){
+  if(!Array.isArray(cube.cidErrorCells)) return '<p>Chưa có dữ liệu đầy đủ về tỷ lệ lỗi CID.</p>';
+  const cells=cube.cidErrorCells,old=previous?.cidErrorCells;
+  const groups=summarizeCidErrors(cells,'group',cidPrefixGroups),prefixes=summarizeCidErrors(cells,'prefix',cidPrefixGroups);
+  const daily=groups.flatMap(r=>r.buckets.map(b=>({key:r.key,...b})));
+  const missing=old?summarizeCidErrors(old,'prefix',cidPrefixGroups).filter(r=>!prefixes.some(c=>c.key===r.key)):[];
+  return '<p>Lỗi = trạng thái Lỗi / tổng cuộc gọi; CID bị khóa tính riêng. Nhóm theo cấu hình đầu số CID lúc tạo báo cáo. Chênh lệch dùng điểm phần trăm; không có cuộc gọi không đồng nghĩa 0% lỗi.</p>'
+    +'<h3>Theo nhóm đầu số CID</h3>'+cidErrorTableHtml(groups,old,'group','day')
+    +groups.slice(0,6).map(r=>opsLineChart({title:'Tỷ lệ lỗi theo ngày — '+r.key,data:r.buckets.map(b=>({label:b.time,value:b.rate,tip:`${b.time}: ${UIFormat.pct(b.rate)} (${b.fail}/${b.total} cuộc)`})),color:'--st-fail',fmt:v=>UIFormat.pct(v),max:100})).join('')
+    +'<h3>Theo đầu số CID</h3>'+cidErrorTableHtml(prefixes,old,'prefix','day')
+    +(missing.length?'<p>Không phát sinh kỳ này: '+missing.slice(0,100).map(r=>reportTableEscape(r.key)).join(', ')+'</p>':'')
+    +'<h3>Tỷ lệ lỗi từng nhóm theo ngày</h3>'+opsReportTable([['Nhóm',r=>r.key],['Ngày',r=>r.time],['Cuộc gọi',r=>UIFormat.int(r.total),1],['Lỗi',r=>UIFormat.int(r.fail),1],['Tỷ lệ lỗi',r=>UIFormat.pct(r.rate),1]],daily);
 }
 
 function renderAdvancedTab(filtered, colors){
@@ -9061,7 +9249,7 @@ function renderGatewayMapPanel(){
 // Tab Chẩn đoán kỹ thuật tách từ tab Tài khoản: cùng phần cube 'advanced' và cùng renderAdvancedTab, vẽ một lần cho cả hai.
 const TAB_RENDER_ALIAS={diag:'advanced'};
 async function ensureTabRendered(tabName, force=false){
-  if(!dashState) return;
+  if(!dashState || tabName==='operations') return;
   tabName = TAB_RENDER_ALIAS[tabName] || tabName;
   await ensureCubeSection(tabName);
   const filtered = dashState.filtered || [];
@@ -9160,7 +9348,7 @@ function moveCallerParticipationToDeepReports(){
   let dragEl = null;
   Array.from(grid.querySelectorAll(':scope > .card[data-tab]')).forEach(card=>{
     card.setAttribute('draggable','false');
-    if(card.id==='settings_panel') return;
+    if(['settings_panel','operations_panel'].includes(card.id)) return;
     if(card.classList.contains('report-more-toggle') || card.querySelector(':scope > .card-drag-handle')) return;
     const handle=document.createElement('button');
     handle.type='button';
@@ -11018,12 +11206,13 @@ document.getElementById('exportPNG').addEventListener('click', async ()=>{
 function opsReportTable(columns, rows){
   if(!rows||!rows.length) return '<p class="muted">Không có dữ liệu.</p>';
   const cell=(tag,c,v,cls)=>`<${tag}${c[2]||cls?` class="${[c[2]?'n':'',cls||''].join(' ').trim()}"`:''}>${reportTableEscape(v)}</${tag}>`;
-  return `<div class="table-wrap"><table><thead><tr>${columns.map(c=>cell('th',c,c[0])).join('')}</tr></thead><tbody>`
+  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Bảng số liệu, cuộn ngang để xem thêm cột"><table><thead><tr>${columns.map(c=>cell('th',c,c[0])).join('')}</tr></thead><tbody>`
     +rows.map(r=>`<tr>${columns.map(c=>cell('td',c,c[1](r),c[3]&&c[3](r))).join('')}</tr>`).join('')+'</tbody></table></div>';
 }
 // Màu báo cáo lấy từ token giao diện hiện tại để tệp xuất ra cùng bảng màu dashboard.
-const OPS_REPORT_TOKENS=['--surface','--surface-2','--border','--text','--text-2','--text-3','--accent','--success','--warning','--error',
-  '--st-connected','--st-nonsystem','--st-noanswer','--st-cidblocked','--st-cancelled','--st-fail'];
+const OPS_REPORT_TOKENS=['--comparison-previous','--comparison-current','--surface','--surface-2','--border','--text','--text-2','--text-3','--accent','--success','--warning','--error',
+  '--st-connected','--st-nonsystem','--st-noanswer','--st-cidblocked','--st-cancelled','--st-fail',
+  '--print-surface','--print-surface-2','--print-text','--print-text-2','--print-text-3','--print-border','--print-accent','--print-comparison-previous','--print-comparison-current'];
 // Biểu đồ SVG tĩnh cho báo cáo vận hành: không cần thư viện, in PDF vẫn nét.
 // Mỗi biểu đồ một trục; tooltip bằng <title> (rê chuột trong trình duyệt).
 // Thứ tự trạng thái đã kiểm tra bằng validate_palette: Fail và CID khóa không đứng cạnh nhau.
@@ -11640,7 +11829,8 @@ function buildOperationalReportHtml(ctx){
     ['Nghe máy dưới 10 giây',UIFormat.pct(ov.billsecMetrics.shortCallRate),null]
   ];
   const delta=([now,old,points])=>{
-    const change=points?now-old:(old?(now-old)/old*100:0);
+    const change=points?now-old:(old?(now-old)/old*100:NaN);
+    if(!Number.isFinite(change)) return now?'Phát sinh mới':'Cả hai kỳ bằng 0';
     return `${change>0?'↑':change<0?'↓':'='} ${UIFormat.dec(Math.abs(change),1)}${points?' điểm %':'%'}`;
   };
   const rank={red:0,yellow:1,green:2};
@@ -11662,7 +11852,7 @@ function buildOperationalReportHtml(ctx){
     ['Ngày có dữ liệu',cube.meta?.dateMin?`${UIFormat.date(cube.meta.dateMin)} → ${UIFormat.date(cube.meta.dateMax)}`:'—'],
     ['Đồng bộ gần nhất',meta.syncedAt?formatVnDateTime(meta.syncedAt):'—'],
     ['Cuộc gọi cuối',meta.lastCall?formatVnDateTime(meta.lastCall):'—'],
-    ['Ngày thiếu đồng bộ',(meta.missingDays||[]).length?meta.missingDays.join(', '):'Không'],
+    ['Ngày thiếu đồng bộ',Array.isArray(meta.missingDays)?(meta.missingDays.length?meta.missingDays.join(', '):'Không'):'Chưa xác minh cho kỳ báo cáo này'],
     ['Kỳ so sánh',previous?`${UIFormat.date(ctx.previousParams.startDate)} → ${UIFormat.date(ctx.previousParams.endDate)}`:(ctx.previousNote||'Không có')]
   ];
   const notes=ctx.commentary||{sections:{}};
@@ -11683,9 +11873,12 @@ function buildOperationalReportHtml(ctx){
       +opsReportTable([['Trạng thái',k=>statusLabel(k)],['Số cuộc',k=>UIFormat.int(ov.counts[k]),1],['Tỷ trọng',k=>UIFormat.pct(100*ov.counts[k]/ov.totalCalls),1]],statusKeys),'summary'),
     (notes.actions||[]).length?sec('Khuyến nghị hành động (theo mức ưu tiên)',`<ol class="actions">${notes.actions.map(a=>`<li>${esc(a)}</li>`).join('')}</ol>`,'actions'):'',
     ...opsInsightSections(ctx.insights,sec,metrics,ctx),
+    ctx.comparisonHtml?sec('Đánh giá biến động giữa hai kỳ',ctx.comparisonHtml,'comparison'):'',
+    ctx.cidPeriodComparisonHtml?sec('Khóa và mở lại CID giữa hai kỳ',ctx.cidPeriodComparisonHtml,'cidPeriodComparison'):'',
     sec('Cảnh báo vận hành',opsReportTable([['Mức',a=>levelText[a.level]||a.level],['Nội dung',a=>a.title],['Chi tiết',a=>a.desc]],alerts),'alerts'),
     sec('Tài khoản cần chú ý (≥ 50 cuộc, tỷ lệ lỗi cao nhất)',opsReportTable([['Tài khoản',r=>r.label],...metrics],watch),'watch'),
     sec('Xu hướng theo ngày',timeCharts(days,r=>UIFormat.dateShort(r.key),'ngày')+opsReportTable([['Ngày',r=>UIFormat.date(r.key)],...metrics],rep.byDay),'byDay'),
+    sec('Biến động tỷ lệ lỗi theo nhóm và đầu số CID',opsCidErrorsHtml(cube,previous),'cidErrors'),
     sec('Theo khung giờ',timeCharts(hours,r=>`${r.key}h`,'giờ')+opsReportTable([['Giờ',r=>`${r.key}h`],...metrics],rep.byHour),'byHour'),
     sec('Theo tài khoản',rateBars(`Tỷ lệ nghe máy — ${topAccounts.length} tài khoản nhiều cuộc nhất`,topAccounts,r=>r.label,'connectRate','--st-connected',avgRef)
       +opsReportTable([['Tài khoản',r=>r.label],['Mã',r=>r.key],...metrics],rep.byAccount),'byAccount'),
@@ -11718,29 +11911,31 @@ function buildOperationalReportHtml(ctx){
   ];
   // Bố cục theo các tab của báo cáo trực tiếp: Tổng quan → Chất lượng kết nối → Theo thời gian → Tài khoản → Vòng đời CID → dữ liệu.
   const PARTS=[
-    ['Tổng quan điều hành',['scope','summary','actions','scorecard','alerts','trends']],
+    ['Tổng quan điều hành',['scope','summary','comparison','actions','scorecard','alerts','trends']],
     ['Chất lượng kết nối',['quality','drivers','contributions','byTelco','hangupTelco','byCause','hangupDuration','failStreak','byPrefix','destTelco','topDest']],
     ['Theo thời gian',['byDay','byHour','weekHour','accountDaily','ccu','duration','dialing','attempts','retry','repeatDest','prefixDaily','participation']],
     [full?'Tài khoản và Gateway':'Tài khoản',['byAccount','watch','byGateway','byDirection']],
-    ['Vòng đời CID',['cid','cidCoverage','cidInventory','cidRecovery','cidWaste','cidSignals','cidGateway']],
+    ['Vòng đời CID',['cidErrors','cidPeriodComparison','cid','cidCoverage','cidInventory','cidRecovery','cidWaste','cidSignals','cidGateway']],
     ['Chất lượng dữ liệu',['dataQuality']]
   ];
   const byKey=new Map(built.filter(Boolean).map(x=>[x.key,x]));
   const placed=new Set(PARTS.flatMap(([,keys])=>keys));
   const leftover=[...byKey.keys()].filter(k=>!placed.has(k));
   if(leftover.length) PARTS[PARTS.length-1][1].push(...leftover); // mục mới chưa xếp chỗ vẫn được in
+  const toc=[];
   const ROMAN=['I','II','III','IV','V','VI','VII'];
   let n=0, partNo=0;
   const body=PARTS.map(([title,keys])=>{
     const items=keys.map(k=>byKey.get(k)).filter(Boolean);
     if(!items.length) return '';
-    return `<div class="part">Phần ${ROMAN[partNo++]}. ${esc(title)}</div>`
-      +items.map(x=>`<section><h2>${++n}. ${esc(x.title)}</h2>${noteBox(notes.sections[x.key])}${x.body}</section>`).join('');
+    toc.push(`<li><a href="#part-${partNo}">${esc(title)}</a></li>`);
+    return `<h2 class="part" id="part-${partNo}">Phần ${ROMAN[partNo++]}. ${esc(title)}</h2>`
+      +items.map(x=>`<section><h2 class="section-title">${++n}. ${esc(x.title)}</h2>${noteBox(notes.sections[x.key])}${x.body}</section>`).join('');
   }).join('');
   const title=`Báo cáo vận hành cuộc gọi ${UIFormat.date(params.startDate)} – ${UIFormat.date(params.endDate)}`;
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>
 :root{${ctx.tokens||''}}
-body{font:13px/1.45 "Segoe UI",Arial,sans-serif;color:var(--text);background:var(--surface);margin:0 auto;max-width:1180px;padding:24px 16px}
+body{font:14px/1.6 "Segoe UI",Arial,sans-serif;color:var(--text);background:var(--surface);margin:0 auto;max-width:1180px;padding:24px 16px}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;border-bottom:2px solid var(--accent);padding-bottom:4px}
 .sub,.muted{color:var(--text-2)}.toolbar{margin:12px 0}.toolbar button{font:inherit;padding:6px 14px;cursor:pointer}
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
@@ -11751,6 +11946,7 @@ th{background:var(--surface-2);font-weight:600}td.n,th.n{text-align:right;white-
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
 .chart{margin:10px 0;border:1px solid var(--border);border-radius:6px;padding:8px 10px}.chart figcaption{font-weight:600;margin-bottom:4px}
 .chart svg{width:100%;height:auto;display:block;overflow:visible}.chart text{font-size:11px;fill:var(--text-2)}
+.comparison-legend{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0}.comparison-legend span{display:inline-flex;align-items:center;gap:6px}.comparison-legend .period-previous{background:var(--comparison-previous)}.comparison-legend .period-current{background:var(--comparison-current)}.comparison-legend i{display:inline-block;width:12px;height:12px;border-radius:50%}.comparison-chart{break-inside:avoid}.comparison-chart .table-wrap{margin-top:10px}.comparison-chart svg{min-width:420px}.comparison-chart .comparison-plot{overflow-x:auto}@media print{.comparison-chart{print-color-adjust:exact;-webkit-print-color-adjust:exact}.comparison-chart svg{min-width:0}}
 .chart .grid{stroke:var(--border);stroke-width:1}.chart .axis{stroke:var(--text-3);stroke-width:1}
 .chart .ref{stroke:var(--text-2);stroke-width:1;stroke-dasharray:4 3}.chart .ref-label{fill:var(--text-2);font-size:10px}
 .chart .label{fill:var(--text)}.chart .value{fill:var(--text);font-weight:600}.chart .seg{fill:var(--surface);font-weight:600}
@@ -11759,16 +11955,21 @@ th{background:var(--surface-2);font-weight:600}td.n,th.n{text-align:right;white-
 @media print{.chart{break-inside:avoid}}
 .grade-good{color:var(--success);font-weight:600}.grade-warn{color:var(--warning);font-weight:600}.grade-bad{color:var(--error);font-weight:600}
 h3{font-size:14px;margin:16px 0 6px}
-.part{margin:36px 0 0;padding:8px 12px;font-size:18px;font-weight:700;color:var(--surface);background:var(--accent);border-radius:6px}
+.part{margin:36px 0 0;padding:12px 16px;font-size:18px;font-weight:700;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:6px}
+.section-title{font-size:16px;margin:24px 0 8px;border-bottom:2px solid var(--accent);padding-bottom:6px}
+.report-toc{margin:20px 0;padding:12px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}.report-toc ul{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;padding:0;margin:8px 0 0}.report-toc a{color:var(--text);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:6px 0}a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.table-wrap:focus-visible{outline-offset:-3px}
+.toolbar button{min-height:44px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px}
+@media(max-width:600px){body{padding:16px 12px}h1{font-size:20px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chart{min-width:0;padding:8px}.report-toc ul{display:block}}
+@media print{.report-toc{display:none}.section-title{break-after:avoid}}
 table.heat th,table.heat td{white-space:nowrap}table.heat-st-connected{--heat:var(--st-connected)}table.heat-st-fail{--heat:var(--st-fail)}table.heat-st-cidblocked{--heat:var(--st-cidblocked)}table.heat-accent{--heat:var(--accent)}table.heat td.heat-0{background:color-mix(in srgb,var(--heat) 6%,var(--surface))}table.heat td.heat-1{background:color-mix(in srgb,var(--heat) 18%,var(--surface))}table.heat td.heat-2{background:color-mix(in srgb,var(--heat) 29%,var(--surface))}table.heat td.heat-3{background:color-mix(in srgb,var(--heat) 41%,var(--surface))}table.heat td.heat-4{background:color-mix(in srgb,var(--heat) 52%,var(--surface))}table.heat td.heat-5{background:color-mix(in srgb,var(--heat) 64%,var(--surface))}table.heat tbody th{font-weight:600}td.heat-empty{color:var(--text-3)}
 @media print{.part{break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}table.heat td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 footer{margin-top:28px;color:var(--text-2);font-size:12px}
 .note{border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface));padding:6px 12px;margin:8px 0}.note ul{margin:4px 0;padding-left:18px}.note li{margin:2px 0}
 .actions li{margin:3px 0}.source{color:var(--text-2);font-style:italic}
 @media print{.note{break-inside:avoid}}
-@media print{.toolbar{display:none}body{padding:0;max-width:none}tr,.kpis div{break-inside:avoid}h2{break-after:avoid}}
+@media print{:root{--surface:var(--print-surface);--surface-2:var(--print-surface-2);--text:var(--print-text);--text-2:var(--print-text-2);--text-3:var(--print-text-3);--border:var(--print-border);--accent:var(--print-accent);--comparison-previous:var(--print-comparison-previous);--comparison-current:var(--print-comparison-current)} .toolbar{display:none}body{padding:0;max-width:none}tr,.kpis div{break-inside:avoid}h2{break-after:avoid}}
 </style></head><body><h1>${esc(title)}</h1><div class="sub">Xuất lúc ${esc(new Date().toLocaleString('vi-VN'))} · Tính trên toàn bộ ${UIFormat.int(ov.totalCalls)} cuộc gọi trong phạm vi lọc${full?'':' · Bản dành cho khách hàng: đã bỏ các phần chẩn đoán kỹ thuật nội bộ'}</div>
-<div class="toolbar"><button onclick="window.print()">In / Lưu PDF</button></div>${notes.source?`<p class="source">${esc(notes.source)}</p>`:''}${body}
+<div class="toolbar"><button onclick="window.print()">In / Lưu PDF</button></div>${notes.source?`<p class="source">${esc(notes.source)}</p>`:''}<nav class="report-toc" aria-label="Mục lục báo cáo"><strong>Đi đến nội dung</strong><ul>${toc.join('')}</ul></nav>${body}
 <footer>Tỷ lệ nghe máy = Nghe máy / Tổng cuộc. Tỷ lệ nghe máy khi đổ chuông = Nghe máy / (Nghe máy + Không nghe). Lỗi và CID bị khóa tính trên tổng cuộc. ACD = thời lượng trung bình của cuộc nghe máy.</footer></body></html>`;
 }
 // Ngữ cảnh gọn gửi AI: chỉ số đã tổng hợp, cắt top-N, không có từng cuộc gọi.
@@ -11913,59 +12114,432 @@ async function opsReportCommentary(mode, cube, previous, insights, extras, cidEx
     return {...rule, source:`Không gọi được AI (${error.message}); báo cáo dùng nhận xét tự động theo quy tắc.`};
   }
 }
+let opsReportSnapshot=null, opsReportBusy=false;
+function opsComparisonPlan(base,choice=document.getElementById('opsComparison').value,today=mptLocalDate(),clock=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'})){
+  const day=86400000, stamp=d=>Date.parse(d+'T00:00:00Z');
+  const date=t=>new Date(t).toISOString().slice(0,10);
+  const shift=(d,n)=>date(stamp(d)+n*day);
+  const month=(d,n)=>{const x=new Date(stamp(d)),k=x.getUTCDate(); x.setUTCDate(1);x.setUTCMonth(x.getUTCMonth()+n);const last=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate();x.setUTCDate(Math.min(k,last));return date(+x);};
+  let current={...base}, previous={...base};
+  if(['today','weekday','week','month'].includes(choice)){
+    current.endDate=today; current.startDate=today;
+    current.startTime='00:00';current.endTime=clock;
+    if(choice==='week') current.startDate=shift(today,-((new Date(stamp(today)).getUTCDay()+6)%7));
+    if(choice==='month') current.startDate=today.slice(0,7)+'-01';
+    previous={...current};
+    previous.startDate=choice==='month'?month(current.startDate,-1):shift(current.startDate,choice==='today'?-1:-7);
+    previous.endDate=choice==='month'?month(today,-1):shift(today,choice==='today'?-1:-7);
+  }else if(choice==='lastMonth'){
+    current.startDate=month(today.slice(0,7)+'-01',-1);current.endDate=shift(today.slice(0,7)+'-01',-1);
+    previous.startDate=month(current.startDate,-1);previous.endDate=shift(current.startDate,-1);
+    current.startTime=previous.startTime='00:00';current.endTime=previous.endTime='23:59';
+  }else if(choice==='lastWeek'||choice==='7'||choice==='30'){
+    const n=choice==='30'?30:7;
+    const end=choice==='lastWeek'?shift(today,-((new Date(stamp(today)).getUTCDay()+6)%7)-1):shift(today,-1);
+    current={...base,startDate:shift(end,1-n),endDate:end,startTime:'00:00',endTime:'23:59'};
+    previous={...current,startDate:shift(current.startDate,-n),endDate:shift(end,-n)};
+  }else if(choice==='year'){
+    previous.startDate=month(base.startDate,-12);previous.endDate=month(base.endDate,-12);
+  }else if(choice==='custom'){
+    current.startDate=document.getElementById('opsCurrentStart').value;
+    current.endDate=document.getElementById('opsCurrentEnd').value;
+    previous.startDate=document.getElementById('opsPreviousStart').value;
+    previous.endDate=document.getElementById('opsPreviousEnd').value;
+  }else{
+    const n=Math.round((stamp(base.endDate)-stamp(base.startDate))/day)+1;
+    previous.startDate=shift(base.startDate,-n);previous.endDate=shift(base.startDate,-1);
+    if(base.endDate===today) current.endTime=previous.endTime=clock;
+  }
+  for(const p of [current,previous]) if(!/^\d{4}-\d{2}-\d{2}$/.test(p.startDate||'')||!/^\d{4}-\d{2}-\d{2}$/.test(p.endDate||'')||!Number.isFinite(stamp(p.startDate))||stamp(p.endDate)<stamp(p.startDate)||p.endDate>today) throw new Error('Chọn hai khoảng ngày hợp lệ, không nằm trong tương lai.');
+  return {current,previous};
+}
+// CID của báo cáo đọc cửa sổ lịch sử độc lập, không sửa cidState hoặc bộ lọc.
+function opsCidDates(from,to){
+  const result=[];for(let d=Date.parse(from+'T00:00:00Z'),end=Date.parse(to+'T00:00:00Z');d<=end;d+=86400000)result.push(new Date(d).toISOString().slice(0,10));return result;
+}
+function opsCidStamp(value){
+  if(typeof value==='number')return value;
+  const text=String(value||'').replace(' ','T');
+  return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(text)?text:text+'+07:00');
+}
+function opsComputeCidComparison(data,current,previous,source,nowMs=Date.now()){
+  if(!data||!Array.isArray(data.events)||!Array.isArray(data.routings)||!Array.isArray(data.meta?.days)||!Array.isArray(data.meta?.missingDays)||!Array.isArray(data.meta?.truncatedDays))throw new Error('Nguồn lịch sử CID chưa cung cấp đủ thông tin độ phủ.');
+  const known=new Set(data.meta.days),missing=new Set(data.meta.missingDays),truncated=new Set(data.meta.truncatedDays);
+  const selected=Array.isArray(current.account)?current.account.map(String):[];
+  const scope=filterCidScope({selectedAccountIds:selected,accounts:source.accounts||[],mappingRows:source.mappingRows||[],routings:data.routings,events:data.events});
+  const unmapped=selected.length?(scope.unmappedAccounts||[]):filterCidScope({selectedAccountIds:(source.accounts||[]).map(a=>String(a.id)),accounts:source.accounts||[],mappingRows:source.mappingRows||[],routings:data.routings,events:[]}).unmappedAccounts;
+  const mappingKnown=unmapped.length===0&&(scope.routings||[]).length>0;
+  const knownDay=d=>known.has(d)&&!missing.has(d)&&!truncated.has(d);
+  const index=source.index||{},mappingRows=source.mappingRows||[],accounts=source.accounts||[];
+  const accountOf=routing=>{
+    const routingIds=new Set(data.routings.filter(r=>String(r.name)===routing).map(r=>String(r.id)));
+    const ids=new Set(accounts.filter(a=>String(a.name)===routing).map(a=>String(a.id)));
+    for(const r of mappingRows)if(String(r.routing_name||'')===routing||routingIds.has(String(r.routing_id)))ids.add(String(r.account_id));
+    if(ids.size!==1)return '(chưa xác định tài khoản)';
+    const id=[...ids][0],a=accounts.find(a=>String(a.id)===id);return a?`${a.name} [${id}]`:id;
+  };
+  const accountCache=new Map(),seen=new Set();
+  const events=[];
+  for(const e of scope.events||[]){
+    const cid=normalizeCidNational(e.cid),ms=opsCidStamp(e.ts);
+    if(!cid||!Number.isFinite(ms)||ms>nowMs||!['block','reactive'].includes(e.kind))continue;
+    const day=new Date(ms+7*3600000).toISOString().slice(0,10),clock=new Date(ms+7*3600000).toISOString().slice(11,19);
+    const key=[cid,e.routing,e.telco,e.kind,ms,e.actor||''].join('|');if(seen.has(key))continue;seen.add(key);
+    const routing=String(e.routing||'');if(!accountCache.has(routing))accountCache.set(routing,accountOf(routing));
+    events.push({...e,cid,_ms:ms,_day:day,_clock:clock,_account:accountCache.get(routing),_gateway:index[cid]?.gateway||'(chưa map)',_key:JSON.stringify([cid,routing,e.telco||''])});
+  }
+  events.sort((a,b)=>a._ms-b._ms||(a.kind===b.kind?0:a.kind==='block'?-1:1));
+  const timeline=buildCidTimeline(events.map(e=>({...e,ts:e._ms})),{windowEnd:nowMs});
+  const dayOf=ms=>new Date(ms+7*3600000).toISOString().slice(0,10);
+  const clockOf=ms=>new Date(ms+7*3600000).toISOString().slice(11,19);
+  const period=p=>{
+    const days=opsCidDates(p.startDate,p.endDate),startClock=(p.startTime||'00:00')+':00',endClock=(p.endTime||'23:59')+':59';
+    const inPeriod=ms=>{const d=dayOf(ms),t=clockOf(ms);return ms<=nowMs&&d>=p.startDate&&d<=p.endDate&&(startClock<=endClock?(t>=startClock&&t<=endClock):(t>=startClock||t<=endClock));};
+    const unavailable=days.filter(d=>!known.has(d)||missing.has(d)),clipped=days.filter(d=>!known.has(d));
+    const cut=days.filter(d=>truncated.has(d));
+    const complete=mappingKnown&&!unavailable.length&&!cut.length;
+    const observed=events.filter(e=>inPeriod(e._ms)),blocked=observed.filter(e=>e.kind==='block'),reactive=observed.filter(e=>e.kind==='reactive');
+    const end=Math.min(nowMs,opsCidStamp(p.endDate+' '+(endClock<startClock?'23:59:59':endClock)));
+    const reblocked=new Set(),lastReactive=new Map();
+    for(const e of events){if(e._ms>end)break;if(e.kind==='reactive')lastReactive.set(e._key,e._ms);else if(lastReactive.has(e._key)){if(inPeriod(e._ms))reblocked.add(e.cid);lastReactive.delete(e._key);}}
+    const durations=timeline.intervals.filter(iv=>iv.blockedTo!=null&&iv.blockedTo<=end&&inPeriod(iv.blockedTo)&&opsCidDates(dayOf(iv.blockedFrom),dayOf(iv.blockedTo)).every(knownDay)).map(iv=>(iv.blockedTo-iv.blockedFrom)/60000).sort((a,b)=>a-b);
+    const middle=Math.floor(durations.length/2),median=durations.length?(durations[middle]+durations[Math.floor((durations.length-1)/2)])/2:null;
+    const historyDays=data.meta.days.filter(d=>d<=p.endDate);
+    const historyComplete=mappingKnown&&historyDays.length>0&&knownDay(p.endDate)&&historyDays.every(knownDay);
+    const pending=new Set(timeline.intervals.filter(iv=>iv.blockedFrom<=end&&(iv.blockedTo==null||iv.blockedTo>end)).map(iv=>iv.cid));
+    const byDay=days.map(day=>({day,complete:knownDay(day)&&mappingKnown,blocks:blocked.filter(e=>e._day===day).length,reactive:reactive.filter(e=>e._day===day).length}));
+    const groups={telco:new Map(),account:new Map(),gateway:new Map()};
+    for(const e of observed)for(const [dim,key] of [['telco',e.telco||'Unknown'],['account',e._account],['gateway',e._gateway]]){if(!groups[dim].has(key))groups[dim].set(key,{blocks:0,reactive:0});groups[dim].get(key)[e.kind==='block'?'blocks':'reactive']++;}
+    return {params:p,complete,unavailable,clipped,truncated:cut,unmapped:unmapped.map(a=>a.name||a.id),mappingKnown,blocks:blocked.length,blockedCids:new Set(blocked.map(e=>e.cid)).size,reactive:reactive.length,reblocked:reblocked.size,median,recoveryPairs:durations.length,historyComplete,pending:historyComplete?pending.size:null,byDay,groups};
+  };
+  return {current:period(current),previous:period(previous),historyDays:data.meta.days,profile:source.profileId};
+}
+async function opsLoadCidComparison(current,previous,source){
+  try{
+    if(!source.profileId)throw new Error('Chưa chọn kết nối MPT để đọc lịch sử CID.');
+    const qs=new URLSearchParams({profile_id:source.profileId,days:String(CID_EVENT_WINDOW_DAYS)});
+    const res=await fetch('/api/cid-events?'+qs.toString(),{cache:'no-store'});
+    if(!res.ok)throw new Error('Không đọc được lịch sử CID (HTTP '+res.status+').');
+    const data=await res.json();if(data.error)throw new Error(data.error);
+    return opsComputeCidComparison(data,current,previous,source);
+  }catch(e){return {error:e.message,currentParams:current,previousParams:previous};}
+}
+function opsCidComparisonHtml(result,audience){
+  const esc=reportTableEscape,num=v=>UIFormat.int(v),fmt=v=>UIFormat.dec(v,1),signed=v=>(v>0?'+':'')+num(v);
+  const table=(headers,rows)=>opsReportTable(headers.map((h,i)=>[h,r=>r[i]]),rows);
+  const next='<p>Để bổ sung dữ liệu: chọn phạm vi thời gian bao trùm cả hai kỳ ở thanh lọc, vào Vòng đời CID → Tải bổ sung từ MPT, rồi quay lại Tạo báo cáo với hai kỳ cần so sánh. MPT chỉ cung cấp lịch sử trong 60 ngày gần nhất; báo cáo không tự đồng bộ từ MPT.</p>';
+  if(!result||result.error)return `<p><b>Chưa có đủ lịch sử khóa / mở lại CID.</b> ${esc(result?.error||'Không có dữ liệu.')}</p>${next}`;
+  const a=result.current,b=result.previous,c=OPS_PERIOD_COLORS,comparable=a.complete&&b.complete;
+  const span=p=>`${p.startDate} → ${p.endDate} · ${p.startTime||'00:00'}–${p.endTime||'23:59'} mỗi ngày`;
+  let html=`<p><b>Kỳ này:</b> ${esc(span(a.params))}<br><b>Kỳ trước:</b> ${esc(span(b.params))}</p><p>Nguồn: lịch sử sự kiện khóa / mở lại theo kết nối MPT, tách biệt với số cuộc gọi gặp CID bị khóa. Dữ liệu đọc từ cache khi tạo báo cáo; đủ ngày trong cache không bảo đảm đã cập nhật phát sinh mới nhất hôm nay.</p>`;
+  const coverage=x=>!x.mappingKnown?'Chưa quan sát đủ routing/tài khoản':x.complete?'Đủ ngày trong cache':'Chưa đủ lịch sử';
+  html+=table(['Độ phủ','Kỳ trước','Kỳ này'],[
+    ['Trạng thái',coverage(b),coverage(a)],['Ngày chưa có dữ liệu',b.unavailable.join(', ')||'Không',a.unavailable.join(', ')||'Không'],['Trong đó ngoài cửa sổ đã đọc',b.clipped.join(', ')||'Không',a.clipped.join(', ')||'Không'],['Ngày chạm trần dữ liệu',b.truncated.join(', ')||'Không',a.truncated.join(', ')||'Không'],['Lịch sử trước/cuối kỳ liên tục',b.historyComplete?'Đủ ngày trong cửa sổ đã đọc':'Chưa đủ',a.historyComplete?'Đủ ngày trong cửa sổ đã đọc':'Chưa đủ'],['Tài khoản chưa nối được routing',b.unmapped.join(', ')||'Không',a.unmapped.join(', ')||'Không']]);
+  if(!comparable)html+='<p><b>Chưa đủ cơ sở so sánh:</b> số đếm bên dưới là số đã ghi nhận, không phải tổng hoàn chỉnh. Không tính chênh lệch hoặc thay dữ liệu thiếu bằng 0.</p>'+next;
+  const specs=[['Lượt khóa (dòng sự kiện)','blocks','lượt'],['CID bị khóa duy nhất','blockedCids','CID'],['Lượt mở lại (dòng sự kiện)','reactive','lượt'],['CID bị khóa lại sau mở đã quan sát','reblocked','CID'],['Trung vị hồi phục của các cặp ghi nhận','median','phút'],['CID còn khóa cuối kỳ (cận dưới)','pending','CID']];
+  const value=(x,key)=>x[key]==null?(key==='median'?'Chưa đủ cặp':'Chưa đủ lịch sử'):(key==='pending'?'≥ ':'')+(key==='median'?fmt(x[key]):num(x[key]))+(!x.complete?' (đã ghi nhận)':'');
+  html+=table(['Chỉ số','Kỳ trước','Kỳ này','Chênh lệch'],specs.map(([label,key,unit])=>[label,value(b,key),value(a,key),comparable&&key!=='pending'&&(!['median','reblocked'].includes(key)||(a.historyComplete&&b.historyComplete))&&a[key]!=null&&b[key]!=null?(key==='median'?(a[key]>b[key]?'+':'')+fmt(a[key]-b[key]):signed(a[key]-b[key]))+' '+unit:'—']));
+  html+=`<p>Lượt mở trong kỳ có thể thuộc một lượt khóa từ kỳ trước; không lấy lượt mở chia lượt khóa để kết luận tỷ lệ hồi phục. Trung vị chỉ tính cặp khóa–mở liên tục đủ ngày quan sát và mở trong kỳ (kỳ trước: ${num(b.recoveryPairs)} cặp; kỳ này: ${num(a.recoveryPairs)} cặp). Không đếm trùng CID duy nhất giữa các routing/nhà mạng. Lượt khóa/mở là dòng sự kiện sau loại bản ghi trùng hoàn toàn; không đồng nhất với số đợt khóa.</p><p>“Còn khóa cuối kỳ” là cận dưới từ các khoảng khóa quan sát được, chốt tại giờ cuối kỳ (hoặc giờ hiện tại nếu sớm hơn). Không biết trạng thái trước cửa sổ lịch sử; vì vậy không tính chênh lệch tồn khóa. Nếu lịch sử trước/cuối kỳ có ngày thiếu hoặc bị cắt, tồn khóa để trống vì có thể đã bỏ lỡ lượt mở lại. Thời gian mở trong các khoảng giờ không được chọn vẫn được dùng để xác định trạng thái và hồi phục.</p>`;
+  if(comparable){
+    html+='<div class="charts">';
+    for(const [label,key] of [['Lượt khóa','blocks'],['Lượt mở lại','reactive']]){
+      const max=Math.max(1,opsNiceMax(Math.max(a[key],b[key])/4))*4,y=v=>170-v/max*135;
+      let svg=opsYAxis(max,num,50,430,35,170);
+      for(const [v,x,color,name] of [[b[key],155,c.previous,'Kỳ trước'],[a[key],315,c.current,'Kỳ này']])svg+=`<rect x="${x-30}" y="${y(v)}" width="60" height="${170-y(v)}" fill="${color}"/><text x="${x}" y="${y(v)-8}" text-anchor="middle">${num(v)}</text><text x="${x}" y="195" text-anchor="middle">${name}</text>`;
+      html+=opsComparisonFigure(label+' CID giữa hai kỳ',460,213,svg,table(['Kỳ trước','Kỳ này','Chênh lệch'],[[num(b[key]),num(a[key]),signed(a[key]-b[key])]]));
+    }
+    html+='</div>';
+  }
+  for(const [title,key] of [['Xu hướng lượt khóa CID','blocks'],['Xu hướng lượt mở lại CID','reactive']]){
+    const n=Math.max(a.byDay.length,b.byDay.length),max=Math.max(1,opsNiceMax(Math.max(0,...a.byDay.map(d=>d[key]),...b.byDay.map(d=>d[key]))/4))*4,L=55,R=595,T=20,B=180;
+    const x=i=>L+(R-L)*(i+.5)/n,y=v=>B-(B-T)*v/max;
+    let svg=opsYAxis(max,num,L,R,T,B);
+    for(const [data,color,dash,name] of [[b.byDay,c.previous,'6 4','Kỳ trước'],[a.byDay,c.current,'','Kỳ này']]){
+      let segment=[];const flush=()=>{if(segment.length>1)svg+=`<polyline points="${segment.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"/>`;segment=[];};
+      for(let i=0;i<n;i++){const d=data[i];if(!d||!d.complete){flush();continue;}segment.push(`${x(i)},${y(d[key])}`);svg+=`<circle cx="${x(i)}" cy="${y(d[key])}" r="3" fill="${name==='Kỳ trước'?'var(--surface)':color}" stroke="${color}" stroke-width="2"><title>${esc(name+' '+d.day)}: ${num(d[key])}</title></circle>`;}flush();
+    }
+    svg+=opsXLabels(Array.from({length:n},(_,i)=>String(i+1)),Array.from({length:n},(_,i)=>x(i)),203);
+    const rows=Array.from({length:n},(_,i)=>{const old=b.byDay[i],now=a.byDay[i];return [String(i+1),old?.day||'Ngoài kỳ',old?.complete?num(old[key]):'—',now?.day||'Ngoài kỳ',now?.complete?num(now[key]):'—'];});
+    html+=opsComparisonFigure(title,630,222,svg,table(['Ngày thứ','Ngày kỳ trước','Lượt kỳ trước','Ngày kỳ này','Lượt kỳ này'],rows),'So theo thứ tự ngày trong kỳ. Kỳ trước: nét đứt / điểm rỗng; kỳ này: nét liền / điểm đặc. Ngày đã quan sát đầy đủ không phát sinh sự kiện được tính 0; ngày thiếu hoặc bị cắt để — và ngắt đường.');
+  }
+  for(const [label,key] of [['Nhà mạng','telco'],['Tài khoản','account'],...(audience==='full'?[['Gateway','gateway']]:[])]){
+    const keys=[...new Set([...a.groups[key].keys(),...b.groups[key].keys()])];
+    keys.sort((x,y)=>((a.groups[key].get(y)?.blocks||0)+(b.groups[key].get(y)?.blocks||0))-((a.groups[key].get(x)?.blocks||0)+(b.groups[key].get(x)?.blocks||0)));
+    html+=`<h3>Khóa / mở lại theo ${esc(label.toLowerCase())}</h3>`+table([label,'Khóa kỳ trước','Khóa kỳ này','Đổi lượt khóa','Mở kỳ trước','Mở kỳ này','Đổi lượt mở'],keys.map(k=>{const old=b.groups[key].get(k)||{blocks:0,reactive:0},now=a.groups[key].get(k)||{blocks:0,reactive:0};return [k,num(old.blocks),num(now.blocks),comparable?signed(now.blocks-old.blocks):'—',num(old.reactive),num(now.reactive),comparable?signed(now.reactive-old.reactive):'—'];}));
+  }
+  html+='<p>Phân nhóm tài khoản/Gateway dùng ánh xạ hiện có khi tạo báo cáo; ánh xạ hiện tại không chứng minh tuyến lịch sử. Sự kiện chưa nối được được giữ ở nhóm chưa xác định, không gán cho tài khoản bất kỳ.</p>';
+  return html;
+}
+
+// SVG tĩnh dùng chung trong bản xem và HTML: không cần mạng hay thư viện biểu đồ.
+const OPS_PERIOD_COLORS={previous:'var(--comparison-previous)',current:'var(--comparison-current)'};
+function opsComparisonFigure(title,w,h,svg,table,note='',legend=true){
+  const esc=reportTableEscape,c=OPS_PERIOD_COLORS;
+  return `<figure class="chart comparison-chart"><figcaption>${esc(title)}</figcaption>${legend?`<div class="comparison-legend"><span><i class="period-previous"></i>Kỳ trước</span><span><i class="period-current"></i>Kỳ này</span></div>`:''}<div class="comparison-plot"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}">${svg}</svg></div>${note?`<p class="chart-note">${esc(note)}</p>`:''}${table}</figure>`;
+}
+function opsComparisonCharts(cube,previous,current,prior){
+  const esc=reportTableEscape,c=OPS_PERIOD_COLORS,a=cube.overview,b=previous.overview;
+  const fmt=v=>UIFormat.dec(v,1),num=v=>UIFormat.int(v);
+  const table=(headers,rows)=>opsReportTable(headers.map((h,i)=>[h,r=>r[i]]),rows);
+  const signed=v=>(v>0?'+':'')+fmt(v);
+  let html='<h3>Biểu đồ so sánh hai kỳ</h3><p>Màu xám: kỳ trước. Màu xanh lam: kỳ này. Màu chuỗi thể hiện kỳ dữ liệu, không thể hiện tốt/xấu.</p><div class="charts">';
+  for(const [label,old,now,unit] of [['Tổng cuộc gọi',b.totalCalls,a.totalCalls,'cuộc'],['Cuộc nghe máy',b.counts.Connected||0,a.counts.Connected||0,'cuộc'],['Tổng phút gọi',b.totalMinutes,a.totalMinutes,'phút']]){
+    const max=opsNiceMax(Math.max(old,now)),bottom=182,top=30,y=v=>bottom-(bottom-top)*v/max,valueFmt=unit==='cuộc'?num:fmt;
+    let svg=opsYAxis(max,valueFmt,62,450,top,bottom);
+    [[old,165,c.previous,'Kỳ trước'],[now,330,c.current,'Kỳ này']].forEach(([v,x,color,name])=>{
+      svg+=`<rect x="${x-36}" y="${y(v)}" width="72" height="${bottom-y(v)}" fill="${color}"><title>${esc(name+': '+valueFmt(v)+' '+unit)}</title></rect><text x="${x}" y="${y(v)-8}" text-anchor="middle">${esc(valueFmt(v))}</text><text x="${x}" y="207" text-anchor="middle">${name}</text>`;
+    });
+    html+=opsComparisonFigure(`${label} (${unit})`,480,222,svg,table(['Kỳ trước','Kỳ này','Chênh lệch','Thay đổi'],[[valueFmt(old),valueFmt(now),(now>old?'+':'')+valueFmt(now-old)+' '+unit,old?`${signed((now-old)/old*100)}%`:now?'Phát sinh mới':'Cả hai bằng 0']]));
+  }
+  html+='</div>';
+  const rate=(o,k)=>o.totalCalls?100*(o.counts[k]||0)/o.totalCalls:null;
+  const rates=[['Nghe máy',b.connectRate,a.connectRate],['Nghe máy khi đổ chuông',b.answerRate,a.answerRate],['Lỗi',rate(b,'Fail'),rate(a,'Fail')],['Gặp CID bị khóa',rate(b,'CID_Blocked'),rate(a,'CID_Blocked')],['Nghe máy dưới 10 giây',b.billsecMetrics.shortCallRate,a.billsecMetrics.shortCallRate]];
+  const left=235,right=675,x=v=>left+(right-left)*v/100;
+  const height=52+rates.length*86;
+  let svg='';for(let i=0;i<=4;i++){const v=i*25;svg+=`<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="15" y2="${height-30}"/><text x="${x(v)}" y="${height-10}" text-anchor="middle">${v}%</text>`;}
+  rates.forEach(([label,old,now],i)=>{
+    const y=30+i*86;
+    svg+=`<text x="12" y="${y}" font-weight="600">${esc(label)}</text>`;
+    for(const [value,name,color,offset] of [[old,'Kỳ trước',c.previous,17],[now,'Kỳ này',c.current,43]]){
+      const cy=y+offset;
+      svg+=`<text x="${left-12}" y="${cy+4}" text-anchor="end">${name}</text>`;
+      if(Number.isFinite(value)){
+        svg+=`<rect x="${left}" y="${cy-8}" width="${Math.max(0,x(value)-left)}" height="16" rx="2" fill="${color}"><title>${esc(label)} · ${name}: ${fmt(value)}%</title></rect><text x="${x(value)+8}" y="${cy+4}" font-weight="600">${fmt(value)}%</text>`;
+      }else svg+=`<text x="${left+8}" y="${cy+4}">—</text>`;
+    }
+    const change=Number.isFinite(old)&&Number.isFinite(now)?signed(now-old)+' điểm %':'Chưa đủ dữ liệu';
+    svg+=`<text x="765" y="${y}" text-anchor="end">${esc(change)}</text>`;
+  });
+  const rateRows=rates.map(([label,old,now])=>[label,Number.isFinite(old)?fmt(old)+'%':'—',Number.isFinite(now)?fmt(now)+'%':'—',Number.isFinite(old)&&Number.isFinite(now)?signed(now-old)+' điểm %':'—']);
+  html+=opsComparisonFigure('So sánh tỷ lệ — thanh ngang đôi (%)',790,height,svg,table(['Chỉ số','Kỳ trước','Kỳ này','Chênh lệch'],rateRows),'Mỗi chỉ số có hai hàng riêng, cùng thang 0–100%. Giá trị hiện ở cuối thanh; chênh lệch là kỳ này trừ kỳ trước.');
+  const deltas=rates.map(([label,old,now],i)=>({label,value:Number.isFinite(old)&&Number.isFinite(now)?now-old:null,good:i<2?1:-1}));
+  const extent=opsNiceMax(Math.max(0,...deltas.map(r=>Math.abs(r.value||0)))),center=460,half=185;
+  let deltaSvg='';
+  for(const fraction of [-1,-.5,0,.5,1]){const px=center+fraction*half;deltaSvg+=`<line class="${fraction===0?'axis':'grid'}" x1="${px}" x2="${px}" y1="18" y2="224"/><text x="${px}" y="249" text-anchor="middle">${signed(fraction*extent)}</text>`;}
+  deltas.forEach((r,i)=>{const y=40+i*40;
+    deltaSvg+=`<text x="210" y="${y+4}" text-anchor="end">${esc(r.label)}</text>`;
+    if(!Number.isFinite(r.value)){deltaSvg+=`<text x="${center+8}" y="${y+4}">Chưa đủ dữ liệu</text>`;return;}
+    const w=Math.abs(r.value)/extent*half,px=r.value<0?center-w:center,color=r.value===0?'var(--text-3)':r.value*r.good>0?'var(--success)':'var(--error)';
+    deltaSvg+=`<rect x="${px}" y="${y-9}" width="${w}" height="18" fill="${color}"/><text x="${r.value<0?px-7:px+w+7}" y="${y+4}" text-anchor="${r.value<0?'end':'start'}">${signed(r.value)}</text>`;
+  });
+  html+=opsComparisonFigure('Mức thay đổi tỷ lệ (điểm phần trăm)',790,266,deltaSvg,table(['Chỉ số','Chênh lệch','Đánh giá'],deltas.map(r=>[r.label,Number.isFinite(r.value)?signed(r.value)+' điểm %':'—',!Number.isFinite(r.value)?'Chưa đủ dữ liệu':r.value===0?'Không đổi':r.value*r.good>0?'Cải thiện':'Suy giảm'])),'Mốc 0 là không thay đổi. Trái: giảm; phải: tăng. Xanh lá: cải thiện; đỏ: suy giảm. Tỷ lệ nghe máy tăng là tốt; tỷ lệ lỗi, gặp CID bị khóa và cuộc ngắn giảm là tốt. Mẫu nhỏ và cơ cấu cuộc gọi cần được xem xét trước khi kết luận.',false);
+  const hourly=current.startDate===current.endDate&&prior.startDate===prior.endDate;
+  const dates=p=>{const result=[];for(let d=Date.parse(p.startDate+'T00:00:00Z'),end=Date.parse(p.endDate+'T00:00:00Z');d<=end;d+=86400000)result.push(new Date(d).toISOString().slice(0,10));return result;};
+  const currentKeys=hourly?Array.from({length:24},(_,i)=>String(i).padStart(2,'0')):dates(current);
+  const priorKeys=hourly?currentKeys:dates(prior);
+  const key=hourly?'byHour':'byDay';
+  const nowMap=new Map((cube.report?.[key]||[]).map(r=>[r.key,r])),oldMap=new Map((previous.report?.[key]||[]).map(r=>[r.key,r]));
+  const points=Array.from({length:Math.max(currentKeys.length,priorKeys.length)},(_,i)=>({label:hourly?`${i}h`:`${i+1}`,nowKey:currentKeys[i],oldKey:priorKeys[i],now:nowMap.get(currentKeys[i]),old:oldMap.get(priorKeys[i])}));
+  for(const [title,get,unit,ceiling] of [['Xu hướng số cuộc gọi',r=>r.total,'cuộc',null],['Xu hướng tỷ lệ nghe máy',r=>r.total?r.connectRate:null,'%',100]]){
+    const max=ceiling||opsNiceMax(Math.max(0,...points.flatMap(p=>[p.now?get(p.now)||0:0,p.old?get(p.old)||0:0]))),L=60,R=540,T=24,B=195;
+    const x=i=>L+(R-L)*(i+.5)/points.length,y=v=>B-(B-T)*v/max;
+    let svg=opsYAxis(max,fmt,L,R,T,B);
+    const endpointLabels=[];
+    for(const [field,color,dash] of [['old',c.previous,'6 4'],['now',c.current,'']]){
+      let lastPoint=null;
+      let segment=[];const flush=()=>{if(segment.length>1)svg+=`<polyline points="${segment.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"/>`;segment=[];};
+      points.forEach((p,i)=>{const value=p[field]?get(p[field]):null;if(!Number.isFinite(value)){flush();return;}segment.push(`${x(i)},${y(value)}`);lastPoint={x:x(i),y:y(value),value};svg+=`<circle cx="${x(i)}" cy="${y(value)}" r="3" fill="${field==='old'?'var(--surface)':color}" stroke="${color}" stroke-width="2"><title>${esc((field==='old'?'Kỳ trước ':'Kỳ này ')+(field==='old'?p.oldKey:p.nowKey)+': '+fmt(value)+' '+unit)}</title></circle>`;});flush();
+      if(lastPoint)endpointLabels.push({...lastPoint,field,color,dash,labelY:Math.max(T+5,Math.min(B-5,lastPoint.y+(field==='old'?-10:14)))});
+    }
+    endpointLabels.sort((a,b)=>a.labelY-b.labelY);
+    if(endpointLabels.length===2&&endpointLabels[1].labelY-endpointLabels[0].labelY<20){
+      endpointLabels[0].labelY=Math.max(T+5,Math.min(B-25,(endpointLabels[0].labelY+endpointLabels[1].labelY)/2-10));
+      endpointLabels[1].labelY=endpointLabels[0].labelY+20;
+    }
+    for(const p of endpointLabels)svg+=`<line x1="${p.x+4}" x2="${R+7}" y1="${p.y}" y2="${p.labelY}" stroke="${p.color}" stroke-dasharray="${p.dash}"/><text class="trend-end-label" x="${R+10}" y="${p.labelY+4}" font-weight="600">${p.field==='old'?'Kỳ trước':'Kỳ này'}: ${unit==='%'?fmt(p.value)+'%':num(p.value)}</text>`;
+    svg+=opsXLabels(points.map(p=>p.label),points.map((_,i)=>x(i)),B+20);
+    html+=opsComparisonFigure(`${title} (${unit})`,750,234,svg,table(['Mốc tương ứng','Kỳ trước: ngày/giờ','Giá trị kỳ trước','Kỳ này: ngày/giờ','Giá trị kỳ này','Chênh lệch'],points.map(p=>{const old=p.old?get(p.old):null,now=p.now?get(p.now):null;return [p.label,p.oldKey||'Ngoài kỳ',Number.isFinite(old)?fmt(old):'—',p.nowKey||'Ngoài kỳ',Number.isFinite(now)?fmt(now):'—',Number.isFinite(old)&&Number.isFinite(now)?signed(now-old)+(unit==='%'?' điểm %':' cuộc'):'—'];})),`Đối chiếu theo ${hourly?'giờ trong ngày':'thứ tự ngày trong kỳ'}. Dấu — là không có dòng tổng hợp hoặc ngoài kỳ; chưa xác minh đủ đồng bộ nên không tự thay bằng 0. Đường xám nét đứt / điểm rỗng: kỳ trước; đường xanh lam nét liền / điểm đặc: kỳ này. Đường được ngắt tại mốc thiếu dữ liệu.`);
+  }
+  return html;
+}
+function opsContributionChart(label,groups){
+  if(!groups.length)return '';
+  const esc=reportTableEscape,fmt=v=>UIFormat.int(v),max=Math.max(1,...groups.map(r=>Math.abs(r.connectedDelta)));
+  const center=380,half=140,row=36,top=24,h=top+groups.length*row+26;
+  let svg=`<line class="axis" x1="${center}" x2="${center}" y1="10" y2="${h-20}"/><text x="${center}" y="${h-3}" text-anchor="middle">0 cuộc</text>`;
+  groups.forEach((r,i)=>{const y=top+i*row,w=Math.abs(r.connectedDelta)/max*half,x=r.connectedDelta<0?center-w:center,color=r.connectedDelta<0?'var(--error)':r.connectedDelta>0?'var(--success)':'var(--text-3)';
+    const name=String(r.name),short=name.length>29?name.slice(0,28)+'…':name;
+    svg+=`<text x="204" y="${y+4}" text-anchor="end">${esc(short)}</text><rect x="${x}" y="${y-9}" width="${w}" height="18" fill="${color}"><title>${esc(name)}: ${fmt(r.connectedDelta)} cuộc nghe máy · ${esc(r.status)}</title></rect><text x="${r.connectedDelta<0?x-6:x+w+6}" y="${y+4}" text-anchor="${r.connectedDelta<0?'end':'start'}">${r.connectedDelta>0?'+':''}${fmt(r.connectedDelta)}</text>`;
+  });
+  return opsComparisonFigure(`${label}: đóng góp vào thay đổi cuộc nghe máy`,600,h,svg,'','Thanh trái / số âm: giảm; thanh phải / số dương: tăng. Đơn vị: cuộc nghe máy. Trạng thái nhóm và số liệu nằm trong bảng ngay dưới.',false);
+}
+
+function opsComparisonHtml(cube,previous,current,prior,note,audience){
+  const esc=reportTableEscape, fmt=v=>UIFormat.dec(v,1), int=v=>UIFormat.int(v);
+  const span=p=>`${p.startDate} → ${p.endDate} · ${p.startTime||'00:00'}–${p.endTime||'23:59'} mỗi ngày`;
+  let html=`<p><b>Kỳ này:</b> ${esc(span(current))}<br><b>Kỳ trước:</b> ${esc(span(prior))}</p><p>${esc(note)}</p><p>Cùng bộ lọc tài khoản và giờ trong ngày, múi giờ Việt Nam. Kỳ đang chạy chốt theo giờ trên; ngày 29–31 được giới hạn ở ngày cuối tháng trước. Mẫu dưới 50 cuộc chỉ mang tính tham khảo.</p>`;
+  if(!previous) return html;
+  if(!previous.overview.totalCalls) return html+'<p>Không có cuộc gọi kỳ trước trong nguồn hiện tại. Chưa xác minh kỳ trước đã được đồng bộ đầy đủ, nên chưa đánh giá tăng trưởng hay kết luận phát sinh mới. Với CSV, cần nhập tệp chứa cả hai kỳ.</p>';
+  const a=cube.overview,b=previous.overview;
+  const rate=(o,k)=>o.totalCalls?100*(o.counts[k]||0)/o.totalCalls:0;
+  const days=p=>Math.round((Date.parse(p.endDate)-Date.parse(p.startDate))/86400000)+1;
+  const specs=[['Tổng cuộc gọi',o=>o.totalCalls],['Cuộc nghe máy',o=>o.counts.Connected||0],['Tỷ lệ nghe máy',o=>o.connectRate,'rate',1],['Nghe máy khi đổ chuông',o=>o.answerRate,'rate',1],['Tỷ lệ lỗi',o=>rate(o,'Fail'),'rate',-1],['Cuộc gặp CID bị khóa',o=>o.counts.CID_Blocked||0,'count',-1],['Tổng phút gọi',o=>o.totalMinutes],['ACD (giây)',o=>o.billsecMetrics.avgBillsecConnected],['Cuộc nghe máy dưới 10 giây',o=>o.billsecMetrics.shortCallRate,'rate',-1]];
+  const rows=specs.map(([label,get,type,good])=>{const now=get(a)||0,old=get(b)||0,d=now-old;return [label,fmt(old),fmt(now),`${d>0?'+':''}${fmt(d)}${type==='rate'?' điểm %':''}`,old?`${fmt(d/old*100)}%`:now?'Phát sinh mới':'Cả hai bằng 0',Math.min(a.totalCalls,b.totalCalls)<50?'Mẫu nhỏ':!d?'Không đổi':good?(d*good>0?'Cải thiện':'Suy giảm'):'Biến động'];});
+  rows.push(['Cuộc gọi/ngày',fmt(b.totalCalls/days(prior)),fmt(a.totalCalls/days(current)),'—','—','Chuẩn hóa số ngày'],['Phút gọi/ngày',fmt(b.totalMinutes/days(prior)),fmt(a.totalMinutes/days(current)),'—','—','Chuẩn hóa số ngày']);
+  html+=opsComparisonCharts(cube,previous,current,prior);
+  html+=opsReportTable(['Chỉ số','Kỳ trước','Kỳ này','Chênh lệch','Thay đổi tương đối','Đánh giá'].map((x,i)=>[x,r=>r[i]]),rows);
+  const volume=(a.totalCalls-b.totalCalls)*(b.connectRate||0)/100;
+  const quality=a.totalCalls*((a.connectRate||0)-(b.connectRate||0))/100;
+  html+=`<p>Phân rã thay đổi số cuộc nghe máy: phần do sản lượng <b>${fmt(volume)}</b> cuộc; phần do tỷ lệ nghe máy <b>${fmt(quality)}</b> cuộc. Đây là đóng góp số học, chưa xác nhận nguyên nhân. Tỷ lệ có mẫu số bằng 0 không đủ cơ sở đánh giá.</p>`;
+  const dims=[['Tài khoản','byAccount'],['Nhà mạng','byTelco'],['Chiều gọi','byDirection'],['Khung giờ','byHour']];
+  if(audience==='full') dims.push(['Gateway','byGateway']);
+  for(const [label,key] of dims){
+    const left=new Map((cube.report?.[key]||[]).map(r=>[r.key,r])),right=new Map((previous.report?.[key]||[]).map(r=>[r.key,r]));
+    const groups=[...new Set([...left.keys(),...right.keys()])].map(k=>{const x=left.get(k),y=right.get(k);return {name:x?.label||y?.label||k,now:x?.total||0,old:y?.total||0,connectedDelta:(x?.counts?.Connected||0)-(y?.counts?.Connected||0),delta:(x?.connectRate||0)-(y?.connectRate||0),status:!y?'Mới xuất hiện':!x?'Không phát sinh kỳ này':Math.min(x.total,y.total)<50?'Mẫu nhỏ':'Có thể đối chiếu',valid:x&&y&&Math.min(x.total,y.total)>=50};});
+    const best=groups.filter(r=>r.valid&&r.delta>0).sort((x,y)=>y.delta-x.delta).slice(0,5),worst=groups.filter(r=>r.valid&&r.delta<0).sort((x,y)=>x.delta-y.delta).slice(0,5);
+    const extra=groups.filter(r=>!r.valid).sort((x,y)=>y.now+y.old-x.now-x.old).slice(0,10);
+    if(!groups.length) continue;
+    html+=`<h3>${esc(label)}: cải thiện / suy giảm tỷ lệ nghe máy</h3>`+opsReportTable([['Nhóm',r=>r.name],['Cuộc kỳ trước',r=>int(r.old)],['Cuộc kỳ này',r=>int(r.now)],['Đổi tỷ lệ',r=>r.valid?`${fmt(r.delta)} điểm %`:'—'],['Đánh giá',r=>r.status]],[...best,...worst,...extra]);
+    const contributors=groups.slice().sort((x,y)=>Math.abs(y.connectedDelta)-Math.abs(x.connectedDelta)).slice(0,5);
+    html+=opsContributionChart(label,contributors);
+    html+='<h4>Nhóm đóng góp lớn nhất vào thay đổi số cuộc nghe máy</h4>'+opsReportTable([['Nhóm',r=>r.name],['Thay đổi cuộc nghe máy',r=>int(r.connectedDelta)],['Trạng thái',r=>r.status]],contributors);
+    if(worst.length) html+=`<p>Ưu tiên kiểm tra ${esc(worst[0].name)}: tỷ lệ nghe máy giảm ${fmt(-worst[0].delta)} điểm %. Đối chiếu cơ cấu trạng thái và thời gian phát sinh trước khi điều chỉnh.</p>`;
+  }
+  return html;
+}
+function opsShowError(message,focus=false){
+  const host=document.getElementById('opsFormError');
+  host.textContent=message; host.hidden=!message;
+  if(message){
+    const invalid=document.querySelectorAll('#opsCustomPeriods [aria-invalid="true"]');
+    if(invalid.length){
+      const list=document.createElement('ul');
+      invalid.forEach(field=>{
+        field.setAttribute('aria-describedby','opsFormError');
+        const item=document.createElement('li'),link=document.createElement('a');
+        link.href='#'+field.id;link.textContent=field.closest('label').textContent.trim();
+        link.addEventListener('click',event=>{event.preventDefault();field.focus();});
+        item.append(link);list.append(item);
+      });host.append(list);
+    }
+  }
+  if(message&&focus) host.focus();
+}
+function opsMarkDraft(){
+  if(opsReportSnapshot&&!opsReportBusy) document.getElementById('opsReviewStatus').textContent='Lựa chọn đã thay đổi. Bản xem và tệp xuất vẫn là báo cáo đã tạo trước đó. Bấm Tạo báo cáo để cập nhật.';
+}
+function opsUpdatePeriodSummary(){
+  const custom=document.getElementById('opsComparison').value==='custom';
+  opsShowError('');
+  for(const id of ['opsCurrentStart','opsCurrentEnd','opsPreviousStart','opsPreviousEnd']){const el=document.getElementById(id);el.max=mptLocalDate();el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');}
+  document.getElementById('opsCustomPeriods').hidden=!custom;
+  const base=dashState?.cubeParams;
+  const host=document.getElementById('opsPeriodSummary');
+  if(!base){host.textContent='Tải dữ liệu để xác định phạm vi so sánh.';return;}
+  if(custom){
+    for(const [id,value] of [['opsCurrentStart',base.startDate],['opsCurrentEnd',base.endDate]]){
+      const el=document.getElementById(id);if(!el.value)el.value=value;
+    }
+  }
+  try{
+    const p=opsComparisonPlan(base),span=x=>`${UIFormat.date(x.startDate)} → ${UIFormat.date(x.endDate)} (${x.startTime||'00:00'}–${x.endTime||'23:59'} mỗi ngày)`;
+    host.textContent=`Kỳ này: ${span(p.current)} · Kỳ trước: ${span(p.previous)} · Giờ Việt Nam`;
+  }catch(e){host.textContent=e.message;
+    if(custom) for(const [start,end] of [['opsCurrentStart','opsCurrentEnd'],['opsPreviousStart','opsPreviousEnd']]){
+      const a=document.getElementById(start),b=document.getElementById(end);
+      for(const el of [a,b]) if(!el.value||el.value>mptLocalDate()||b.value<a.value) el.setAttribute('aria-invalid','true');
+    }
+  }
+}
+for(const id of ['opsComparison','opsCurrentStart','opsCurrentEnd','opsPreviousStart','opsPreviousEnd']) document.getElementById(id).addEventListener('change',()=>{opsUpdatePeriodSummary();opsMarkDraft();});
+document.getElementById('opsMode').addEventListener('change',opsMarkDraft);
+document.getElementById('opsPreview').addEventListener('load',()=>{
+  const frame=document.getElementById('opsPreview');
+  if(!opsReportSnapshot||frame.hidden)return;
+  const toolbar=frame.contentDocument?.querySelector('.toolbar');if(toolbar)toolbar.hidden=true;
+  document.getElementById('opsPrint').disabled=opsReportBusy;
+});
+document.getElementById('opsPrint').addEventListener('click',()=>{
+  if(opsReportSnapshot&&!opsReportBusy)document.getElementById('opsPreview').contentWindow.print();
+});
+document.getElementById('opsGenerate').addEventListener('click',()=>exportOperationalReport(document.getElementById('opsMode').value));
+document.getElementById('opsDownload').addEventListener('click',()=>{
+  if(!opsReportSnapshot||opsReportBusy) return;
+  if(customerView&&opsReportSnapshot.audience==='full') return toast('Hãy tạo lại bản báo cáo dành cho khách hàng trước khi xuất.',true);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([opsReportSnapshot.html],{type:'text/html;charset=utf-8'}));a.download=opsReportSnapshot.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+});
+
 document.getElementById('opsReportExport')?.addEventListener('click',()=>{
   const mode=document.querySelector('input[name="opsReportMode"]:checked')?.value||'rule';
   adwCloseDialog('opsReportDialog');
   exportOperationalReport(mode);
 });
 async function exportOperationalReport(mode='rule'){
-  const params=dashState.cubeParams;
-  if(!params||!dashState.cube) return toast('Chưa có dữ liệu. Hãy tải báo cáo trước khi xuất.',true);
+  const baseParams=dashState.cubeParams;
+  if(!baseParams||!dashState.cube) return opsShowError('Chưa có dữ liệu. Hãy tải dữ liệu trước khi tạo báo cáo.',true);
+  if(opsReportBusy) return;
+  opsReportBusy=true;
+  document.getElementById('opsPrint').disabled=true;
+  document.getElementById('opsGenerate').textContent='Đang tạo…';
+  document.getElementById('opsReviewStatus').textContent='Đang tổng hợp báo cáo. Vui lòng chờ…';
+  document.getElementById('opsGenerate').disabled=true;
+  document.getElementById('opsDownload').disabled=true;
   setReportLoading(true,'Đang tổng hợp báo cáo vận hành…');
   try{
+    opsUpdatePeriodSummary();
+    const plan=opsComparisonPlan(baseParams);
+    const params=plan.current;
+    const sourceProfile=mptActiveProfile()?.name||'';
+    const cidSource=structuredClone({profileId:mptActiveProfileId||'',accounts:mptAccounts||[],mappingRows:gwMapState.rows||[],index:gatewayCidIndex||{}});
+    const sourceAccounts=(document.getElementById('accountDropdownBtn')?.textContent||'').trim();
+    const sourceAudience=customerView?'customer':'full';
     // time/advanced cho gọi lại, CCU và Gateway; đủ dữ liệu cho phần phân tích sâu.
     // quality: đầu số, số đích theo nhà mạng; time: lần gọi, thời lượng theo nguyên nhân, kênh; advanced: Gateway.
-    const cube=await computeCubeFor({...params,sections:['common','report','quality','time','advanced','cid']});
-    if(!cube?.report||!cube.overview?.totalCalls) return toast('Không có cuộc gọi trong phạm vi lọc để xuất báo cáo.',true);
-    const meta=serverBackedReport?(lastReportMeta||{}):{};
+    const cube=await computeCubeFor({...params,sections:['common','report','quality','time','advanced','cid']},{strictServer:true});
+    if(!cube?.report||!cube.overview?.totalCalls) throw new Error('Không có cuộc gọi trong kỳ này. Chọn khoảng ngày khác rồi thử lại.');
+    const meta=serverBackedReport&&JSON.stringify(params)===JSON.stringify(baseParams)?(lastReportMeta||{}):{};
     let previous=null, previousNote='';
-    const previousParams=overviewPreviousPeriod(params);
-    if(!previousParams||(meta.missingDays||[]).length||!overviewHasEveryDay(cube,params.startDate,params.endDate)){
-      previousNote='Không so sánh: kỳ đang chạy hoặc chưa đủ dữ liệu từng ngày';
-    }else{
-      try{
-        const prev=await computeCubeFor({...previousParams,sections:['common']});
-        if(prev?.overview?.totalCalls&&overviewHasEveryDay(prev,previousParams.startDate,previousParams.endDate)) previous=prev;
-        else previousNote='Kỳ trước chưa đủ dữ liệu từng ngày';
-      }catch(e){ previousNote='Không tải được dữ liệu kỳ trước'; }
-    }
+    const previousParams=plan.previous;
+    try{
+      previous=await computeCubeFor({...previousParams,sections:['common','report']},{strictServer:true});
+      if(!previous?.overview) previous=null;
+      previousNote='So sánh từ dữ liệu hiện có; chưa xác minh đầy đủ đồng bộ của cả hai kỳ. Không có cuộc gọi không đồng nghĩa thiếu đồng bộ.';
+    }catch(e){ previousNote='Không tải được dữ liệu kỳ trước; không đánh giá mức thay đổi.'; }
     setReportLoading(true,'Đang phân tích chất lượng vận hành và khóa số…');
     // "Xem như khách hàng" (và người dùng không phải quản trị) xuất bản khách hàng: bỏ phần nội bộ.
-    const audience=customerView?'customer':'full';
-    const insights=computeOperationalInsights(cube,{thresholds:currentKpiThresholds(),cid:opsReportCidAnalysis(audience),audience});
+    const audience=sourceAudience;
+    setReportLoading(true,'Đang đọc lịch sử khóa / mở lại CID của hai kỳ…');
+    const cidPeriodComparison=await opsLoadCidComparison(params,previousParams,cidSource);
+    const sameScope=JSON.stringify(params)===JSON.stringify(baseParams);
+    const sameCidScope=sameScope&&cidState.key===`${cidSource.profileId}|${params.startDate}|${params.endDate}`;
+    const insights=computeOperationalInsights(cube,{thresholds:currentKpiThresholds(),cid:sameCidScope?opsReportCidAnalysis(audience):null,audience});
     const extras=computeOperationalExtras(cube,{audience});
     // Phần còn lại của tab Chất lượng kết nối / Theo thời gian (cube) và các thẻ tính trên từng dòng CDR (chỉ bản đầy đủ, khi không bị cắt mẫu).
     const tabExtras=computeOperationalTabExtras(cube,{audience,accountName:getAccountNameForId,retryWindow:(params.retry||{}).windowMinutes||5});
     const sampled=loadedRowTotal>enriched.length;
-    const rowExtras=audience==='full'&&!sampled?computeOperationalRowExtras(dashState.filtered||[],{accountName:getAccountNameForId}):null;
-    const cidExtras=audience==='full'?opsReportCidExtras(cube,params):null;
-    const cidMore=opsReportCidMore(audience);
+    const rowExtras=sameScope&&audience==='full'&&!sampled?computeOperationalRowExtras(dashState.filtered||[],{accountName:getAccountNameForId}):null;
+    const cidExtras=sameCidScope&&audience==='full'?opsReportCidExtras(cube,params):null;
+    const cidMore=sameCidScope?opsReportCidMore(audience):null;
     const allExtras={...extras,notes:{...extras.notes,...tabExtras.notes,...((rowExtras&&rowExtras.notes)||{})},
       actionItems:[...extras.actionItems,...tabExtras.actionItems,...((rowExtras&&rowExtras.actionItems)||[])]};
     const commentary=await opsReportCommentary(mode,cube,previous,insights,allExtras,cidExtras,audience,cidMore,tabExtras);
+    if(mptActiveProfileId!==cidSource.profileId) throw new Error('Kết nối MPT đã đổi. Hãy tạo lại báo cáo.');
+    if((customerView?'customer':'full')!==sourceAudience) throw new Error('Chế độ xem đã đổi. Hãy tạo lại báo cáo.');
     const style=getComputedStyle(document.body);
     const tokens=OPS_REPORT_TOKENS.map(name=>`${name}:${style.getPropertyValue(name).trim()}`).join(';');
     const html=buildOperationalReportHtml({cube,previous,previousParams,previousNote,params,meta,tokens,commentary,insights,extras,tabExtras,rowExtras,cidExtras,cidMore,audience,thresholds:currentKpiThresholds(),
-      profile:mptActiveProfile()?.name||'',
-      accountText:(document.getElementById('accountDropdownBtn')?.textContent||'').trim()});
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-    a.download=`Bao_cao_van_hanh_${audience==='customer'?'khach_hang_':''}${params.startDate}_${params.endDate}.html`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-    toast('Đã xuất báo cáo vận hành. Mở tệp bằng trình duyệt, bấm "In / Lưu PDF" nếu cần bản PDF.');
-  }catch(e){ toast('Không xuất được báo cáo vận hành: '+(e&&e.message||e),true); }
-  finally{ setReportLoading(false); }
+      comparisonHtml:opsComparisonHtml(cube,previous,params,previousParams,previousNote,audience),
+      cidPeriodComparisonHtml:opsCidComparisonHtml(cidPeriodComparison,audience),
+      profile:sourceProfile,
+      accountText:sourceAccounts});
+    opsReportSnapshot={html,filename:`Bao_cao_van_hanh_${params.startDate}_${params.endDate}.html`,audience};
+    const preview=document.getElementById('opsPreview');
+    preview.srcdoc=html; preview.hidden=false;
+    document.getElementById('opsReviewStatus').textContent=`Đã tạo lúc ${new Date().toLocaleString('vi-VN')} · ${params.startDate} → ${params.endDate}. Đây là bản cố định để xem lại; đổi bộ lọc hoặc lựa chọn cần bấm Tạo báo cáo lại.`;
+    document.getElementById('opsDownload').disabled=false;
+    showTab('operations');
+  }catch(e){
+    opsShowError('Không tạo được báo cáo: '+(e&&e.message||e),true);
+    document.getElementById('opsReviewStatus').textContent=opsReportSnapshot?'Chưa tạo được bản mới. Bản xem và tệp xuất vẫn là báo cáo thành công gần nhất.':'Chưa tạo được báo cáo. Kiểm tra lựa chọn và thử lại.';
+  }
+  finally{
+    opsReportBusy=false; document.getElementById('opsGenerate').disabled=false;
+    document.getElementById('opsGenerate').textContent='Tạo báo cáo';
+    document.getElementById('opsDownload').disabled=!opsReportSnapshot;
+    document.getElementById('opsPrint').disabled=!opsReportSnapshot;
+    setReportLoading(false);
+  }
+
 }
 
 const PDF_TAB_LABELS={overview:'Tổng quan',quality:'Chất lượng kết nối',time:'Theo thời gian',advanced:'Tài khoản',
@@ -13386,7 +13960,7 @@ function annotateRandomNumberAndFail(records){
   if(!Array.isArray(records) || records.length===0) return records;
 
   // Build sortable index by time; keep stable with fallback id/index.
-  const idxs = records.map((r, i)=>({i, t: Date.parse(r.start_stamp||r.start_time||r.timestamp||0) || 0, 
+  const idxs = records.map((r, i)=>({i, t: Date.parse(r.start_stamp||r.start_time||r.timestamp||0) || 0,
                                      a: String(r.account_id ?? r.account ?? ''),
                                      k: String((r.account_id ?? r.account ?? '') + '|' + (r.out_number ?? r.caller_id_number ?? r.src ?? ''))}));
 

@@ -19,6 +19,16 @@ struct Bucket {
     counts: Counts,
 }
 
+/// (tên trường, vị trí khoá trong `keys`, số dòng giữ lại; 0 = tất cả, xếp theo khoá).
+/// Ô: [khoá, tổng, nghe máy, không nghe, lỗi, CID bị khóa, giây tính cước, nghe máy < 10 giây].
+const DAILY_DIMS: [(&str, usize, usize); 5] = [
+    ("hours", 1, 0),
+    ("accounts", 2, 10),
+    ("telcos", 3, 12),
+    ("causes", 6, 8),
+    ("gateways", 4, 8),
+];
+
 pub fn compute(t: &Table, rows: &[u32]) -> Value {
     const DIMS: [&str; 7] = [
         "byDay",
@@ -31,6 +41,7 @@ pub fn compute(t: &Table, rows: &[u32]) -> Value {
     ];
     let mut dims: Vec<FxIndexMap<String, Bucket>> = (0..7).map(|_| FxIndexMap::default()).collect();
     let mut names: FxHashMap<String, String> = FxHashMap::default();
+    let mut daily: FxIndexMap<String, [FxIndexMap<String, Bucket>; 5]> = FxIndexMap::default();
     let (mut telco_of, mut cause_of): (FxHashMap<u32, String>, FxHashMap<u32, String>) =
         Default::default();
     for &r in rows {
@@ -68,6 +79,26 @@ pub fn compute(t: &Table, rows: &[u32]) -> Value {
                 })
                 .clone(),
         ];
+        // Chân dung từng ngày: ngày × giờ / tài khoản / nhà mạng / nguyên nhân / gateway.
+        if !daily.contains_key(&keys[0]) {
+            daily.insert(keys[0].clone(), Default::default());
+        }
+        if let Some(dd) = daily.get_mut(&keys[0]) {
+            for (k, &(_, src, _)) in DAILY_DIMS.iter().enumerate() {
+                let m = &mut dd[k];
+                if !m.contains_key(&keys[src]) {
+                    m.insert(keys[src].clone(), Bucket::default());
+                }
+                if let Some(b) = m.get_mut(&keys[src]) {
+                    b.total += 1;
+                    b.seconds += seconds;
+                    b.counts.add(status);
+                    if status == Conn::Connected && seconds < 10.0 {
+                        b.short += 1;
+                    }
+                }
+            }
+        }
         for (d, key) in keys.into_iter().enumerate() {
             let b = dims[d].entry(key).or_default();
             b.total += 1;
@@ -103,6 +134,33 @@ pub fn compute(t: &Table, rows: &[u32]) -> Value {
                 "shortRate": rate(b.short as f64, con as f64), "share": rate(b.total as f64, total), "counts": c.json() })
         }).collect()));
     }
+    let mut days: Vec<(&String, &[FxIndexMap<String, Bucket>; 5])> = daily.iter().collect();
+    days.sort_by(|a, b| js::locale_cmp(a.0, b.0));
+    out.insert("daily".into(), Value::Array(days.into_iter().map(|(day, dd)| {
+        let mut item = Map::new();
+        item.insert("day".into(), json!(day));
+        for (k, &(field, _, keep)) in DAILY_DIMS.iter().enumerate() {
+            let mut list: Vec<(&String, &Bucket)> = dd[k].iter().collect();
+            if keep > 0 {
+                list.sort_by(|a, b| b.1.total.cmp(&a.1.total).then_with(|| js::locale_cmp(a.0, b.0)));
+            } else {
+                list.sort_by(|a, b| js::locale_cmp(a.0, b.0));
+            }
+            let count = list.len();
+            if keep > 0 {
+                list.truncate(keep);
+            }
+            item.insert(field.into(), Value::Array(list.into_iter().map(|(key, b)| {
+                let c = &b.counts;
+                json!([key, b.total, c.get(Conn::Connected), c.get(Conn::NoAnswer), c.get(Conn::Fail),
+                    c.get(Conn::CidBlocked), b.seconds.round() as u64, b.short])
+            }).collect()));
+            if keep > 0 {
+                item.insert(format!("{field}Count"), json!(count));
+            }
+        }
+        Value::Object(item)
+    }).collect()));
     reach_and_cid(t, rows, &mut out);
     Value::Object(out)
 }
@@ -226,4 +284,26 @@ fn reach_and_cid(t: &Table, rows: &[u32], out: &mut Map<String, Value>) {
         "loadPerCidDay": { "p50": pctile(&loads, 50.0), "p90": pctile(&loads, 90.0), "max": loads.last().copied().unwrap_or(0) },
         "topRejected": rejected.into_iter().take(10).map(|(c, n, rej, rr)| json!({ "cid": c, "calls": n, "rejected": rej, "rejectRate": rr })).collect::<Vec<_>>()
     }));
+}
+
+/// Full-data CID/day/hour cells; groups are applied in the UI using local settings.
+pub fn cid_error_cells(t: &Table, rows: &[u32]) -> Value {
+    let mut cells: FxHashMap<(String, String, String), (u64, u64, u64)> = FxHashMap::default();
+    let mut callers: FxHashMap<u32, String> = FxHashMap::default();
+    for &r in rows {
+        let i = r as usize;
+        let cid = callers.entry(t.text[table::CALLER][i])
+            .or_insert_with(|| rules::normalize_cid(t.str(t.text[table::CALLER][i])));
+        let day = t.date(i);
+        if cid.is_empty() || day.len() != 10 || day == "Unknown" { continue; }
+        let hour = t.hour(i);
+        let b = cells.entry((cid.clone(), day.to_string(), if hour.is_empty() { "??".into() } else { hour })).or_default();
+        b.0 += 1;
+        if t.conn[i] == Conn::Fail { b.1 += 1; }
+        if t.conn[i] == Conn::CidBlocked { b.2 += 1; }
+    }
+    let mut list: Vec<_> = cells.into_iter().collect();
+    list.sort_by(|a,b| a.0.cmp(&b.0));
+    json!(list.into_iter().map(|((cid,day,hour),(total,fail,blocked))|
+        json!({"cid":cid,"day":day,"hour":hour,"total":total,"fail":fail,"blocked":blocked})).collect::<Vec<_>>())
 }

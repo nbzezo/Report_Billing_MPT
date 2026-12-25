@@ -1299,11 +1299,49 @@ function computeOperationalAlerts(rows, precomputed){
   return {items,scope:{mode:'full',rows:total,dateMin:dates[0]||null,dateMax:lastDate||null}};
 }
 
+// Compact full-data cells shared by live reports and exported operations reports.
+function computeCidErrorCells(rows){
+  const cells=new Map();
+  for(const r of rows||[]){
+    const cid=normalizeCidNational(r.caller_id_number), day=r.date||dateKey(r.start_stamp);
+    if(!cid || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const hour=r.hour||String(r.start_stamp||'').slice(11,13)||'??';
+    const key=JSON.stringify([cid,day,hour]);
+    let cell=cells.get(key);
+    if(!cell) cells.set(key,cell={cid,day,hour,total:0,fail:0,blocked:0});
+    cell.total++;
+    const status=r.connType||classifyCall(r);
+    if(status==='Fail') cell.fail++;
+    if(status==='CID_Blocked') cell.blocked++;
+  }
+  return [...cells.values()].sort((a,b)=>a.cid.localeCompare(b.cid)||a.day.localeCompare(b.day)||a.hour.localeCompare(b.hour));
+}
+function summarizeCidErrors(cells,mode='cid',groups,grain='day'){
+  const map=new Map();
+  for(const c of cells||[]){
+    const key=mode==='cid'?c.cid:cidPrefixKey(c.cid,mode,groups);
+    if(!key) continue;
+    let r=map.get(key);
+    if(!r) map.set(key,r={key,total:0,fail:0,blocked:0,buckets:new Map()});
+    const time=c.day+(grain==='hour'?' '+c.hour+':00':'');
+    let b=r.buckets.get(time);
+    if(!b) r.buckets.set(time,b={time,total:0,fail:0,blocked:0});
+    for(const k of ['total','fail','blocked']){r[k]+=c[k];b[k]+=c[k];}
+  }
+  return [...map.values()].map(r=>({...r,rate:r.total?100*r.fail/r.total:null,
+    buckets:[...r.buckets.values()].sort((a,b)=>a.time.localeCompare(b.time)).map(b=>({...b,rate:b.total?100*b.fail/b.total:null}))
+  })).sort((a,b)=>b.total-a.total||a.key.localeCompare(b.key));
+}
+
 // Báo cáo vận hành: một lượt duyệt, gom theo ngày/giờ/tài khoản/nhà mạng/gateway/hướng/nguyên nhân.
 function computeOperationalReport(rows){
   const dims = {byDay:new Map(), byHour:new Map(), byAccount:new Map(), byTelco:new Map(),
     byGateway:new Map(), byDirection:new Map(), byCause:new Map()};
   const names = new Map();
+  // [tên trường, chiều lấy khoá, số dòng giữ lại (0 = tất cả, xếp theo khoá)].
+  // Ô: [khoá, tổng, nghe máy, không nghe, lỗi, CID bị khóa, giây tính cước, nghe máy < 10 giây].
+  const DAILY_DIMS = [['hours','byHour',0],['accounts','byAccount',10],['telcos','byTelco',12],['causes','byCause',8],['gateways','byGateway',8]];
+  const daily = new Map();
   for(const row of rows||[]){
     const status = row.connType || classifyCall(row);
     const seconds = Number(row.billsec)||0;
@@ -1326,6 +1364,19 @@ function computeOperationalReport(rows){
       b.total++; b.seconds += seconds; b.counts[status] = (b.counts[status]||0)+1;
       if(status==='Connected' && seconds<10) b.short++;
     }
+    // Chân dung từng ngày: ngày × giờ / tài khoản / nhà mạng / nguyên nhân / gateway.
+    let dd = daily.get(keys.byDay);
+    if(!dd) daily.set(keys.byDay, dd = DAILY_DIMS.map(()=>new Map()));
+    for(let k=0; k<DAILY_DIMS.length; k++){
+      const key = keys[DAILY_DIMS[k][1]];
+      let c = dd[k].get(key);
+      if(!c) dd[k].set(key, c = [key,0,0,0,0,0,0,0]);
+      c[1]++; c[6] += seconds;
+      if(status==='Connected'){ c[2]++; if(seconds<10) c[7]++; }
+      else if(status==='No Answer') c[3]++;
+      else if(status==='Fail') c[4]++;
+      else if(status==='CID_Blocked') c[5]++;
+    }
   }
   const pct = (a,b) => b ? +(100*a/b).toFixed(2) : 0;
   const finish = (b, dim) => {
@@ -1346,6 +1397,18 @@ function computeOperationalReport(rows){
     else list.sort((a,b)=>b.total-a.total || String(a.key).localeCompare(String(b.key)));
     out[dim] = list;
   }
+  out.daily = Array.from(daily.keys()).sort((a,b)=>String(a).localeCompare(String(b))).map(day=>{
+    const item = {day};
+    DAILY_DIMS.forEach(([field,,keep],k)=>{
+      const list = Array.from(daily.get(day)[k].values());
+      if(keep) list.sort((a,b)=>b[1]-a[1] || String(a[0]).localeCompare(String(b[0])));
+      else list.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+      list.forEach(c=>{ c[6] = Math.round(c[6]); });
+      item[field] = keep ? list.slice(0,keep) : list;
+      if(keep) item[field+'Count'] = list.length;
+    });
+    return item;
+  });
   Object.assign(out, __reportReachAndCid(rows||[]));
   return out;
 }
@@ -2694,6 +2757,7 @@ function buildCube(enrichedRows, params, aggregates = {}) {
     callbackStats: shared.callbackStats,
     retryPattern: shared.retryPattern
   });
+  if(wants('time') || (requestedSections && requestedSections.has('report'))) result.cidErrorCells = computeCidErrorCells(rows);
   if(requestedSections && requestedSections.has('cid')) result.cidDailyCalls = computeCidDailyCalls(rows);
   // --- Báo cáo vận hành: chỉ khi được yêu cầu rõ (không tính trong cube mặc định) ---
   if (requestedSections && requestedSections.has('report')) result.report = computeOperationalReport(rows);
@@ -6047,7 +6111,7 @@ const __exports = {
   enrichData, filterData, filterCallDetails, queryCallDetails, dedupByUUID,
   __aggCache, __getAgg, __getAggIfPresent, downsampleSeriesMax, downsampleSeriesMin,
   METRIC_GLOSSARY, glossaryForTitle,
-  computeCallCounts, computeASRExcludingFail, computeConnectRate, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeOperationalExtras, computeOperationalTabExtras, computeOperationalRowExtras, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
+  computeCidErrorCells, summarizeCidErrors, computeCallCounts, computeASRExcludingFail, computeConnectRate, computeBillsecMetrics, computeDestinationQualityMetrics, computeRequiredColumnHealth, computeTimeAnomalyMetrics, computeOperationalAlerts, computeOperationalReport, computeOperationalCommentary, computeOperationalInsights, computeOperationalExtras, computeOperationalTabExtras, computeOperationalRowExtras, computeCidReportAnalysis, HANGUP_CAUSE_HINTS, aggregateOverview, aggByPrefix, minutesPerDay,
   computeRetryPattern, retryAggregate, computeAccountKPIs, computeTopDest, aggDestTelcoShare, aggDestTelcoDaily, aggTelcoConnBreakdown, weekdayIndex, computeTimeHeatmap, computeAnswerRateByAccountPerDay, computeGoldenHours, computeDailyPrefixStats, computeAgentPerf, computeCallbackStats, computeAttemptStats, computeHangupDuration, computeCallDistributions, CALL_DIST_MAX_SEC, CALL_DIST_SHORT, HANGUP_DURATION_BINS, HANGUP_DURATION_EDGES, HANGUP_DURATION_MAX_SEC, excelCellMatch, rowPassesColFilters, computeGatewayByAccount, computeGatewayFail, computeGatewayMinutes, computeGatewayHangupCause, computeGatewayFailTimeline, computeGatewayBlockReconcile, currentCidBlocked, countCurrentPausedCids,
   billedSecondsOf, roundMoney, billingPeriodKey, billingRows, computeBilling, computeBillingForecast, resolveDateRangePreset, __ccuIntervals, __computeConcurrency, computeCcuByTelco, filterWindowSec,
   CID_DEAD_AFTER_MIN, CID_WARN_AFTER_MIN, parseEventTs, cidStateKey, buildCidTimeline, mergeIntervalsMs,
